@@ -271,6 +271,7 @@ function createKernel({ app, dialog, win }) {
         pending.resolve({
           count: result.count,
           outputs: result.outputs,
+          ...(result.provenance && { provenance: result.provenance }),
           elapsedMs: Date.now() - pending.started,
         });
       } catch {
@@ -279,7 +280,7 @@ function createKernel({ app, dialog, win }) {
     });
   }
 
-  async function run(id, code) {
+  async function run(id, code, track) {
     if (typeof id !== "string" || !id || id.length > 256)
       throw new Error("无效的笔记本编号。");
     if (typeof code !== "string" || code.length > 512_000)
@@ -303,7 +304,9 @@ function createKernel({ app, dialog, win }) {
           if (sessions.get(id) !== session) return;
           if (!python.available) throw new Error(python.error);
           if (!session.child) start(session, python.path);
-          session.child.stdin.write(JSON.stringify({ code }) + "\n");
+          session.child.stdin.write(
+            JSON.stringify({ code, track: track === true }) + "\n",
+          );
         })
         .catch((err) => stop(session, err.message));
     });
@@ -318,7 +321,7 @@ function createKernel({ app, dialog, win }) {
       case "python:dataFile":
         return dataFile();
       case "python:run":
-        return run(data.bookId, data.code);
+        return run(data.bookId, data.code, data.track);
       case "python:stop":
       case "python:reset":
       case "python:close": {

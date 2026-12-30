@@ -1,7 +1,7 @@
 {
   "name": "nexus-os",
   "productName": "Nexus OS",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "repository": "https://github.com/RJL816/NexusOS.git",
   "description": "Nexus OS 本地个人工作空间",
   "author": "Nexus",
@@ -38,6 +38,7 @@
       "biliLogin.cjs",
       "biliCatalog.cjs",
       "paperBridge.cjs",
+      "paperOriginal.cjs",
       "runtime/kernel.py",
       "vault.cjs",
       "public/nexus.ico"

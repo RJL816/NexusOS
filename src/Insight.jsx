@@ -13,6 +13,47 @@ import {
 } from "lucide-react";
 import "./insight.css";
 
+import { HandoutPeek } from "./handoutReader";
+
+function OriginalReader({ paperRef }) {
+  const [state, set] = useState({});
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      const result = await window.desktop("paper:resolve", paperRef);
+      if (!active) return;
+      if (!result?.ok) throw Error(result?.error || "原库 PDF 无法读取");
+      set({
+        file: new Blob([result.bytes], { type: "application/pdf" }),
+        title: result.paper.title,
+      });
+    }
+    load().catch((e) => {
+      if (active) set({ error: e.message });
+    });
+    return () => {
+      active = false;
+    };
+  }, [paperRef.key]);
+  return (
+    <div className="piOriginal">
+      {state.file ? (
+        <>
+          <strong className="ell" title={state.title}>
+            {state.title}
+          </strong>
+          <HandoutPeek
+            previewFile={state.file}
+            i={{ id: paperRef.key, page: paperRef.page }}
+          />
+        </>
+      ) : (
+        <p role="status">{state.error || "正在读取原库 PDF…"}</p>
+      )}
+    </div>
+  );
+}
+
 export async function openInsight(pdf) {
   if (
     pdf &&
@@ -102,6 +143,7 @@ export function Insight({ w }) {
   const [serial, version] = useState(0);
   const project = item(w.projectId);
   const fromProject = project?.type === "research" && !trashed(project);
+  const standalone = String(w.paperRef?.key).startsWith("original:");
   useEffect(
     () => () => {
       window.desktop?.("paper:stop").catch(() => {});
@@ -109,6 +151,7 @@ export function Insight({ w }) {
     [],
   );
   useEffect(() => {
+    if (standalone) return;
     if (!window.desktop) {
       set({ busy: false, error: "请使用 Nexus 桌面版启动本地 PaperInsight。" });
       return;
@@ -277,14 +320,21 @@ export function Insight({ w }) {
           <span>{fromProject ? "科研项目" : "论文阅读"}</span>
         </button>
         <b>PaperInsight</b>
-        <small title={state.libraryPath || "存放在 Nexus 本机数据目录"}>
-          独立文献库
+        <small
+          title={
+            standalone
+              ? "从独立版当前库直接读取"
+              : state.libraryPath || "存放在 Nexus 本机数据目录"
+          }
+        >
+          {standalone ? "原库 · 只读" : "独立文献库"}
         </small>
         <div className="flex" />
-        {state.url && (
+        {(standalone || state.url) && (
           <button
             onClick={() => {
-              if (web.current) {
+              if (standalone) again((n) => n + 1);
+              else if (web.current) {
                 web.current.reload();
               }
             }}
@@ -301,7 +351,10 @@ export function Insight({ w }) {
           <span>独立版</span>
         </button>
       </div>
-      <div className="insightViewport">
+      {standalone && (
+        <OriginalReader key={w.request + ":" + retry} paperRef={w.paperRef} />
+      )}
+      <div className="insightViewport" hidden={standalone}>
         <div className="insightHost">
           {state.url && !err && (
             <webview

@@ -1,3 +1,6 @@
+import { ProjectGraph } from "./ProjectGraph.jsx";
+import { ResearchAssistant, Weekly } from "./ProjectDesk";
+import { Latex } from "./Latex";
 import { useState } from "react";
 import { Evidence, Reproduce, sourceName } from "./ResearchTools";
 import {
@@ -217,7 +220,15 @@ function Study({ i, w }) {
     <div className="flex split projectSpace">
       <ProjectNav i={i} tab={tab} set={set} />
       <div className="projectBody" key={tab}>
-        {tab === 4 ? (
+        {tab === 10 ? (
+          <ProjectGraph key={i.id} project={i} set={set} />
+        ) : tab === 11 ? (
+          <ResearchAssistant i={i} rows={rows} set={set} />
+        ) : tab === 12 ? (
+          <Latex i={i} rows={rows} />
+        ) : tab === 13 ? (
+          <Weekly i={i} set={set} rows={rows} />
+        ) : tab === 4 ? (
           <ProjectOverview i={i} rows={rows} set={set} />
         ) : tab === 5 ? (
           ProjectPapers && <ProjectPapers project={i} />

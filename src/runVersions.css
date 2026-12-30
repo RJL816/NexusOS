@@ -1,0 +1,113 @@
+.prPage .rvCard {
+  white-space: normal;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  padding: 0 14px;
+  border-radius: 13px;
+  scroll-margin-top: 15px;
+}
+.rvCard summary,
+.rvActions,
+.rvCheck strong {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.rvCard summary {
+  padding: 14px 0;
+  list-style: none;
+}
+.rvCard summary svg {
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+.rvCard[open] summary svg {
+  transform: rotate(90deg);
+}
+.rvCard summary span,
+.rvCard p,
+.rvCard pre span,
+.rvCompare {
+  font-size: 12px;
+  color: var(--muted);
+}
+.rvCard summary strong,
+.rvNumbers {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--blue);
+}
+.rvActions {
+  border-block: 1px solid var(--line);
+  padding: 10px 0;
+  margin-bottom: 12px;
+}
+.rvCheck {
+  margin: 10px 0;
+  padding: 14px;
+  background: linear-gradient(120deg, #21b37e15, var(--bg));
+  border: 1px solid #21b37e26;
+  border-radius: 11px;
+}
+.rvCheck.changed {
+  background: linear-gradient(120deg, #eeaa441a, var(--bg));
+  border-color: #eeaa4433;
+}
+.rvHash {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.rvHash > span:first-child {
+  max-width: 38%;
+}
+.rvHash button {
+  min-width: 0;
+  max-width: 165px;
+  padding: 4px;
+  background: var(--soft);
+  font:
+    11px Consolas,
+    monospace;
+}
+.rvNumbers {
+  font-size: 21px;
+  font-weight: 600;
+  margin: 10px 0;
+}
+.rvCheck p:last-child {
+  margin-bottom: 0;
+}
+.rvCard p:empty {
+  display: none;
+}
+.rvCheck pre {
+  margin-bottom: 0;
+}
+.rvCard p {
+  margin: 7px 0;
+}
+.rvCard pre {
+  background: var(--bg);
+  line-height: 1.6;
+  max-height: 270px;
+  overflow: auto;
+  font-size: 12px;
+}
+.rvCard [role="alert"] {
+  color: var(--red, #db4839);
+}
+.rvCard select {
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  padding: 5px 8px;
+  max-width: 80%;
+}
+@container (width<500px) {
+  .rvCard summary span {
+    display: none;
+  }
+}

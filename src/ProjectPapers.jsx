@@ -38,7 +38,7 @@ function reference(p) {
   return { id: p.id, key: p.key };
 }
 export function ProjectPapers({ project }) {
-  const [library, setLibrary] = useState(false),
+  const [library, setLibrary] = useState(0),
     [query, setQuery] = useState(""),
     [page, next] = useState(1),
     [revision, refresh] = useState(0);
@@ -47,8 +47,11 @@ export function ProjectPapers({ project }) {
     [busy, lock] = useState(false);
   const touched = useRef(false);
   const linked = project.papers || [];
+  const originals = linked.filter((p) => p.source === "original");
+  const standalone = library === 2;
   function mode(value) {
     setLibrary(value);
+    setResults(null);
     setQuery("");
     next(1);
     fail("");
@@ -62,7 +65,10 @@ export function ProjectPapers({ project }) {
       async () => {
         touched.current = true;
         try {
-          const data = await call("list", { keyword: query.trim(), page });
+          const data = await call(standalone ? "original" : "list", {
+            keyword: query.trim(),
+            page,
+          });
           if (active) setResults(data);
         } catch (e) {
           if (active) fail(e.message);
@@ -93,6 +99,7 @@ export function ProjectPapers({ project }) {
     touched.current = true;
     try {
       const { paper } = await call("link", reference(p));
+      paper.syncedAt = Date.now();
       const previous = current().papers || [];
       const exists = previous.some((row) => row.key === paper.key);
       patch(project.id, {
@@ -101,6 +108,43 @@ export function ProjectPapers({ project }) {
           : [paper, ...previous],
       });
       toast(exists ? "已更新文献、笔记与高亮" : "已加入当前项目");
+    } catch (e) {
+      fail(e.message);
+    } finally {
+      lock(false);
+    }
+  }
+  async function syncOriginals(rows, adding = false) {
+    lock(true);
+    fail("");
+    try {
+      const refreshed = new Map();
+      const syncedAt = Date.now();
+      for (let i = 0; i < rows.length; i += 50) {
+        const { papers } = await call(
+          "originalSync",
+          rows.slice(i, i + 50).map(reference),
+        );
+        for (const paper of papers)
+          refreshed.set(paper.key, { ...paper, syncedAt });
+      }
+      const previous = current().papers || [];
+      const next = previous.map((row) => refreshed.get(row.key) || row);
+      const known = new Set(previous.map((row) => row.key));
+      const extra = adding
+        ? [...refreshed.values()].filter((row) => !known.has(row.key))
+        : [];
+      if (refreshed.size) patch(project.id, { papers: [...extra, ...next] });
+      if (rows.length !== refreshed.size)
+        fail(
+          "有 " +
+            (rows.length - refreshed.size) +
+            " 篇无法读取，已保留项目中的旧记录。请检查原库或单篇同步。",
+        );
+      if (refreshed.size)
+        toast(
+          (adding ? "已加入项目 " : "已从原库同步 ") + refreshed.size + " 篇",
+        );
     } catch (e) {
       fail(e.message);
     } finally {
@@ -164,7 +208,10 @@ export function ProjectPapers({ project }) {
     ]
       .filter(Boolean)
       .join("\n\n");
-    const id = add("notes", p.title + " · 阅读摘记", project.parent, { text });
+    const id = add("notes", p.title + " · 阅读摘记", project.parent, {
+      text,
+      paperKey: p.key,
+    });
     patch(project.id, { refs: [id, ...(current().refs || [])] });
     openFile(id);
   }
@@ -190,7 +237,7 @@ export function ProjectPapers({ project }) {
         name: file.name,
         bytes: await file.arrayBuffer(),
       });
-      mode(false);
+      mode(0);
       await sync(imported.paper);
     } catch (e) {
       fail(e.message);
@@ -231,15 +278,18 @@ export function ProjectPapers({ project }) {
       </div>
       <div className="piTools">
         <div className="piSwitch">
-          {["已关联 " + linked.length, "从文献库添加"].map((label, k) => (
-            <button
-              key={k}
-              aria-pressed={library === !!k}
-              onClick={() => mode(!!k)}
-            >
-              {label}
-            </button>
-          ))}
+          {["已关联 " + linked.length, "从文献库添加", "PaperInsight 原库"].map(
+            (label, k) => (
+              <button
+                key={k}
+                aria-pressed={library === k}
+                disabled={busy}
+                onClick={() => mode(k)}
+              >
+                {label}
+              </button>
+            ),
+          )}
         </div>
         <label>
           <Search size={15} />
@@ -256,27 +306,73 @@ export function ProjectPapers({ project }) {
             }}
           />
         </label>
-        {library && (
+        {!!library && (
           <button title="刷新文献库" onClick={() => refresh((v) => v + 1)}>
             <RefreshCw size={15} />
           </button>
         )}
       </div>
-      {library && (
+      {standalone ? (
+        <div className="piSyncLine">
+          <div className="flex">
+            <strong>
+              {results
+                ? results.name + " · " + results.total + " 篇"
+                : "独立版当前文献库"}
+            </strong>
+            <div>
+              只读连接 ·
+              题录、笔记与高亮单向同步至项目，原文按需读取。修改后请在独立版保存，再同步。
+            </div>
+          </div>
+          {papers.some((p) => !linked.some((row) => row.key === p.key)) && (
+            <button
+              disabled={busy}
+              onClick={() =>
+                syncOriginals(
+                  papers.filter(
+                    (p) => !linked.some((row) => row.key === p.key),
+                  ),
+                  true,
+                )
+              }
+            >
+              <Plus size={14} />
+              加入本页未关联论文
+            </button>
+          )}
+        </div>
+      ) : library ? (
         <p className="piHint">
-          内嵌 PaperInsight 独立库 ·
-          添加时会复制题录、已有笔记与高亮。独立版文献需先导入。
+          内嵌文献库 ·
+          添加时会复制题录、已有笔记与高亮。独立版文献请切换至「PaperInsight
+          原库」。
         </p>
+      ) : (
+        originals.length > 0 && (
+          <div className="piSyncLine">
+            <div className="flex">
+              来自 PaperInsight 原库的 {originals.length} 篇 ·
+              只读同步，保留独立摘录
+            </div>
+            <button disabled={busy} onClick={() => syncOriginals(originals)}>
+              <RefreshCw size={14} />
+              同步全部原库论文
+            </button>
+          </div>
+        )
       )}
       {error && (
         <div className="piWarning" role="alert">
           {error}
-          <button onClick={() => show("settings", "", { page: 2 })}>
-            关联桌面应用
-          </button>
+          {!standalone && !originals.length && (
+            <button onClick={() => show("settings", "", { page: 2 })}>
+              关联桌面应用
+            </button>
+          )}
         </div>
       )}
-      {library && !results && !error && (
+      {!!library && !results && !error && (
         <div className="piBlank" role="status">
           正在读取本地文献库…
         </div>
@@ -287,12 +383,14 @@ export function ProjectPapers({ project }) {
           <strong>
             {query
               ? "没有匹配的论文"
-              : library
-                ? "内嵌文献库还没有论文"
-                : "为这个项目选几篇参考文献"}
+              : standalone
+                ? "原库还没有论文"
+                : library
+                  ? "内嵌文献库还没有论文"
+                  : "为这个项目选几篇参考文献"}
           </strong>
           {!query && !library && (
-            <button onClick={() => mode(true)}>
+            <button onClick={() => mode(2)}>
               <Plus size={16} />从 PaperInsight 添加
             </button>
           )}
@@ -306,7 +404,11 @@ export function ProjectPapers({ project }) {
               <button
                 className="piName"
                 onClick={() => openProjectPaper(project.id, p)}
-                title="在 PaperInsight 阅读"
+                title={
+                  p.source === "original"
+                    ? "只读打开原库 PDF"
+                    : "在 PaperInsight 阅读"
+                }
               >
                 {p.title} <ArrowUpRight size={15} />
               </button>
@@ -335,13 +437,25 @@ export function ProjectPapers({ project }) {
                   >
                     <NotebookPen size={16} />
                   </button>
-                  <button title="移除关联" onClick={() => remove(p)}>
+                  <button
+                    title="移除关联"
+                    disabled={busy}
+                    onClick={() => remove(p)}
+                  >
                     <Link2Off size={15} />
                   </button>
                 </div>
               )}
             </div>
             <small>
+              {p.source === "original" && !library && (
+                <span
+                  className="piSource"
+                  title={new Date(p.syncedAt).toLocaleString()}
+                >
+                  原库 · {new Date(p.syncedAt).toLocaleDateString()} 同步
+                </span>
+              )}
               {[p.authors, p.year, p.keywords].filter(Boolean).join(" · ") ||
                 "题录待补充"}
             </small>

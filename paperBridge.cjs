@@ -388,6 +388,18 @@ function createPaperBridge({ app, findApp, localOnly = false }) {
   }
   async function handle(action, data) {
     try {
+      if (
+        action === "paper:original" ||
+        action === "paper:originalSync" ||
+        (["paper:resolve", "paper:link"].includes(action) &&
+          String(data?.key).startsWith("original:"))
+      )
+        return await require("./paperOriginal.cjs").original(
+          app,
+          action,
+          data,
+          metadata,
+        );
       switch (action) {
         case "paper:list":
         case "paper:resolve":

@@ -132,7 +132,7 @@ function manuscriptSlides(text) {
     return chunks;
   });
 }
-function makeSlides(p, rows) {
+export function makeSlides(p, rows) {
   const draft = p.manuscript || "";
   const slides = [
     {
@@ -440,8 +440,11 @@ function Meeting({ p, rows }) {
   const slides = p.meetingSlides?.length
     ? p.meetingSlides
     : makeSlides(p, rows);
-  const [index, go] = useState(0),
+  const [index, go] = useState(p.weekSlide ?? 0),
     [show, play] = useState(false);
+  useEffect(() => {
+    if (p.weekSlide != null) patch(p.id, { weekSlide: null });
+  }, []);
   const n = Math.min(index, slides.length - 1),
     s = slides[n];
   const strip = useRef(null);

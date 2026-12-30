@@ -110,6 +110,14 @@
   display: block;
   margin-top: 4px;
 }
+.piSource {
+  display: inline-block;
+  border-radius: 6px;
+  color: var(--blue);
+  background: var(--tint);
+  padding: 1px 6px;
+  margin-right: 8px;
+}
 .piRecord details {
   margin-top: 10px;
   font-size: 13px;
@@ -158,4 +166,27 @@
 .projectPapers .prHead > div {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.piSyncLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  border-radius: 12px;
+  background: var(--soft);
+  padding: 12px 14px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.piSyncLine .flex {
+  flex: 1 1 200px;
+}
+.piSyncLine strong {
+  color: var(--ink);
+}
+.piSyncLine button {
+  background: var(--tint);
+  color: var(--blue);
 }

@@ -49,26 +49,8 @@ import {
 import { download } from "./storage";
 import { studyCourse } from "./learning";
 import { cell, tableType } from "./notebookFormat";
-const clean = (t) => String(t || "").replace(/\x1b\[[0-9;]*[A-Za-z]/g, "");
-const simple = (o) =>
-  clean(
-    o.output_type === "error"
-      ? o.traceback?.join("\n") || o.ename + ": " + o.evalue
-      : o.text || o.data?.["text/plain"],
-  );
+import { simple, outputText, track } from "./runSnapshot";
 const errorText = (e) => e.message.replace(/^.*?Error: /, "");
-function outputText(outputs) {
-  return outputs
-    .map((o) => {
-      const tab = o.data?.[tableType];
-      if (!tab) return simple(o);
-      return [tab.columns, ...tab.rows]
-        .map((r) => r.map((s) => s.replace(/[\t\r\n]/g, " ")).join("\t"))
-        .join("\n");
-    })
-    .filter(Boolean)
-    .join("\n");
-}
 
 function OutputCopy({ outputs, stale, record }) {
   const [copied, setCopied] = useState(false);
@@ -427,6 +409,7 @@ export function Notebook({ book }) {
     [removed, undo] = useState([]),
     [session, setSession] = useState(false);
   const busy = useRef(false),
+    trace = useRef(null),
     alive = useRef(true),
     trusted = useRef(false),
     controls = useRef({}),
@@ -581,8 +564,12 @@ export function Notebook({ book }) {
           return;
         }
         spin(c.id);
-        const result = await call("run", { code: c.source });
+        const result = await call("run", {
+          code: c.source,
+          track: projectLink?.type === "research",
+        });
         if (!alive.current) return;
+        track(trace, c.source, result);
         const live = item(id).cells.find((t) => t.id === c.id);
         setSession(true);
         edit(c.id, {
@@ -776,6 +763,7 @@ export function Notebook({ book }) {
         {projectLink?.type === "research" && !trashed(projectLink) && (
           <>
             <RecordMetric
+              trace={trace}
               key={projectLink.id}
               project={projectLink}
               book={book}

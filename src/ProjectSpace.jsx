@@ -1,5 +1,9 @@
 import { useState } from "react";
 import {
+  Network,
+  Sparkles,
+  FileCode2,
+  CalendarDays,
   LayoutDashboard,
   BookOpen,
   Quote,
@@ -33,6 +37,7 @@ import {
 } from "./model";
 import { pick, ingest } from "./storage";
 import { cell } from "./notebookFormat";
+import { RunVersions } from "./RunVersions";
 import "./project.css";
 import { ProjectWriting } from "./ProjectWriting";
 import { ProjectPapers } from "./ProjectPapers";
@@ -48,16 +53,20 @@ export const tabs = [
   ["writing", "论文写作", FilePenLine],
   ["meeting", "组会汇报", Presentation],
   ["files", "项目资料", FolderOpen],
+  ["graph", "知识图谱", Network],
+  ["assistant", "科研助手", Sparkles],
+  ["latex", "LaTeX", FileCode2],
+  ["weekly", "科研周报", CalendarDays],
 ];
 const linked = (i) => (i.refs || []).map(item).filter((f) => f && !trashed(f));
 export function ProjectNav({ i, tab, set }) {
   return (
     <nav className="projectNav" aria-label="项目导航">
       {[
-        ["项目", 4, 9, 2],
-        ["阅读", 5, 3],
+        ["项目", 4, 9, 2, 11],
+        ["阅读", 5, 3, 10],
         ["实验", 6, 0, 1],
-        ["成果", 7, 8],
+        ["成果", 7, 12, 13, 8],
       ].map(([label, ...ids]) => (
         <section key={label}>
           <small>{label}</small>
@@ -105,6 +114,10 @@ export function ProjectOverview({ i, rows, set }) {
   return (
     <div className="prPage">
       <Head i={i} title="项目概览">
+        <button onClick={() => set(13)}>
+          <CalendarDays size={16} />
+          本周进展
+        </button>
         <button onClick={() => set(8)}>
           准备组会 <ArrowUpRight size={16} />
         </button>
@@ -114,6 +127,10 @@ export function ProjectOverview({ i, rows, set }) {
         <p>{i.text?.trim() || "先在研究笔记中写下要验证的问题与实验设计。"}</p>
         <button onClick={() => set(2)}>
           编辑研究计划 <ChevronRight size={15} />
+        </button>
+        <button style={{ marginLeft: 8 }} onClick={() => set(10)}>
+          <Network size={15} />
+          查看知识图谱
         </button>
       </div>
       <div className="prCounts">
@@ -167,7 +184,11 @@ export function ProjectOverview({ i, rows, set }) {
             checked={!!t.done}
             onChange={() =>
               patch(i.id, {
-                plan: todo.map((p) => (p === t ? { ...t, done: !t.done } : p)),
+                plan: todo.map((p) =>
+                  p === t
+                    ? { ...t, done: !t.done, completed: t.done ? null : day() }
+                    : p,
+                ),
               })
             }
           />
@@ -320,7 +341,7 @@ export function ProjectLab({ i, set }) {
       </Head>
       <p>
         运行 Python
-        后点「记入项目」，核对指标值和实验条件。保存时会保留单元代码与输出快照。
+        后点「记入项目」，核对指标值和实验条件。为确保执行历史完整，建议重启内核并全部运行。
       </p>
       {books.map((f) => (
         <button
@@ -335,20 +356,7 @@ export function ProjectLab({ i, set }) {
         </button>
       ))}
       <h3>实验记录</h3>
-      {(i.runs || [])
-        .filter((r) => r.book)
-        .reverse()
-        .map((r) => (
-          <details key={r.id}>
-            <summary>
-              {r.name}　·　{r.value}　 {r.date}
-            </summary>
-            <p>{r.context}</p>
-            <pre>{r.code}</pre>
-            <pre>{r.output}</pre>
-            <button onClick={() => openFile(r.book)}>查看实验本</button>
-          </details>
-        ))}
+      <RunVersions project={i} />
       <button onClick={() => set(0)}>
         查看结果对比 <ChevronRight size={15} />
       </button>

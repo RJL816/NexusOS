@@ -1,18 +1,11 @@
 import { useState } from "react";
 import { FlaskConical, X } from "lucide-react";
 import { patch, item, day, uid, show, toast, trashed } from "./model";
-export function RecordMetric({ project, book, current, output }) {
+import { numbers, capture } from "./runSnapshot";
+export function RecordMetric({ project, book, current, output, trace }) {
   const [draft, set] = useState(null);
   function start() {
-    const values = [
-      ...new Set(
-        (
-          output
-            .slice(-12000)
-            .match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:[Ee][-+]?\d+)?/g) || []
-        ).filter((x) => Number.isFinite(Number(x))),
-      ),
-    ].slice(-40);
+    const values = [...new Set(numbers(output))].slice(-40);
     set({
       values,
       value: values.length === 1 ? values[0] : "",
@@ -22,6 +15,7 @@ export function RecordMetric({ project, book, current, output }) {
       source: current.source,
       output,
       metric: project.metric || "Accuracy",
+      snapshot: capture(trace, current),
     });
   }
   function save(e) {
@@ -53,6 +47,13 @@ export function RecordMetric({ project, book, current, output }) {
       code: draft.source,
       output: output.slice(-12000),
       context: draft.context.trim(),
+      recordedAt: Date.now(),
+      replayOf: book.replayOf,
+      snapshot: draft.snapshot && {
+        ...draft.snapshot,
+        context: draft.context.trim(),
+        metric: draft.metric,
+      },
     };
     patch(p.id, {
       runs: [...(p.runs || []), record],
@@ -135,6 +136,26 @@ export function RecordMetric({ project, book, current, output }) {
               onChange={(e) => set({ ...draft, context: e.target.value })}
             />
           </label>
+          <div
+            style={{
+              fontSize: 12,
+              color: "var(--muted)",
+              whiteSpace: "normal",
+              lineHeight: 1.5,
+            }}
+          >
+            {draft.snapshot
+              ? "将保存本次内核的 " +
+                draft.snapshot.steps.length +
+                " 段成功代码、Python " +
+                draft.snapshot.python +
+                " 环境信息和 " +
+                draft.snapshot.files.length +
+                " 个数据指纹记录。导出前请检查敏感内容。"
+              : "仅保留当前单元。重新运行后可保存执行顺序和环境。"}
+            {draft.snapshot?.skipped > 0 &&
+              "运行历史不完整，建议重启内核并全部运行。"}
+          </div>
           <button className="btn primary" type="submit">
             保存并对比
           </button>

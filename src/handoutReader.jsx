@@ -29,7 +29,7 @@ async function pdfText(doc, n) {
     .trim();
 }
 
-function useDocument(i, slides, preview = false) {
+function useDocument(i, slides, preview = false, previewFile) {
   const [doc, set] = useState(null);
   const [error, fail] = useState("");
   useEffect(() => {
@@ -37,7 +37,7 @@ function useDocument(i, slides, preview = false) {
       stop = false,
       idle;
     const load = async () => {
-      const file = await blob(i.id);
+      const file = previewFile || (await blob(i.id));
       if (stop) return;
       let d;
       if (slides) {
@@ -110,15 +110,16 @@ function useDocument(i, slides, preview = false) {
       if (idle) cancelIdleCallback(idle);
       loading?.destroy();
     };
-  }, [i.id, slides]);
+  }, [i.id, slides, previewFile]);
   return { doc, error };
 }
 
-export function HandoutPeek({ i }) {
+export function HandoutPeek({ i, previewFile }) {
   const slides = isSlides(i),
-    { doc, error } = useDocument(i, slides, true),
+    { doc, error } = useDocument(i, slides, true, previewFile),
     pane = useRef(null);
   const [n, page] = useState(Number.isInteger(i.page) ? i.page : 1),
+    [scale, zoom] = useState(1),
     [result, set] = useState(null);
   const total = doc?.numPages || 1,
     at = Math.max(1, Math.min(n, total));
@@ -149,13 +150,62 @@ export function HandoutPeek({ i }) {
           disabled={at <= 1}
           fn={() => page(at - 1)}
         />
-        第 {at} / {total} 页
+        {previewFile ? (
+          <>
+            第{" "}
+            <input
+              key={at}
+              aria-label="跳转页码"
+              inputMode="numeric"
+              defaultValue={at}
+              onFocus={(e) => e.target.select()}
+              onBlur={(e) => {
+                const value = Number(e.target.value);
+                if (Number.isInteger(value) && value > 0 && value <= total)
+                  page(value);
+                else e.target.value = at;
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.target.blur();
+                if (e.key === "Escape") {
+                  e.stopPropagation();
+                  e.target.value = at;
+                  e.target.blur();
+                }
+              }}
+            />{" "}
+            / {total} 页
+          </>
+        ) : (
+          <>
+            第 {at} / {total} 页
+          </>
+        )}
         <B
           t="预览下一页"
           n="ChevronRight"
           disabled={at >= total}
           fn={() => page(at + 1)}
         />
+        {previewFile && (
+          <>
+            <B
+              n="Minus"
+              t="缩小原文"
+              disabled={scale <= 0.6}
+              fn={() => zoom(Math.max(0.6, scale - 0.2))}
+            />
+            <B t="适应宽度" fn={() => zoom(1)}>
+              {Math.round(scale * 100)}%
+            </B>
+            <B
+              n="Plus"
+              t="放大原文"
+              disabled={scale >= 3}
+              fn={() => zoom(Math.min(3, scale + 0.2))}
+            />
+          </>
+        )}
       </div>
       <div className="handoutSheet flex scroll" ref={pane}>
         {slides ? (
@@ -174,7 +224,7 @@ export function HandoutPeek({ i }) {
             "载入中…"
           )
         ) : (
-          <PDFPage doc={doc} page={at} scale={1} pane={pane} />
+          <PDFPage doc={doc} page={at} scale={scale} pane={pane} />
         )}
       </div>
     </div>

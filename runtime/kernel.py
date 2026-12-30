@@ -205,8 +205,89 @@ def execute(code, current):
                 plt.close("all")
 
 
+class Provenance:
+    """Best-effort fingerprints for common data files opened in project runs."""
+
+    def __init__(self):
+        import hashlib
+        import platform
+        import stat
+        self.hash = hashlib.sha256
+        self.system = f"{platform.system()} {platform.release()} · {platform.machine()}"
+        self.regular = stat.S_ISREG
+        self.busy = False
+        self.active = False
+        sys.addaudithook(self.observe)
+
+    def begin(self):
+        self.files = {}
+        self.budget = 128 * 1024 * 1024
+        self.limited = False
+        self.active = True
+
+    def observe(self, event, args):
+        if event != "open" or not self.active or self.busy:
+            return
+        name, mode, _ = args
+        if not (isinstance(name, str) and mode and mode.startswith("r") and
+                name.lower().endswith((".csv", ".tsv", ".json", ".xlsx", ".npy", ".npz", ".parquet"))):
+            return
+        self.busy = True
+        try:
+            path = os.path.abspath(name)
+            if path.startswith(("\\\\", "//")) or path.startswith(sys.base_prefix + os.sep):
+                return
+            if path in self.files:
+                return
+            if len(self.files) >= 24:
+                self.limited = True
+                return
+            info = os.stat(path)
+            if not self.regular(info.st_mode):
+                return
+            entry = self.files[path] = {"name": os.path.basename(path), "bytes": info.st_size}
+            if info.st_size > self.budget:
+                self.limited = True
+                return
+            self.budget -= info.st_size
+            digest = self.hash()
+            with open(path, "rb") as handle:
+                for _ in range(info.st_size // 1048576 + 1):
+                    chunk = handle.read(1048576)
+                    if not chunk:
+                        break
+                    digest.update(chunk)
+            entry["sha256"] = digest.hexdigest()
+        except Exception:
+            self.limited = True
+        finally:
+            self.busy = False
+
+    def finish(self):
+        self.active = False
+        packages = {}
+        standard = getattr(sys, "stdlib_module_names", ())
+        for name, module in list(sys.modules.items()):
+            if name in standard or "." in name or name.startswith("_") or not isinstance(module, types.ModuleType):
+                continue
+            version = types.ModuleType.__getattribute__(module, "__dict__").get("__version__")
+            if isinstance(version, str) and len(packages) < 100:
+                packages[name[:100]] = str(version)[:80]
+        return {"python": sys.version.split()[0], "system": self.system,
+                "packages": dict(sorted(packages.items())),
+                "files": list(self.files.values()), "limited": self.limited}
+
+
+tracker = None
 for count, request in enumerate(requests, 1):
+    message = json.loads(request)
+    if message.get("track"):
+        tracker = tracker or Provenance()
+        tracker.begin()
     results = Results(count)
-    execute(json.loads(request)["code"], results)
-    responses.write(json.dumps(results.finish(), ensure_ascii=False, separators=(",", ":")) + "\n")
+    execute(message["code"], results)
+    packet = results.finish()
+    if message.get("track"):
+        packet["provenance"] = tracker.finish()
+    responses.write(json.dumps(packet, ensure_ascii=False, separators=(",", ":")) + "\n")
     responses.flush()
