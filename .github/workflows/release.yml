@@ -1,0 +1,57 @@
+name: Publish Nexus OS for Windows
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+concurrency:
+  group: windows-release
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($version -notmatch '^\d+\.\d+\.\d+$' -or "v$version" -cne $env:GITHUB_REF_NAME) { throw 'Invalid release tag' }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run test:updates
+      - run: npm run pack
+      - run: npm run verify:release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexus-windows
+          if-no-files-found: error
+          path: |
+            release/NexusOS-Setup-*.exe
+            release/NexusOS-Setup-*.exe.blockmap
+            release/latest.yml
+  publish:
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: nexus-windows
+          path: release
+      - name: Publish complete Windows release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "This version already has a release. Leaving it intact."
+            exit 0
+          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --repo "$GITHUB_REPOSITORY" --title "Nexus OS ${GITHUB_REF_NAME#v}" --generate-notes release/*
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
