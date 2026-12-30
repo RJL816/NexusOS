@@ -515,10 +515,10 @@ function Courses({ w }) {
         return;
       e.preventDefault();
       setNav(false);
-      requestAnimationFrame(() => {
-        searchBox.current?.focus();
-        searchBox.current?.select();
-      });
+      // The input is always mounted. A delayed focus can steal the next
+      // space/enter key back from a result selected with the arrow keys.
+      searchBox.current?.focus();
+      searchBox.current?.select();
     }
     window.addEventListener("keydown", focusSearch);
     return () => window.removeEventListener("keydown", focusSearch);

@@ -10,9 +10,13 @@ Nexus OS 通过 [GitHub Releases](https://github.com/RJL816/NexusOS/releases) �
 4. 在 Windows x64 运行 `npm run pack`、`npm run verify:release`。再执行 `node tests/release.cjs` 和 `node tests/release-lecture.cjs`。上述课堂和科研用例追加 `--packaged` 可针对免安装目录运行。
 5. 提交修改并推送 main。确认准备发布同一个提交后再推送版本标签。
 
+## 用版本标签自动发布
+
+提交并推送版本号后，在 main 上执行 `git tag "v$(node -p "require('./package.json').version")"`，再用 `git push origin <刚创建的标签>` 推送这一个标签。GitHub Actions 会在 Windows 上构建、运行更新单测、核对清单，最后将安装包、blockmap 和 latest.yml 作为同一个 Release 发布。工作流使用内置的 GITHUB_TOKEN，无需额外密钥。已经存在的发布不会被覆盖。
+
 ## 由维护者发布已验证的本地安装包
 
-在项目根目录运行 `./scripts/publish.ps1`。脚本要求当前分支对应远程 main、工作区干净、测试过的构建在 release 目录、GitHub CLI 已登录并拥有本仓库发布权限。它会验证清单与哈希，先创建草稿并上传三个文件，核对远程大小后才公开。无需在项目里放置访问令牌。若上传中断，先检查 Releases 的草稿，确认齐全再发布。
+需要发布指定的本机构建时，先不要推版本标签。在项目根目录运行 `./scripts/publish.ps1`。脚本要求当前分支对应远程 main、工作区干净、测试过的构建在 release 目录、GitHub CLI 已登录并拥有本仓库发布权限。它会验证清单与哈希，先创建草稿并上传三个文件，核对远程大小后才公开。无需在项目里放置访问令牌。若上传中断，先检查 Releases 的草稿，确认齐全再发布。
 
 ## 客户端
 
