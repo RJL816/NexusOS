@@ -6,7 +6,7 @@ require("./launch.cjs")(async (p, shot, resize) => {
   await p.locator('header [aria-label="控制中心"]').click();
   await shot("control");
   await p.keyboard.press("Escape");
-  for (let id of ["文件", "笔记", "实验对比", "无限画布", "设置", "Nexus AI"]) {
+  for (let id of ["文件", "笔记", "科研项目", "无限画布", "设置", "Nexus AI"]) {
     await p.locator('.dock [aria-label="' + id + '"]').click();
     await p.mouse.move(5, 400);
     await shot(id);

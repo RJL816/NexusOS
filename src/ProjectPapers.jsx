@@ -1,0 +1,401 @@
+import { useState, useEffect, useRef } from "react";
+import {
+  ArrowUpRight,
+  Search,
+  Plus,
+  Check,
+  Link2Off,
+  RefreshCw,
+  BookOpen,
+  NotebookPen,
+  Quote,
+  Upload,
+} from "lucide-react";
+import {
+  S,
+  ask,
+  openFile,
+  patch,
+  add,
+  item,
+  uid,
+  day,
+  toast,
+  trashed,
+  show,
+} from "./model";
+import { pick } from "./storage";
+import { openProjectPaper } from "./Insight";
+import "./projectPapers.css";
+
+async function call(action, data) {
+  if (!window.desktop) throw Error("请使用桌面版打开 PaperInsight。");
+  const response = await window.desktop("paper:" + action, data);
+  if (!response?.ok) throw Error(response?.error || "无法连接 PaperInsight");
+  return response;
+}
+function reference(p) {
+  return { id: p.id, key: p.key };
+}
+export function ProjectPapers({ project }) {
+  const [library, setLibrary] = useState(false),
+    [query, setQuery] = useState(""),
+    [page, next] = useState(1),
+    [revision, refresh] = useState(0);
+  const [results, setResults] = useState(null),
+    [error, fail] = useState(""),
+    [busy, lock] = useState(false);
+  const touched = useRef(false);
+  const linked = project.papers || [];
+  function mode(value) {
+    setLibrary(value);
+    setQuery("");
+    next(1);
+    fail("");
+  }
+  useEffect(() => {
+    if (!library) return;
+    let active = true;
+    setResults(null);
+    fail("");
+    const timer = setTimeout(
+      async () => {
+        touched.current = true;
+        try {
+          const data = await call("list", { keyword: query.trim(), page });
+          if (active) setResults(data);
+        } catch (e) {
+          if (active) fail(e.message);
+        }
+      },
+      query ? 240 : 0,
+    );
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [library, query, page, revision]);
+  useEffect(
+    () => () => {
+      if (touched.current && !S.wins.some((w) => w.id === "insight"))
+        window.desktop?.("paper:stop").catch(() => {});
+    },
+    [],
+  );
+  function current() {
+    const p = item(project.id);
+    if (!p || trashed(p)) throw Error("课题已移除");
+    return p;
+  }
+  async function sync(p) {
+    lock(true);
+    fail("");
+    touched.current = true;
+    try {
+      const { paper } = await call("link", reference(p));
+      const previous = current().papers || [];
+      const exists = previous.some((row) => row.key === paper.key);
+      patch(project.id, {
+        papers: exists
+          ? previous.map((row) => (row.key === paper.key ? paper : row))
+          : [paper, ...previous],
+      });
+      toast(exists ? "已更新文献、笔记与高亮" : "已加入当前项目");
+    } catch (e) {
+      fail(e.message);
+    } finally {
+      lock(false);
+    }
+  }
+  async function remove(p) {
+    if (
+      await ask(
+        "移除论文关联？",
+        null,
+        "只从当前项目移除「" +
+          p.title +
+          "」。PaperInsight 的原文与单独摘录的证据会保留。",
+      )
+    ) {
+      patch(project.id, {
+        papers: (current().papers || []).filter((row) => row.key !== p.key),
+      });
+    }
+  }
+  function saveEvidence(p, h) {
+    const rows = current().evidence || [];
+    if (
+      rows.some(
+        (row) =>
+          row.paperRef?.key === p.key &&
+          row.page === h.page &&
+          row.quote === h.text,
+      )
+    )
+      return toast("这段高亮已加入文献证据");
+    const row = {
+      id: uid(),
+      paperRef: reference(p),
+      page: h.page,
+      title: p.title,
+      quote: h.text,
+      note: h.note,
+      date: day(),
+    };
+    patch(project.id, { evidence: [row, ...rows] });
+    toast("已加入项目的文献证据");
+  }
+  function makeNote(p) {
+    const text = [
+      "# " + p.title,
+      [p.authors, p.year].filter(Boolean).join(" · "),
+      p.abstract && "## 摘要\n\n" + p.abstract,
+      p.notes && "## 阅读笔记\n\n" + p.notes,
+      p.highlights?.length && "## 原文高亮",
+      ...(p.highlights || []).map(
+        (h) =>
+          "### 第 " +
+          h.page +
+          " 页\n\n> " +
+          h.text.replaceAll("\n", "\n> ") +
+          "\n\n" +
+          h.note,
+      ),
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    const id = add("notes", p.title + " · 阅读摘记", project.parent, { text });
+    patch(project.id, { refs: [id, ...(current().refs || [])] });
+    openFile(id);
+  }
+  async function importFile([file]) {
+    if (!file || file.size > 100 * 1024 * 1024)
+      return toast("请选择 100 MB 以内的 PDF");
+    if (
+      !(await ask(
+        "导入并关联这篇论文？",
+        null,
+        "将「" +
+          file.name +
+          "」复制到内嵌 PaperInsight。解析时可能向 Crossref 或 arXiv 查询元数据。",
+      ))
+    )
+      return;
+    lock(true);
+    fail("");
+    touched.current = true;
+    try {
+      await call("start");
+      const imported = await call("import", {
+        name: file.name,
+        bytes: await file.arrayBuffer(),
+      });
+      mode(false);
+      await sync(imported.paper);
+    } catch (e) {
+      fail(e.message);
+    } finally {
+      lock(false);
+    }
+  }
+  const papers = library
+    ? results?.papers || []
+    : linked.filter((p) =>
+        [
+          p.title,
+          p.authors,
+          p.year,
+          p.keywords,
+          p.notes,
+          p.abstract,
+          ...(p.highlights || []).map((h) => h.text + " " + h.note),
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(query.trim().toLowerCase()),
+      );
+  return (
+    <div className="prPage projectPapers">
+      <div className="prHead">
+        <div className="flex">
+          <small>{project.name}</small>
+          <h2>论文库</h2>
+        </div>
+        <button onClick={() => openProjectPaper(project.id)}>
+          PaperInsight <ArrowUpRight size={15} />
+        </button>
+        <button disabled={busy} onClick={() => pick(importFile, ".pdf", false)}>
+          <Upload size={15} />
+          导入 PDF
+        </button>
+      </div>
+      <div className="piTools">
+        <div className="piSwitch">
+          {["已关联 " + linked.length, "从文献库添加"].map((label, k) => (
+            <button
+              key={k}
+              aria-pressed={library === !!k}
+              onClick={() => mode(!!k)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <label>
+          <Search size={15} />
+          <input
+            type="search"
+            aria-label="搜索论文"
+            placeholder={
+              library ? "标题、作者、关键词" : "检索论文、笔记和高亮"
+            }
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              next(1);
+            }}
+          />
+        </label>
+        {library && (
+          <button title="刷新文献库" onClick={() => refresh((v) => v + 1)}>
+            <RefreshCw size={15} />
+          </button>
+        )}
+      </div>
+      {library && (
+        <p className="piHint">
+          内嵌 PaperInsight 独立库 ·
+          添加时会复制题录、已有笔记与高亮。独立版文献需先导入。
+        </p>
+      )}
+      {error && (
+        <div className="piWarning" role="alert">
+          {error}
+          <button onClick={() => show("settings", "", { page: 2 })}>
+            关联桌面应用
+          </button>
+        </div>
+      )}
+      {library && !results && !error && (
+        <div className="piBlank" role="status">
+          正在读取本地文献库…
+        </div>
+      )}
+      {!papers.length && !error && (!library || results) && (
+        <div className="piBlank">
+          <BookOpen size={30} />
+          <strong>
+            {query
+              ? "没有匹配的论文"
+              : library
+                ? "内嵌文献库还没有论文"
+                : "为这个项目选几篇参考文献"}
+          </strong>
+          {!query && !library && (
+            <button onClick={() => mode(true)}>
+              <Plus size={16} />从 PaperInsight 添加
+            </button>
+          )}
+        </div>
+      )}
+      {papers.map((p) => {
+        const saved = linked.some((row) => row.key === p.key);
+        return (
+          <article key={p.key} className="piRecord">
+            <div className="piHeading">
+              <button
+                className="piName"
+                onClick={() => openProjectPaper(project.id, p)}
+                title="在 PaperInsight 阅读"
+              >
+                {p.title} <ArrowUpRight size={15} />
+              </button>
+              {library ? (
+                <button
+                  className="piLink"
+                  disabled={busy || saved}
+                  onClick={() => sync(p)}
+                >
+                  {saved ? <Check size={15} /> : <Plus size={15} />}
+                  {saved ? "已关联" : "加入项目"}
+                </button>
+              ) : (
+                <div className="piActions">
+                  <button
+                    title="更新题录、笔记与高亮"
+                    disabled={busy}
+                    onClick={() => sync(p)}
+                  >
+                    <RefreshCw size={15} />
+                    同步
+                  </button>
+                  <button
+                    title="保存为独立项目笔记"
+                    onClick={() => makeNote(p)}
+                  >
+                    <NotebookPen size={16} />
+                  </button>
+                  <button title="移除关联" onClick={() => remove(p)}>
+                    <Link2Off size={15} />
+                  </button>
+                </div>
+              )}
+            </div>
+            <small>
+              {[p.authors, p.year, p.keywords].filter(Boolean).join(" · ") ||
+                "题录待补充"}
+            </small>
+            {p.abstract && (
+              <details>
+                <summary>摘要</summary>
+                <p>{p.abstract}</p>
+              </details>
+            )}
+            {p.notes && (
+              <details>
+                <summary>阅读笔记</summary>
+                <p>{p.notes}</p>
+              </details>
+            )}
+            {!!p.highlights?.length && (
+              <details>
+                <summary>高亮与批注 · {p.highlights.length}</summary>
+                {p.highlights.map((h, k) => (
+                  <blockquote key={k}>
+                    <div className="piHeading">
+                      <button
+                        onClick={() => openProjectPaper(project.id, p, h.page)}
+                      >
+                        第 {h.page} 页 <ArrowUpRight size={13} />
+                      </button>
+                      <button onClick={() => saveEvidence(p, h)}>
+                        <Quote size={14} />
+                        收为证据
+                      </button>
+                    </div>
+                    {h.text}
+                    {h.note && <small>{h.note}</small>}
+                  </blockquote>
+                ))}
+              </details>
+            )}
+          </article>
+        );
+      })}
+      {results && library && results.total > 20 && (
+        <div className="piPager">
+          <button disabled={page === 1} onClick={() => next(page - 1)}>
+            上一页
+          </button>
+          {page} / {Math.ceil(results.total / 20)}
+          <button
+            disabled={page * 20 >= results.total}
+            onClick={() => next(page + 1)}
+          >
+            下一页
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

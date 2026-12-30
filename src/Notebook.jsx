@@ -1,3 +1,4 @@
+import { RecordMetric } from "./RecordMetric";
 import React, { useState, useEffect, useRef, memo, useCallback } from "react";
 import {
   Columns2,
@@ -437,6 +438,11 @@ export function Notebook({ book }) {
       cells.findIndex((c) => c.id === sel),
     ),
     current = cells[ix];
+  const project = item(S.wins.find((w) => w.id === "notebook")?.projectId);
+  const projectLink =
+    project?.type === "research" && project.refs?.includes(id)
+      ? project
+      : item(book.researchId);
   const source = item(book.sourceId);
   useEffect(() => {
     if (!completed) return;
@@ -767,16 +773,25 @@ export function Notebook({ book }) {
           <strong className="ell">{book.name}</strong>
         </button>
         <div className="flex" />
-        {book.researchId &&
-          item(book.researchId)?.type === "research" &&
-          !trashed(item(book.researchId)) && (
+        {projectLink?.type === "research" && !trashed(projectLink) && (
+          <>
+            <RecordMetric
+              key={projectLink.id}
+              project={projectLink}
+              book={book}
+              current={current}
+              output={outputText(current.outputs || [])}
+            />
             <button
               title="返回实验对比"
-              onClick={() => show("research", book.researchId)}
+              onClick={() =>
+                show("research", projectLink.id, { projectTab: "results" })
+              }
             >
               课题
             </button>
-          )}
+          </>
+        )}
         <NotebookFind
           cells={cells}
           onJump={(row) => {

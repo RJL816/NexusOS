@@ -1,0 +1,101 @@
+.pwFrame {
+  width: 100%;
+  aspect-ratio: 16/9;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(135deg, #f1f7ff 0%, #fff 63%);
+  font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  color: #13294b;
+  line-height: 1.5;
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.pwFrame.cover {
+  background:
+    radial-gradient(ellipse 55% 95% at 110% 80%, #206cac 0%, transparent 78%),
+    linear-gradient(120deg, #0d2139, #132f58);
+  color: #f1f7ff;
+}
+.pwSlideTop {
+  margin: 5cqw 6cqw 0;
+  font-size: 2cqw;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  color: #426ca5;
+  letter-spacing: 0.09em;
+}
+.pwFrame.cover .pwSlideTop {
+  color: #88c4ff;
+}
+.pwSlideContent {
+  margin: 2.8cqw 6cqw 5cqw;
+  min-height: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  user-select: text;
+}
+.pwFrame.cover .pwSlideContent {
+  margin-block: auto;
+  padding-bottom: 4cqw;
+}
+.pwHeading {
+  font-size: 4.4cqw;
+  line-height: 1.35;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.pwFrame.cover .pwHeading {
+  font-size: 6cqw;
+}
+.pwParagraph {
+  white-space: pre-wrap;
+  font-size: 2.4cqw;
+  line-height: 1.6;
+  margin-top: 2.4cqw;
+  opacity: 0.86;
+}
+.pwGraph {
+  font-size: 1.95cqw;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2.6cqw;
+}
+.pwGraph + .pwParagraph {
+  font-size: 1.65cqw;
+}
+.pwRow {
+  display: grid;
+  grid-template-columns: 20fr 35fr 21fr 10fr;
+  gap: 2cqw;
+  align-items: center;
+  margin-bottom: 2cqw;
+}
+.pwRow span:last-child {
+  text-align: right;
+}
+.pwBar {
+  background: #e0ecf9;
+  border-radius: 1cqw;
+}
+.pwBar div {
+  height: 1.5cqw;
+  background: #247bec;
+  border-radius: inherit;
+}
+.pwRow:first-child .pwBar div {
+  background: #0a9a92;
+}
+.pwLine {
+  height: 0.7cqw;
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  background: #638dc330;
+}
+.pwLine div {
+  height: 100%;
+  background: #458ff6;
+}

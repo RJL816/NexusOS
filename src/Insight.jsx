@@ -25,7 +25,72 @@ export async function openInsight(pdf) {
     ))
   )
     return;
-  show("insight", "", { pdfId: pdf?.id || "", request: Date.now() });
+  show("insight", "", {
+    pdfId: pdf?.id || "",
+    request: Date.now(),
+    projectId: "",
+    paperRef: null,
+  });
+}
+
+export function openProjectPaper(projectId, ref, page) {
+  show("insight", "", {
+    projectId,
+    paperRef: ref ? { id: ref.id, key: ref.key, page } : null,
+    pdfId: "",
+    request: Date.now(),
+  });
+}
+
+// PaperInsight 1.1 uses tabs, not reader URLs. Navigate its normal UI,
+// matching only the validated row id. Never pick a same-title neighbour.
+async function locatePaper({ id, title, page }) {
+  const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (fn, n = 80) => {
+    while (n-- > 0) {
+      const el = fn();
+      if (el) return el;
+      await delay(90);
+    }
+  };
+  const nav = await until(() =>
+    document.querySelector("header nav a[href*=library]"),
+  );
+  if (!nav) return false;
+  nav.click();
+  const box = await until(() =>
+    document.querySelector("main input[type=search]"),
+  );
+  if (!box) return false;
+  if (!id) return true;
+  const row = () => document.querySelector('tr[data-paper-id="' + id + '"]');
+  if (!(await until(row, 6))) {
+    const buttons = [...document.querySelectorAll("main button")];
+    buttons.find((b) => b.textContent.trim() === "清除筛选")?.click();
+    buttons.find((b) => b.textContent.trim().startsWith("所有文献"))?.click();
+    await delay(80);
+    box.value = title;
+    box.form?.requestSubmit();
+  }
+  const target = await until(row);
+  if (!target) return false;
+  target.click();
+  if (Number.isSafeInteger(page) && page > 0) {
+    const input = await until(() => {
+      const x = document.querySelector('input[aria-label="跳转页码"]');
+      return x && Number(x.max) >= page && document.querySelector("canvas")
+        ? x
+        : null;
+    }, 115);
+    if (input) {
+      await delay(350);
+      input.value = String(page);
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+      );
+    }
+  }
+  return true;
 }
 export function Insight({ w }) {
   const web = useRef(null),
@@ -35,6 +100,8 @@ export function Insight({ w }) {
     [source, remember] = useState("");
   const [error, fail] = useState("");
   const [serial, version] = useState(0);
+  const project = item(w.projectId);
+  const fromProject = project?.type === "research" && !trashed(project);
   useEffect(
     () => () => {
       window.desktop?.("paper:stop").catch(() => {});
@@ -49,6 +116,44 @@ export function Insight({ w }) {
     let cancelled = false;
     async function load() {
       const src = w.pdfId && item(w.pdfId);
+      if (w.projectId) {
+        const result = await window.desktop(
+          w.paperRef ? "paper:resolve" : "paper:start",
+          w.paperRef,
+        );
+        if (cancelled) return;
+        if (!result?.ok) throw Error(result?.error || "无法打开文献库");
+        const target = result.paper
+          ? {
+              id: result.paper.id,
+              title: result.paper.title,
+              page: w.paperRef.page,
+            }
+          : {};
+        if (
+          state.url &&
+          web.current &&
+          ready &&
+          new URL(state.url).origin === new URL(result.url).origin
+        ) {
+          if (
+            !(await web.current.executeJavaScript(
+              "(" +
+                locatePaper.toString() +
+                ")(" +
+                JSON.stringify(target) +
+                ")",
+            ))
+          )
+            toast("请在文献库选择论文");
+          return;
+        }
+        fail("");
+        rendered(false);
+        version((n) => n + 1);
+        set({ ...result, target });
+        return;
+      }
       if (!src && state.url && !retry) return;
       set({ busy: true, importing: !!src });
       rendered(false);
@@ -95,8 +200,26 @@ export function Insight({ w }) {
     const view = web.current;
     if (!view) return;
     let loaded = false;
-    const ok = () => {
+    const ok = async () => {
       loaded = true;
+      if (state.target && !view.__openedProject) {
+        view.__openedProject = true;
+        try {
+          if (
+            !(await view.executeJavaScript(
+              "(" +
+                locatePaper.toString() +
+                ")(" +
+                JSON.stringify(state.target) +
+                ")",
+            ))
+          )
+            toast("请在文献库选择论文");
+        } catch {
+          if (web.current === view) toast("请在文献库选择论文");
+        }
+      }
+      if (web.current !== view) return;
       rendered(true);
       fail("");
     };
@@ -136,6 +259,8 @@ export function Insight({ w }) {
     };
   }, [state.url, serial]);
   const back = () => {
+    if (fromProject)
+      return show("research", project.id, { projectTab: "papers" });
     const f = item(source);
     if (f && !trashed(f)) show("paper", source);
     else show("paper");
@@ -144,9 +269,12 @@ export function Insight({ w }) {
   return (
     <div className="insightRoot">
       <div className="insightBar">
-        <button title="返回论文阅读" onClick={back}>
+        <button
+          title={fromProject ? "返回科研项目" : "返回论文阅读"}
+          onClick={back}
+        >
           <ChevronLeft />
-          <span>论文阅读</span>
+          <span>{fromProject ? "科研项目" : "论文阅读"}</span>
         </button>
         <b>PaperInsight</b>
         <small title={state.libraryPath || "存放在 Nexus 本机数据目录"}>
@@ -206,7 +334,7 @@ export function Insight({ w }) {
                   </button>
                   <button onClick={back}>
                     <BookOpen />
-                    普通阅读
+                    {fromProject ? "返回课题" : "普通阅读"}
                   </button>
                 </div>
               ) : (

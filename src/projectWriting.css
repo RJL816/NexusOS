@@ -1,0 +1,212 @@
+.projectWriting {
+  padding: 14px 20px 16px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 290px;
+  container-type: inline-size;
+}
+.projectWriting .pwTools,
+.pwPages,
+.pwStatus,
+.pwStageNav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.projectWriting .pwTools {
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.projectWriting button,
+.pwInsert,
+.pwStageNav button {
+  padding: 6px 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 9px;
+  font-weight: 500;
+}
+.projectWriting button:hover:not(:disabled),
+.pwInsert:hover {
+  background: var(--hover);
+}
+.pwSegment {
+  padding: 3px;
+  background: var(--soft);
+  border-radius: 11px;
+}
+.pwSegment button {
+  padding: 4px 12px;
+  border-radius: 8px;
+}
+.pwSegment button[aria-pressed="true"] {
+  background: var(--bg);
+  box-shadow: 0 1px 3px #0002;
+}
+.projectWriting button.pwPrimary {
+  background: var(--blue);
+  color: white;
+  padding-inline: 12px;
+}
+.projectWriting button.pwPrimary:hover:not(:disabled) {
+  background: var(--blue);
+  filter: brightness(1.1);
+}
+.pwInsert {
+  position: relative;
+  color: var(--blue);
+}
+.pwInsert select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.pwInsert:focus-within {
+  outline: 2px solid var(--blue);
+}
+.pwPaper {
+  flex: 1;
+  min-height: 160px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 6px #0b182508;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.projectWriting .pwPaper textarea,
+.pwPreview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 22px clamp(16px, 5%, 44px);
+  line-height: 1.9;
+  font-size: 15px;
+  resize: none;
+  overflow: auto;
+  background: transparent;
+  border: 0;
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.pwStatus {
+  font-size: 12px;
+  color: var(--muted);
+}
+.pwPages {
+  min-width: 0;
+  flex-shrink: 0;
+}
+.pwPages > div {
+  flex: 1;
+  display: flex;
+  gap: 6px;
+  overflow: auto;
+  padding-bottom: 3px;
+}
+.pwPages > div button {
+  display: block;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--soft);
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.pwPages > div button[aria-current="true"] {
+  background: var(--tint);
+  color: var(--blue);
+}
+.pwWorkspace {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  overflow: auto;
+  min-height: 200px;
+  flex: 1;
+}
+.pwScreen {
+  width: min(100%, 500px);
+  flex-shrink: 0;
+  box-shadow: 0 5px 17px #1931491a;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.pwEditor {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 0 2px;
+}
+.projectWriting .pwEditor textarea,
+.projectWriting .pwEditor input {
+  border-radius: 9px;
+  padding: 8px 10px;
+  background: var(--soft);
+  width: 100%;
+  border: 1px solid var(--line);
+  font-size: 13px;
+}
+.projectWriting .pwEditor textarea {
+  resize: vertical;
+  min-height: 82px;
+  line-height: 1.65;
+}
+.pwEditor input:focus,
+.pwEditor textarea:focus {
+  outline: 2px solid var(--blue);
+}
+.pwEditor .pwTools small {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+@container (min-width:640px) {
+  .pwWorkspace {
+    display: grid;
+    align-items: start;
+    grid-template-columns: minmax(0, 2fr) minmax(205px, 1fr);
+    align-content: start;
+    gap: 16px;
+  }
+  .pwScreen {
+    width: 100%;
+  }
+  .pwEditor textarea {
+    height: clamp(120px, 20cqw, 280px);
+  }
+}
+.pwStage {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: grid;
+  place-items: center;
+  background: #070e19;
+}
+.pwStage .pwFrame {
+  width: min(100vw, 177.7778vh);
+}
+.pwStageNav {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  color: white;
+  font-size: 14px;
+  background: #10223adc;
+  border-radius: 16px;
+  backdrop-filter: blur(20px);
+  padding: 4px 6px;
+  opacity: 0.12;
+  transition: opacity 0.2s;
+}
+.pwStageNav:hover,
+.pwStageNav:focus-within {
+  opacity: 1;
+}

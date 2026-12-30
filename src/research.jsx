@@ -1,5 +1,15 @@
 import { useState } from "react";
 import { Evidence, Reproduce, sourceName } from "./ResearchTools";
+import {
+  ProjectNav,
+  ProjectOverview,
+  ProjectLab,
+  ProjectRefs,
+  ProjectPlot,
+  modules,
+  tabs,
+} from "./ProjectSpace";
+import { windowPatch } from "./model";
 import Papa from "papaparse";
 import {
   S,
@@ -8,14 +18,13 @@ import {
   add,
   patch,
   item,
-  live,
   uid,
   toast,
   day,
   ask,
   task,
 } from "./model";
-import { B, Icon, Empty, SelectDoc, Actions, toBoard, original } from "./ui";
+import { B, Empty, SelectDoc, Actions, toBoard, original } from "./ui";
 import { pick, saveAs } from "./storage";
 const fmt = (x) =>
   Math.abs(x) > 0 && Math.abs(x) < 0.001
@@ -58,6 +67,7 @@ export function Research({ w, i }) {
     <div className="col full">
       <div className="bar">
         <SelectDoc w={w} />
+        <strong className="projectTitle">科研项目</strong>
         <div className="flex" />
         {window.desktop && (
           <B
@@ -69,7 +79,7 @@ export function Research({ w, i }) {
         {i && <Actions i={i} />}
       </div>
       {i ? (
-        <Study key={i.id} i={i} />
+        <Study key={i.id} i={i} w={w} />
       ) : (
         <Empty
           id="research"
@@ -85,9 +95,15 @@ export function Research({ w, i }) {
     </div>
   );
 }
-function Study({ i }) {
-  const [tab, set] = useState(0),
-    [name, n] = useState(""),
+function Study({ i, w }) {
+  const tab = Math.max(
+      0,
+      tabs.findIndex((t) => t[0] === w.projectTab),
+    ),
+    set = (k) => windowPatch("research", { projectTab: tabs[k][0] });
+  const ProjectPapers = modules.papers,
+    ProjectWriting = modules.writing;
+  const [name, n] = useState(""),
     [value, v] = useState(""),
     [batch, importing] = useState(null);
   const {
@@ -99,8 +115,7 @@ function Study({ i }) {
     conclusion = "",
   } = i;
   const base = runs.find((r) => r.name === i.base)?.name || runs[0]?.name;
-  const rows = summary(runs, base, low),
-    range = Math.max(...rows.map((r) => Math.abs(r.mean)), Number.MIN_VALUE);
+  const rows = summary(runs, base, low);
   const change = (v) => patch(i.id, v);
   const report = [
     "# " + i.name,
@@ -125,6 +140,9 @@ function Study({ i }) {
         )
         .join("\n"),
     "单次实验仅显示原值。描述性差异不能说明统计显著性。",
+    ...runs
+      .filter((r) => r.context)
+      .map((r) => "- " + r.name + " · " + r.value + " · " + r.context),
     "## 结论与下一步",
     conclusion || "待填写",
     ...(i.evidence?.length
@@ -138,6 +156,15 @@ function Study({ i }) {
             ]
               .filter(Boolean)
               .join("\n\n"),
+          ),
+        ]
+      : []),
+    ...(i.papers?.length
+      ? [
+          "## 参考文献",
+          ...i.papers.map(
+            (p) =>
+              "- " + [p.authors, p.title, p.year].filter(Boolean).join(" · "),
           ),
         ]
       : []),
@@ -187,305 +214,347 @@ function Study({ i }) {
     toast("已导入 " + next.length + " 条实验记录");
   }
   return (
-    <div className="flex split study">
-      <div className="flex scroll pad">
-        <div className="line researchTabs">
-          <div className="labSegments">
-            {["结果对比", "原始数据", "研究笔记", "文献证据"].map((t, k) => (
-              <B key={k} c={tab === k ? "sel" : ""} fn={() => set(k)}>
-                {t}
-              </B>
-            ))}
-          </div>
-          <div className="flex" />
-          <B n="Upload" fn={() => pick(loadCSV, ".csv", false)}>
-            导入 CSV
-          </B>
-        </div>
-        {batch && (
-          <div className="pref">
-            <p>
-              共 {batch.data.length} 条，相同指标追加，不同指标需确认后替换。
-            </p>
-            <div className="line">
-              {["k", "m"].map((f, k) => (
-                <label key={f}>
-                  {k ? "指标" : "方法"}{" "}
-                  <select
-                    value={batch[f]}
-                    onChange={(e) =>
-                      importing({ ...batch, [f]: e.target.value })
-                    }
-                  >
-                    {batch.fields.map((name) => (
-                      <option key={name}>{name}</option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-              <B c="primary" fn={applyCSV}>
-                导入
-              </B>
-              <B fn={() => importing(null)}>取消</B>
-            </div>
-          </div>
-        )}
-        <h2>{i.name}</h2>
-        {tab === 3 ? (
-          <Evidence project={i} />
-        ) : tab !== 2 ? (
-          <>
-            <form
-              className="line"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (name.trim() && value.trim())
-                  change({
-                    runs: [
-                      ...runs,
-                      {
-                        id: uid(),
-                        name: name.trim(),
-                        value: +value,
-                        date: day(),
-                      },
-                    ],
-                  });
-                v("");
-              }}
-            >
-              <input
-                className="flex"
-                required
-                value={name}
-                list="methods"
-                placeholder="方法名，如 Baseline"
-                onChange={(e) => n(e.target.value)}
-              />
-              <datalist id="methods">
-                {rows.map((r) => (
-                  <option key={r.name}>{r.name}</option>
-                ))}
-              </datalist>
-              <input
-                className="flex"
-                required
-                type="number"
-                step="any"
-                value={value}
-                placeholder={metric}
-                onChange={(e) => v(e.target.value)}
-              />
-              <button className="btn primary">添加记录</button>
-            </form>
-            {!rows.length ? (
-              <p className="hint">
-                输入一条数据，或导入 CSV。每行代表一次实验，同名方法自动合并。
-              </p>
-            ) : tab === 0 ? (
-              <>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>方法</th>
-                      <th>次数</th>
-                      <th>均值 ± 标准差</th>
-                      <th>与基线差值</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((r) => (
-                      <tr key={r.name}>
-                        <td>
-                          <b>{r.name}</b>
-                          <div className="meter">
-                            <div
-                              style={{
-                                width: (Math.abs(r.mean) / range) * 100 + "%",
-                              }}
-                            />
-                          </div>
-                        </td>
-                        <td>{r.n}</td>
-                        <td>{r.stats}</td>
-                        <td
-                          className={
-                            r.better ? "positive" : r.delta ? "negative" : ""
+    <div className="flex split projectSpace">
+      <ProjectNav i={i} tab={tab} set={set} />
+      <div className="projectBody" key={tab}>
+        {tab === 4 ? (
+          <ProjectOverview i={i} rows={rows} set={set} />
+        ) : tab === 5 ? (
+          ProjectPapers && <ProjectPapers project={i} />
+        ) : tab === 6 ? (
+          <ProjectLab i={i} set={set} />
+        ) : tab === 7 || tab === 8 ? (
+          ProjectWriting && (
+            <ProjectWriting
+              key={tab}
+              project={i}
+              mode={tab === 7 ? "writing" : "meeting"}
+              report={report}
+              rows={rows}
+            />
+          )
+        ) : tab === 9 ? (
+          <ProjectRefs
+            i={i}
+            load={(f) => {
+              set(0);
+              loadCSV([{ text: async () => f.text }]);
+            }}
+          />
+        ) : (
+          <div className="study">
+            <div className="pad">
+              <div className="line researchTabs">
+                <div className="flex">
+                  <small className="ell">{i.name}</small>
+                  <h2>{tabs[tab][1]}</h2>
+                </div>
+                {tab < 2 && (
+                  <B n="Upload" fn={() => pick(loadCSV, ".csv", false)}>
+                    导入 CSV
+                  </B>
+                )}
+                <B n="Shapes" fn={() => toBoard(i, report)}>
+                  发送到画布
+                </B>
+                <B
+                  c="primary"
+                  n="FileText"
+                  fn={() => {
+                    const id = add("notes", i.name + " · 实验报告", i.parent, {
+                      text: report,
+                      researchId: i.id,
+                    });
+                    change({ refs: [id, ...refs] });
+                    openFile(id);
+                  }}
+                >
+                  生成实验报告
+                </B>
+              </div>
+              {tab < 2 && (
+                <div className="projectMetric">
+                  <label>
+                    评价指标
+                    <input
+                      value={metric}
+                      onChange={(e) => change({ metric: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    优化方向
+                    <select
+                      value={low ? "min" : "max"}
+                      onChange={(e) =>
+                        change({ low: e.target.value === "min" })
+                      }
+                    >
+                      <option value="max">越高越好 ↑</option>
+                      <option value="min">越低越好 ↓</option>
+                    </select>
+                  </label>
+                  <label>
+                    基线方法
+                    <select
+                      value={base || ""}
+                      onChange={(e) => change({ base: e.target.value })}
+                    >
+                      {rows.map((r) => (
+                        <option key={r.name} value={r.name}>
+                          {r.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              )}
+              {batch && (
+                <div className="pref">
+                  <p>
+                    共 {batch.data.length}{" "}
+                    条，相同指标追加，不同指标需确认后替换。
+                  </p>
+                  <div className="line">
+                    {["k", "m"].map((f, k) => (
+                      <label key={f}>
+                        {k ? "指标" : "方法"}{" "}
+                        <select
+                          value={batch[f]}
+                          onChange={(e) =>
+                            importing({ ...batch, [f]: e.target.value })
                           }
                         >
-                          {r.deltaText}
-                        </td>
-                      </tr>
+                          {batch.fields.map((name) => (
+                            <option key={name}>{name}</option>
+                          ))}
+                        </select>
+                      </label>
                     ))}
-                  </tbody>
-                </table>
-                <small>
-                  按均值排序，条长为均值绝对值。重复实验使用样本标准差，单次仅显示原值。
-                </small>
-                <Reproduce
-                  project={i}
-                  base={base}
-                  low={low}
-                  metric={metric}
-                  report={report}
-                />
-              </>
-            ) : (
-              <>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>方法</th>
-                      <th>{metric}</th>
-                      <th>记录日期</th>
-                      <th />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {runs.map((r) => (
-                      <tr key={r.id}>
-                        <td>{r.name}</td>
-                        <td>{r.value}</td>
-                        <td>{r.date}</td>
-                        <td>
-                          <B
-                            n="X"
-                            t="删除记录"
-                            fn={() =>
-                              change({ runs: runs.filter((a) => a !== r) })
-                            }
-                          />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <B
-                  n="Download"
-                  fn={() =>
-                    saveAs(
-                      "\ufeff" +
-                        Papa.unparse(
-                          [
-                            ["method", metric],
-                            ...runs.map((r) => [r.name, r.value]),
+                    <B c="primary" fn={applyCSV}>
+                      导入
+                    </B>
+                    <B fn={() => importing(null)}>取消</B>
+                  </div>
+                </div>
+              )}
+              {tab === 0 && rows.length > 0 && (
+                <ProjectPlot i={i} rows={rows} base={base} />
+              )}
+              {tab === 3 ? (
+                <Evidence project={i} />
+              ) : tab !== 2 ? (
+                <>
+                  <form
+                    className="line"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (name.trim() && value.trim())
+                        change({
+                          runs: [
+                            ...runs,
+                            {
+                              id: uid(),
+                              name: name.trim(),
+                              value: +value,
+                              date: day(),
+                            },
                           ],
-                          { escapeFormulae: true },
-                        ),
-                      i.name + ".csv",
-                    )
-                  }
-                >
-                  导出 CSV
-                </B>
-              </>
-            )}
-          </>
-        ) : (
-          <>
-            <h4>问题与实验设计</h4>
-            <textarea
-              value={text}
-              onChange={(e) => change({ text: e.target.value })}
-              placeholder="数据集、参数、评价协议…"
-            />
-            <h4>结论与下一步</h4>
-            <textarea
-              value={conclusion}
-              onChange={(e) => change({ conclusion: e.target.value })}
-              placeholder="什么假设得到了支持？还有哪些替代解释？"
-            />
-            <B
-              n="CalendarPlus"
-              fn={async () => {
-                const t = await ask(
-                  "添加到今日待办",
-                  conclusion.split("\n").at(-1) || "复核 " + i.name,
-                );
-                if (t) {
-                  task(t);
-                  toast("已添加到今日待办");
-                }
-              }}
-            >
-              加入待办
-            </B>
-          </>
-        )}
-      </div>
-      <aside className="side">
-        <h5>对比设置</h5>
-        <label>
-          评价指标
-          <input
-            value={metric}
-            onChange={(e) => change({ metric: e.target.value })}
-          />
-        </label>
-        <select
-          value={low ? "min" : "max"}
-          onChange={(e) => change({ low: e.target.value === "min" })}
-        >
-          <option value="max">越高越好 ↑</option>
-          <option value="min">越低越好 ↓</option>
-        </select>
-        <label>
-          基线方法
-          <select
-            value={base || ""}
-            onChange={(e) => change({ base: e.target.value })}
-          >
-            {rows.map((r) => (
-              <option key={r.name}>{r.name}</option>
-            ))}
-          </select>
-        </label>
-        <h5>关联资料</h5>
-        <select
-          value=""
-          onChange={(e) => change({ refs: [...refs, e.target.value] })}
-        >
-          <option disabled value="">
-            添加引用…
-          </option>
-          {live()
-            .filter(
-              (f) => f !== i && f.type !== "folder" && !refs.includes(f.id),
-            )
-            .map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
-              </option>
-            ))}
-        </select>
-        {refs.map((id) => (
-          <div key={id} className="line">
-            <button className="flex ell" onClick={() => openFile(id)}>
-              {item(id)?.name || "已删除"}
-            </button>
-            <B
-              n="X"
-              t="取消关联"
-              fn={() => change({ refs: refs.filter((a) => a !== id) })}
-            />
+                        });
+                      v("");
+                    }}
+                  >
+                    <input
+                      className="flex"
+                      required
+                      value={name}
+                      list="methods"
+                      placeholder="方法名，如 Baseline"
+                      onChange={(e) => n(e.target.value)}
+                    />
+                    <datalist id="methods">
+                      {rows.map((r) => (
+                        <option key={r.name}>{r.name}</option>
+                      ))}
+                    </datalist>
+                    <input
+                      className="flex"
+                      required
+                      type="number"
+                      step="any"
+                      value={value}
+                      placeholder={metric}
+                      onChange={(e) => v(e.target.value)}
+                    />
+                    <button className="btn primary">添加记录</button>
+                  </form>
+                  {!rows.length ? (
+                    <p className="hint">
+                      输入一条数据，或导入
+                      CSV。每行代表一次实验，同名方法自动合并。
+                    </p>
+                  ) : tab === 0 ? (
+                    <>
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>方法</th>
+                            <th>次数</th>
+                            <th>均值 ± 标准差</th>
+                            <th>与基线差值</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {rows.map((r) => (
+                            <tr key={r.name}>
+                              <td>
+                                <b>{r.name}</b>
+                              </td>
+                              <td>{r.n}</td>
+                              <td>{r.stats}</td>
+                              <td
+                                className={
+                                  r.better
+                                    ? "positive"
+                                    : r.delta
+                                      ? "negative"
+                                      : ""
+                                }
+                              >
+                                {r.deltaText}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      <small>
+                        按均值排序。重复实验使用样本标准差，单次仅显示原值。
+                      </small>
+                      <Reproduce
+                        project={i}
+                        base={base}
+                        low={low}
+                        metric={metric}
+                        report={report}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>方法</th>
+                            <th>{metric}</th>
+                            <th>记录日期</th>
+                            <th>来源与条件</th>
+                            <th />
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {runs.map((r) => (
+                            <tr key={r.id}>
+                              <td>{r.name}</td>
+                              <td>{r.value}</td>
+                              <td>{r.date}</td>
+                              <td>
+                                {r.book && (
+                                  <button
+                                    className="runLink"
+                                    onClick={() => openFile(r.book)}
+                                  >
+                                    查看实验本 ↗
+                                  </button>
+                                )}
+                                <input
+                                  aria-label="实验条件"
+                                  placeholder="种子、数据集、配置"
+                                  value={r.context || ""}
+                                  onChange={(e) =>
+                                    change({
+                                      runs: runs.map((a) =>
+                                        a === r
+                                          ? { ...r, context: e.target.value }
+                                          : a,
+                                      ),
+                                    })
+                                  }
+                                />
+                              </td>
+                              <td>
+                                <B
+                                  n="X"
+                                  t="删除记录"
+                                  fn={() =>
+                                    change({
+                                      runs: runs.filter((a) => a !== r),
+                                    })
+                                  }
+                                />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      <B
+                        n="Download"
+                        fn={() =>
+                          saveAs(
+                            "\ufeff" +
+                              Papa.unparse(
+                                [
+                                  ["method", metric, "date", "context"],
+                                  ...runs.map((r) => [
+                                    r.name,
+                                    r.value,
+                                    r.date || "",
+                                    r.context || "",
+                                  ]),
+                                ],
+                                { escapeFormulae: true },
+                              ),
+                            i.name + ".csv",
+                          )
+                        }
+                      >
+                        导出 CSV
+                      </B>
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  <h4>问题与实验设计</h4>
+                  <textarea
+                    value={text}
+                    onChange={(e) => change({ text: e.target.value })}
+                    placeholder="数据集、参数、评价协议…"
+                  />
+                  <h4>结论与下一步</h4>
+                  <textarea
+                    value={conclusion}
+                    onChange={(e) => change({ conclusion: e.target.value })}
+                    placeholder="什么假设得到了支持？还有哪些替代解释？"
+                  />
+                  <B
+                    n="CalendarPlus"
+                    fn={async () => {
+                      const t = await ask(
+                        "添加到今日待办",
+                        conclusion.split("\n").at(-1) || "复核 " + i.name,
+                      );
+                      if (t) {
+                        task(t);
+                        toast("已添加到今日待办");
+                      }
+                    }}
+                  >
+                    加入待办
+                  </B>
+                </>
+              )}
+            </div>
           </div>
-        ))}
-        <div className="flex" />
-        <B n="Shapes" fn={() => toBoard(i, report)}>
-          发送到画布
-        </B>
-        <B
-          c="primary"
-          n="FileText"
-          fn={() =>
-            openFile(
-              add("notes", i.name + " · 实验报告", i.parent, { text: report }),
-            )
-          }
-        >
-          生成实验报告
-        </B>
-      </aside>
+        )}{" "}
+      </div>
     </div>
   );
 }

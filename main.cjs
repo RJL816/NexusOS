@@ -231,6 +231,18 @@ function create() {
     });
   });
   wc.on("did-attach-webview", (_, guest) => {
+    guest.on("before-input-event", (event, input) => {
+      if (!players.has(guest) && input.key === "F11") playerKey(event, input);
+      if (
+        !fullPlayer &&
+        input.type === "keyDown" &&
+        !input.isAutoRepeat &&
+        input.key === "Escape" &&
+        !input.isComposing &&
+        !wc.isDestroyed()
+      )
+        wc.send("screen-command", "escape");
+    });
     if (guest.session === session.fromPartition("persist:nexus-paper")) {
       guest.setWindowOpenHandler(() => ({ action: "deny" }));
       const guard = (e, url) => {
@@ -390,7 +402,10 @@ else {
           win.webContents.reload();
           break;
         case "fullscreen":
-          if (!fullPlayer) win.setFullScreen(!win.isFullScreen());
+          if (!fullPlayer)
+            win.setFullScreen(
+              typeof data === "boolean" ? data : !win.isFullScreen(),
+            );
           return win.isFullScreen() && !fullPlayer;
         case "shell-full":
           return win.isFullScreen() && !fullPlayer;

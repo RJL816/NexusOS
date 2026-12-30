@@ -49,7 +49,7 @@ require("./launch.cjs")(async (p, shot, resize, app) => {
     await button("保存证据").click();
     await q(".captureEvidence").waitFor({ state: "hidden" });
     await label("上一页").click();
-    await dock("实验对比");
+    await dock("科研项目");
     await button("文献证据").click();
     await q(".researchEvidence blockquote").waitFor();
     await q(".researchEvidence .ell").first().click();
@@ -59,7 +59,7 @@ require("./launch.cjs")(async (p, shot, resize, app) => {
     await p.keyboard.press("Control+w");
     await p.reload();
     await q(".dock").waitFor();
-    await dock("实验对比");
+    await dock("科研项目");
     await button("文献证据").click();
     assert.match(
       await q(".researchEvidence textarea").inputValue(),

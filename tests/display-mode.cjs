@@ -14,6 +14,7 @@ require("./launch.cjs")(async (p, shot, resize, app) => {
     }, keyCode);
   const pause = () => p.waitForTimeout(650);
   const dock = q(".dock");
+  const green = q(".win.front .lights button:last-child");
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
   const host = async () =>
@@ -47,12 +48,50 @@ require("./launch.cjs")(async (p, shot, resize, app) => {
     await pause();
     assert.equal((await host()).full, false);
   };
+  const checkApplication = async (id) => {
+    await q('.desktop[data-app-full="' + id + '"]').waitFor();
+    await pause();
+    const { full, bounds, display } = await host();
+    assert.ok(full);
+    assert.deepEqual(bounds, display);
+    assert.deepEqual(await q(".win.front").boundingBox(), {
+      x: 0,
+      y: 0,
+      width: display.width,
+      height: display.height,
+    });
+    assert.equal(await dock.isVisible(), false);
+    assert.equal(await q(".desktop>header").isVisible(), false);
+    assert.equal(await q("webview[data-fullscreen]").count(), 0);
+    assert.equal(await green.getAttribute("aria-label"), "退出全屏");
+    await p.mouse.move(display.width / 2, display.height - 1);
+    await pause();
+    assert.equal(await dock.isVisible(), false);
+  };
   try {
     await resize(1330, 865);
     const start = await host();
     await q('.dock [aria-label="学习中心"]').click();
-    await q('.win.front .lights [aria-label="最大化"]').click();
     const hub = q(".win.front[data-app=notebook]");
+    await pause();
+    const initial = await hub.boundingBox();
+    await green.click();
+    await checkApplication("notebook");
+    await shot("green-hub");
+    await green.click();
+    await pause();
+    assert.deepEqual((await host()).bounds, start.bounds);
+    assert.deepEqual(await hub.boundingBox(), initial);
+    await green.click();
+    await checkApplication("notebook");
+    await p.keyboard.press("Escape");
+    await pause();
+    assert.deepEqual((await host()).bounds, start.bounds);
+    assert.deepEqual(await hub.boundingBox(), initial);
+    console.log(
+      "PASS green app fullscreen, hidden bars, green & Escape restore",
+    );
+    await green.click({ modifiers: ["Alt"] });
     const before = await hub.boundingBox();
     const { width, height } = await shell();
     const area = await hub.boundingBox();
@@ -74,8 +113,34 @@ require("./launch.cjs")(async (p, shot, resize, app) => {
     console.log(
       "PASS shell F11 matches display, maximized window reaches bottom, dock reveals and hides, F11 restores bounds",
     );
-    if (!online) return;
-    await q('.win.front .lights [aria-label="最大化"]').click();
+    if (!online) {
+      const project = q('.dock [aria-label="科研项目"]');
+      await project.click();
+      await green.click();
+      await checkApplication("research");
+      await shot("green-research");
+      await q('.front .lights [aria-label="最小化"]').click();
+      await pause();
+      assert.deepEqual((await host()).bounds, start.bounds);
+      assert.ok(await dock.isVisible());
+      await project.click();
+      await green.click();
+      await checkApplication("research");
+      await key("F11");
+      await pause();
+      assert.deepEqual((await host()).bounds, start.bounds);
+      await green.click();
+      await checkApplication("research");
+      await q('.front .lights [aria-label="关闭"]').click();
+      await pause();
+      assert.deepEqual((await host()).bounds, start.bounds);
+      assert.ok(await dock.isVisible());
+      console.log(
+        "PASS research app fullscreen, minimize, F11 exit, close restore native bounds",
+      );
+      return;
+    }
+    await green.click({ modifiers: ["Alt"] });
     await app.evaluate(({ app }) => {
       app.on("web-contents-created", (_, g) => {
         if (g.getType() === "webview") g.setAudioMuted(true);
@@ -151,6 +216,13 @@ require("./launch.cjs")(async (p, shot, resize, app) => {
     await pause();
     const three = await web.boundingBox();
     await q(".win[data-app=lecture] .lights button:last-child").click();
+    await checkApplication("lecture");
+    await shot("green-lecture");
+    await guestKey("Escape");
+    await pause();
+    assert.deepEqual(await web.boundingBox(), three);
+    await q(".lecTitle [title='更多视频操作']").click();
+    await q('.lecMenu button[aria-keyshortcuts="F11"]').click();
     await waitFull();
     await p.mouse.move(1, 1);
     await p.waitForTimeout(3700);
@@ -171,6 +243,12 @@ require("./launch.cjs")(async (p, shot, resize, app) => {
     assert.ok(desk.height - bottom <= 4);
     await shot("full-three");
     await q(".win[data-app=lecture] .lights button:last-child").click();
+    await checkApplication("lecture");
+    await green.click();
+    await pause();
+    assert.equal((await host()).full, true);
+    await q(".lecTitle [title='更多视频操作']").click();
+    await q('.lecMenu button[aria-keyshortcuts="F11"]').click();
     await waitFull();
     await guestKey("Escape");
     await q("webview[data-fullscreen]").waitFor({

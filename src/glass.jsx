@@ -296,24 +296,25 @@ export function Controls({ desktop }) {
   );
 }
 export function Lights({ w, zoom, close }) {
+  const expanded = S.appFull === w.id;
   return (
     <div className="lights">
-      {["关闭", "最小化", "最大化"].map((t, k) => (
+      {["关闭", "最小化", expanded ? "退出全屏" : "进入全屏"].map((t, k) => (
         <button
           title={
             k === 2
-              ? w.id === "lecture" && w.file
-                ? "全屏播放 · 按住 Alt 调整窗口"
-                : undefined
+              ? expanded
+                ? "退出全屏 · Esc"
+                : "应用全屏 · 按住 Alt 点击最大化或还原"
               : t
           }
           aria-label={t}
-          key={t}
+          key={k}
           onDoubleClick={(e) => e.stopPropagation()}
           onClick={[close, () => windowPatch(w.id, { min: true }), zoom][k]}
         >
           <I
-            n={["X", "Minus", w.max ? "Minimize2" : "Maximize2"][k]}
+            n={["X", "Minus", expanded ? "Minimize2" : "Maximize2"][k]}
             size={10}
             strokeWidth={2.6}
           />

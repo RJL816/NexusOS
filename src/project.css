@@ -1,0 +1,412 @@
+.projectSpace {
+  min-height: 0;
+  color: var(--ink);
+  overflow: hidden;
+}
+.projectTitle {
+  color: var(--muted);
+  font-size: 12px;
+  margin-left: 6px;
+}
+.projectNav {
+  width: 174px;
+  flex-shrink: 0;
+  overflow: auto;
+  padding: 10px 10px 25px;
+  background: var(--soft);
+  border-right: 1px solid var(--line);
+}
+.projectNav section > small {
+  font-size: 11px;
+  font-weight: 600;
+  display: block;
+  color: var(--muted);
+  margin: 14px 12px 6px;
+}
+.projectNav section:first-child > small {
+  margin-top: 4px;
+}
+.projectNav button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 11px;
+  font-size: 13px;
+  border-radius: 9px;
+  color: inherit;
+  white-space: nowrap;
+  margin-bottom: 2px;
+}
+.projectNav button svg {
+  color: var(--blue);
+}
+.projectNav button:hover {
+  background: var(--hover);
+}
+.projectNav button[aria-current] {
+  color: white;
+  background: var(--blue);
+  box-shadow: 0 2px 6px #1376ff22;
+}
+.projectNav button[aria-current] svg {
+  color: white;
+}
+.projectNav em {
+  margin-left: auto;
+  font-size: 11px;
+  opacity: 0.7;
+  font-style: normal;
+}
+.projectBody {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  background: var(--bg);
+  container-type: inline-size;
+}
+.projectBody > .study,
+.prPage {
+  max-width: 1450px;
+  margin: auto;
+}
+.projectBody > .study > .pad,
+.prPage {
+  padding: 23px clamp(14px, 3.3cqw, 40px) 44px;
+}
+.projectBody .researchTabs h2,
+.prHead h2 {
+  margin: 4px 0 0;
+  font-size: 23px;
+  letter-spacing: -0.6px;
+}
+.researchTabs small,
+.prHead small,
+.prPage p {
+  color: var(--muted);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.projectBody .researchTabs,
+.prHead {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 19px;
+  flex-wrap: wrap;
+}
+.prPage button,
+.runLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--blue);
+  padding: 6px;
+  border-radius: 8px;
+}
+.prPage button:hover,
+.runLink:hover {
+  background: var(--hover);
+}
+.prPage .prPrimary {
+  color: white;
+  background: var(--blue);
+  padding: 8px 14px;
+}
+.prLine,
+.prPage .prRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  text-align: left;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.prRow > svg {
+  width: 17px;
+  color: var(--blue);
+}
+.prPage h3 {
+  font-size: 15px;
+  margin: 24px 0 4px;
+}
+.prPage pre,
+.prPage details {
+  padding: 13px;
+  background: var(--soft);
+  border-radius: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.prPage details {
+  margin: 8px 0;
+}
+.prPage summary {
+  cursor: pointer;
+}
+.prIntro {
+  background:
+    radial-gradient(ellipse at 95% 10%, #71f2e233, transparent 48%),
+    linear-gradient(116deg, #143c6d, #0c636b);
+  padding: 24px;
+  border-radius: 16px;
+  color: white;
+}
+.prIntro strong {
+  font-size: 21px;
+  overflow-wrap: anywhere;
+}
+.prIntro p {
+  font-size: 14px;
+  color: #ffffffe0;
+  white-space: pre-line;
+  max-height: 150px;
+  overflow: auto;
+}
+.prIntro button {
+  background: #ffffff21;
+  color: white;
+}
+.prCounts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 17px 0;
+  border-bottom: 1px solid var(--line);
+}
+.prCounts button {
+  flex-direction: column;
+  font-size: 12px;
+  color: var(--muted);
+}
+.prCounts b {
+  font-size: 23px;
+  color: var(--ink);
+}
+.projectMetric {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.projectMetric label {
+  flex: 1;
+  min-width: 105px;
+}
+.projectMetric input,
+.projectMetric select,
+.projectBody .study td input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  padding: 7px;
+  border-radius: 8px;
+}
+.prPlot {
+  padding: 15px 18px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: linear-gradient(135deg, #2686ff08, #16b6b30a);
+  margin: 10px 0 18px;
+}
+.prLegend,
+.prTrack {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+}
+.prLegend {
+  margin-bottom: 12px;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+.prLegend strong {
+  font-size: 14px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.prLegend small {
+  margin-left: auto;
+}
+.prTrack {
+  height: 30px;
+  font-variant-numeric: tabular-nums;
+}
+.prTrack > span {
+  width: 19%;
+}
+.prTrack > strong {
+  width: 68px;
+  text-align: right;
+}
+.prTrack > div {
+  position: relative;
+  flex: 1;
+  height: 2px;
+  background: var(--line);
+}
+.prTrack i {
+  position: absolute;
+  top: -12px;
+  height: 26px;
+  border-left: 1px dashed var(--muted);
+}
+.prTrack b {
+  position: absolute;
+  height: 4px;
+  top: -1px;
+  background: currentColor;
+  border-radius: 3px;
+}
+.prTrack b:after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  height: 10px;
+  width: 10px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.projectBody .study .meter {
+  display: none;
+}
+.projectBody .study td,
+.projectBody .study th {
+  padding: 10px 7px;
+}
+@container (width<780px) {
+  .projectNav {
+    width: 54px;
+    padding: 8px;
+  }
+  .projectNav span,
+  .projectNav em,
+  .projectNav small,
+  .projectTitle {
+    display: none !important;
+  }
+  .projectNav section + section {
+    margin-top: 10px;
+    border-top: 1px solid var(--line);
+    padding-top: 10px;
+  }
+}
+@container (width<610px) {
+  .projectBody .researchTabs > div {
+    flex-basis: 100%;
+  }
+  .projectBody .study form {
+    flex-wrap: wrap;
+  }
+  .projectBody .study form input {
+    min-width: 96px;
+  }
+  .projectBody .study .pad {
+    padding: 13px;
+  }
+  .prTrack > strong {
+    width: 52px;
+  }
+  .projectBody .study table {
+    font-size: 12px;
+  }
+  .projectBody .study th:first-child {
+    width: 24%;
+  }
+  .prHead > div {
+    flex-basis: 100%;
+  }
+}
+
+.metricEntry {
+  position: absolute;
+  z-index: 20;
+  right: 12px;
+  top: 50px;
+  width: min(380px, 95%);
+  max-height: calc(100% - 65px);
+  overflow: auto;
+  border-radius: 18px;
+  background: var(--sheet);
+  backdrop-filter: blur(36px);
+  box-shadow:
+    0 14px 44px #0003,
+    inset 0 0 0 1px var(--line);
+  padding: 18px;
+  display: grid;
+  gap: 12px;
+  text-align: left;
+}
+.metricEntry label {
+  font-size: 12px;
+  color: var(--muted);
+}
+.metricEntry input {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  padding: 8px;
+  border-radius: 7px;
+  color: var(--ink);
+  background: var(--soft);
+}
+.metricEntry pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  padding: 10px;
+  max-height: 110px;
+  overflow: auto;
+  background: var(--soft);
+}
+.metricChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.metricChoices button {
+  background: var(--tint);
+  color: var(--blue);
+}
+.metricEntry > * {
+  min-width: 0;
+}
+
+@container (width>1300px) {
+  .projectBody .study .pad {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 36px;
+  }
+  .projectBody .study .pad > * {
+    grid-column: 1/-1;
+  }
+  .projectBody .study .pad:has(.prPlot) .prPlot {
+    grid-row: 4;
+    grid-column: 1;
+    align-self: start;
+  }
+  .projectBody .study .pad:has(.prPlot) table {
+    grid-row: 4;
+    grid-column: 2;
+  }
+  .prTrack {
+    height: 43px;
+  }
+  .prTrack i {
+    height: 43px;
+    top: -21px;
+  }
+  .projectNav {
+    width: 205px;
+  }
+}

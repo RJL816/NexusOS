@@ -73,8 +73,8 @@ server.listen(0, "127.0.0.1", () =>
       };
       await run(async () => {
         await dock("文件");
-        await action("files", "最大化");
-        await action("files", "最大化");
+        await action("files", "进入全屏");
+        await action("files", "退出全屏");
         await action("files", "最小化");
         await dock("文件");
         await file(
@@ -107,7 +107,7 @@ server.listen(0, "127.0.0.1", () =>
         await appwin("tasks").locator("input").fill("task QA");
         await within("tasks", "添加");
         await appwin("tasks").getByText("task QA").waitFor();
-        await dock("实验对比");
+        await dock("科研项目");
         assert.match(await appwin("research").innerText(), /79.5 ± 0.2828/);
         await action("research", "新建研究课题");
         await file(

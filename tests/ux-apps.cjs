@@ -41,7 +41,7 @@ start(async (p, shot, resize) => {
     }
   }
   await flow("experiment", async () => {
-    await dock("实验对比");
+    await dock("科研项目");
     await capture("study");
     await p.keyboard.press("Control+Alt+ArrowLeft");
     await capture("studySide");
@@ -76,7 +76,7 @@ start(async (p, shot, resize) => {
     console.log("PASS selected card offline comparison");
   });
   await flow("report", async () => {
-    await dock("实验对比");
+    await dock("科研项目");
     await text("research", "生成实验报告");
     await capture("reportEdit");
     await text("notes", "阅读");

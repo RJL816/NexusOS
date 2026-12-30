@@ -55,7 +55,7 @@ async function verify() {
     await dock("Nexus AI");
     await shot("Assistant");
     await p.keyboard.press("Control+w");
-    await dock("实验对比");
+    await dock("科研项目");
     await q(".study table").waitFor();
     await shot("Compare");
     await q('.front [aria-label="关闭"]').click();

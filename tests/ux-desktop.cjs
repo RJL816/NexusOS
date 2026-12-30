@@ -168,7 +168,7 @@ launch(async (page, shot, resize) => {
       ["填满", "max"],
       ["居中", "free"],
     ]) {
-      const green = win.locator('.lights [aria-label="最大化"]');
+      const green = win.locator('.lights [aria-label="进入全屏"]');
       if (layout === "left") await green.hover();
       else await green.click({ button: "right" });
       await q(".arrangePanel").waitFor();
@@ -192,7 +192,7 @@ launch(async (page, shot, resize) => {
       "编程工坊",
       "工具箱",
       "论文阅读",
-      "实验对比",
+      "科研项目",
     ]) {
       activeTitle = title;
       await dock(title).click();

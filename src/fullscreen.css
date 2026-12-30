@@ -1,3 +1,14 @@
+.desktop[data-app-full] > :is(.dock, .dockEdge, header, .spaceGrip) {
+  display: none;
+}
+.desktop[data-app-full] > .win.surface.front {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.desktop[data-app-full] > .win:not(.front) {
+  visibility: hidden;
+}
 /* F11 expands the whole workspace. Let the dock float back over the active
    window on deliberate bottom-edge hover or keyboard focus. */
 .desktop[data-shell-full] .spaceGrip,

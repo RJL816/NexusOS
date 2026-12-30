@@ -265,6 +265,7 @@ function createPaperBridge({ app, findApp, localOnly = false }) {
           ok: true,
           url,
           id: prior.id,
+          paper: metadata(lib, prior),
           title: prior.title,
           reused: true,
         };
@@ -279,7 +280,14 @@ function createPaperBridge({ app, findApp, localOnly = false }) {
       record,
       JSON.stringify({ id: paper.id, created_at: paper.created_at }),
     );
-    return { ok: true, url, id: paper.id, title: paper.title, reused: false };
+    return {
+      ok: true,
+      url,
+      id: paper.id,
+      title: paper.title,
+      reused: false,
+      paper: metadata(lib, paper),
+    };
   }
   async function importOne(data) {
     const raw = data?.bytes;
@@ -308,9 +316,83 @@ function createPaperBridge({ app, findApp, localOnly = false }) {
     s.imports.set(key, pending);
     return pending;
   }
+  // Never persist absolute paths or reuse a numeric id across libraries.
+  function metadata(lib, paper) {
+    const library = hash(lib.libraryPath);
+    const { id, title, authors, year, abstract, keywords, created_at } = paper;
+    if (!Number.isSafeInteger(id) || id <= 0 || !created_at)
+      throw Error("无法识别文献记录");
+    return {
+      id,
+      title: title || "无标题",
+      authors,
+      year,
+      abstract,
+      keywords,
+      created_at,
+      library,
+      key: hash(JSON.stringify([library, id, created_at])),
+    };
+  }
+  async function project(action, data) {
+    const lib = await start();
+    const s = service;
+    if (!lib.initialized || !active(s))
+      throw Error("请先在 PaperInsight 创建文献库");
+    if (action === "paper:list") {
+      const params = new URLSearchParams({
+        page_size: "20",
+        page: String(
+          Number.isSafeInteger(data?.page) && data.page > 0 ? data.page : 1,
+        ),
+        keyword: String(data?.keyword || "")
+          .trim()
+          .slice(0, 300),
+      });
+      const rows = await request(s, "/api/papers?" + params, 12000);
+      return {
+        ok: true,
+        papers: rows.papers.map((p) => metadata(lib, p)),
+        total: rows.total,
+        page: rows.page,
+      };
+    }
+    if (!Number.isSafeInteger(data?.id) || data.id <= 0)
+      throw Error("无效的文献编号");
+    const endpoint = "/api/papers/" + data.id;
+    const row = await request(s, endpoint + "/status");
+    const paper = metadata(lib, row);
+    if (paper.key !== data.key)
+      throw Error("当前文献库与原记录不符，请重新选择文献。");
+    if (action === "paper:resolve")
+      return { ok: true, url: lib.url + "#/library", paper };
+    // The notes endpoint creates an empty file if missing, so only read
+    // notes known to exist after an explicit link or refresh.
+    const [note, marks] = await Promise.all([
+      row.has_notes ? request(s, endpoint + "/notes", 10000) : null,
+      request(s, endpoint + "/highlights", 10000),
+    ]);
+    if (
+      !(await verified(s)) ||
+      metadata(await status(s), await request(s, endpoint + "/status")).key !==
+        paper.key
+    )
+      throw Error("文献库已更改，请刷新后重试。");
+    paper.notes = note?.content || "";
+    paper.highlights = marks.items.map(({ page, text, note }) => ({
+      page,
+      text,
+      note,
+    }));
+    return { ok: true, paper };
+  }
   async function handle(action, data) {
     try {
       switch (action) {
+        case "paper:list":
+        case "paper:resolve":
+        case "paper:link":
+          return await project(action, data);
         case "paper:start":
           return await start();
         case "paper:status":

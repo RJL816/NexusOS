@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { openProjectPaper } from "./Insight";
 import {
   ArrowUpRight,
   BookOpen,
@@ -127,6 +128,7 @@ export function CaptureEvidence({ paper, page, excerpt, close }) {
   );
 }
 export function sourceName(row) {
+  if (row.paperRef) return row.title;
   const src = item(row.source);
   return src && !trashed(src) ? src.name : row.title;
 }
@@ -162,7 +164,7 @@ export function Evidence({ project }) {
       )}
       {results.map((r) => {
         const source = item(r.source),
-          gone = source?.type !== "paper" || trashed(source);
+          gone = !r.paperRef && (source?.type !== "paper" || trashed(source));
         return (
           <section key={r.id}>
             <div className="line">
@@ -170,6 +172,8 @@ export function Evidence({ project }) {
                 disabled={gone}
                 className="ell"
                 onClick={() => {
+                  if (r.paperRef)
+                    return openProjectPaper(project.id, r.paperRef, r.page);
                   patch(source.id, { page: r.page });
                   openFile(source.id);
                 }}
@@ -273,6 +277,19 @@ export function Reproduce({ project: i, base, low, metric, report }) {
     try {
       const zip = new (await import("jszip")).default();
       zip.file("report.md", report);
+      zip.file("experiments.json", JSON.stringify(i.runs, null, 2));
+      zip.file(
+        "references.json",
+        JSON.stringify(
+          (i.papers || []).map(({ title, authors, year }) => ({
+            title,
+            authors,
+            year,
+          })),
+          null,
+          2,
+        ),
+      );
       zip.file(
         "analysis.ipynb",
         encodeBook({ cells: snapshot(i, base, low, metric) }),
@@ -282,8 +299,13 @@ export function Reproduce({ project: i, base, low, metric, report }) {
         "\ufeff" +
           Papa.unparse(
             [
-              ["method", metric, "date"],
-              ...i.runs.map((r) => [r.name, r.value, r.date || ""]),
+              ["method", metric, "date", "context"],
+              ...i.runs.map((r) => [
+                r.name,
+                r.value,
+                r.date || "",
+                r.context || "",
+              ]),
             ],
             { escapeFormulae: /^[=+@\t\r]|^-(?!\d)/ },
           ),

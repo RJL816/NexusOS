@@ -1,0 +1,161 @@
+.projectPapers .prHead,
+.piTools,
+.piHeading,
+.piActions,
+.piSwitch,
+.piTools label,
+.piBlank,
+.piPager,
+.piWarning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.projectPapers .prHead,
+.piTools,
+.piHeading,
+.piWarning {
+  flex-wrap: wrap;
+}
+.projectPapers button:not(.piName) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 9px;
+  padding: 7px 9px;
+  font-size: 12px;
+}
+.projectPapers button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.piTools {
+  margin: 16px 0;
+}
+.piTools label {
+  flex: 1;
+  min-width: min(160px, 100%);
+  padding: 0 10px;
+  color: var(--muted);
+  border-radius: 10px;
+  background: var(--soft);
+}
+.win .projectPapers .piTools input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  padding: 8px 0;
+  font-size: 13px;
+  box-shadow: none;
+}
+.piTools label:focus-within {
+  outline: 2px solid var(--blue);
+}
+.piSwitch {
+  padding: 3px;
+  background: var(--soft);
+  border-radius: 11px;
+  gap: 1px;
+}
+.piSwitch button[aria-pressed="true"] {
+  background: var(--bg);
+  box-shadow: 0 1px 4px #0002;
+  font-weight: 600;
+}
+.piHint,
+.piRecord small,
+.piWarning,
+.piPager {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.piHeading {
+  justify-content: space-between;
+}
+.piActions {
+  gap: 2px;
+}
+.piHeading button:not(.piName),
+.piWarning button,
+.piBlank button {
+  color: var(--blue);
+}
+.piHeading button.piLink,
+.piBlank button,
+.piWarning button {
+  background: var(--tint);
+}
+.piRecord {
+  padding: 16px 0 20px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.piRecord .piName {
+  flex: 1 1 220px;
+  text-align: left;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.piName svg {
+  color: var(--blue);
+  vertical-align: middle;
+}
+.piRecord small {
+  display: block;
+  margin-top: 4px;
+}
+.piRecord details {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.piRecord summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 500;
+}
+.piRecord p,
+.piRecord blockquote {
+  line-height: 1.75;
+  white-space: pre-wrap;
+  margin: 8px 0;
+  padding: 5px 10px;
+  border-left: 2px solid var(--blue);
+  max-height: 260px;
+  overflow: auto;
+  user-select: text;
+}
+.piBlank {
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+  gap: 14px;
+  margin: 60px auto;
+}
+.piBlank strong {
+  color: var(--ink);
+}
+.piPager {
+  justify-content: center;
+  margin: 18px auto;
+}
+.piRecord .piHeading button {
+  white-space: normal;
+}
+.piWarning {
+  overflow-wrap: anywhere;
+}
+.projectPapers .piSwitch {
+  flex-wrap: wrap;
+}
+.projectPapers .prHead > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

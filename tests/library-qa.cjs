@@ -103,7 +103,7 @@ start(async (p, shot, resize, app) => {
     await close("files");
   });
   await phase("study", async () => {
-    await dock("实验对比");
+    await dock("科研项目");
     await win("research").getByTitle("新建研究课题").click();
     await upload(
       () => press("research", "导入 CSV"),
@@ -212,7 +212,7 @@ start(async (p, shot, resize, app) => {
   });
   await phase("compact", async () => {
     await resize(840, 560);
-    await dock("实验对比");
+    await dock("科研项目");
     await upload(
       () => press("research", "导入 CSV"),
       "wide.csv",

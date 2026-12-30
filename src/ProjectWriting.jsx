@@ -1,0 +1,597 @@
+import { useState, useRef, useEffect } from "react";
+import { createPortal, flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  Download,
+  Play,
+  RefreshCcw,
+  Plus,
+  Trash2,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  X,
+} from "lucide-react";
+import { S, ask, patch, item, trashed, toast, day, ui } from "./model";
+import { Markdown } from "./library";
+import { sourceName } from "./ResearchTools";
+import { saveAs } from "./storage";
+import slideCSS from "./projectSlide.css?inline";
+import "./projectSlide.css";
+import "./projectWriting.css";
+
+function references(p) {
+  const papers = (p.papers || []).map((r) =>
+    [
+      Array.isArray(r.authors) ? r.authors.join(", ") : r.authors,
+      r.title,
+      r.year,
+      r.doi && "DOI " + r.doi,
+    ]
+      .filter(Boolean)
+      .join(". "),
+  );
+  const pdf = (p.refs || [])
+    .map(item)
+    .filter((r) => r?.type === "paper" && !trashed(r))
+    .map((r) => r.name);
+  return Array.from(new Set([...papers, ...pdf].filter(Boolean)));
+}
+function evidence(r) {
+  return [
+    sourceName(r) + " · 第 " + r.page + " 页",
+    r.quote && "> " + r.quote.replaceAll("\n", "\n> "),
+    r.note,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+function results(p, rows) {
+  if (!rows.length) return "";
+  const base = rows.find((r) => r.deltaText === "基线");
+  return [
+    (p.metric || "Accuracy") +
+      "（" +
+      (p.low ? "越低越好" : "越高越好") +
+      "），基线为 " +
+      base?.name +
+      "。差值按当前均值减去基线均值计算。",
+    "| 方法 | 次数 | 均值 ± 样本标准差 | 差值 |\n|---|---:|---:|---:|\n" +
+      rows
+        .map(
+          (r) =>
+            "| " +
+            r.name.replaceAll("|", "\\|") +
+            " | " +
+            r.n +
+            " | " +
+            r.stats +
+            " | " +
+            r.deltaText +
+            " |",
+        )
+        .join("\n"),
+    "单次记录仅显示原值。差值为描述性结果，未检验统计显著性。",
+  ].join("\n\n");
+}
+function outline(p, rows) {
+  const refs = references(p);
+  return [
+    "# " + p.name,
+    "## 摘要",
+    "[概括问题、方法、主要发现和适用条件]",
+    "## 研究背景",
+    p.text || "[补充研究问题和动机]",
+    "## 相关工作",
+    ...(p.evidence?.length
+      ? p.evidence.map(evidence)
+      : ["[比较已有工作并注明出处]"]),
+    "## 方法",
+    "[说明数据来源、样本、对照、参数和评价协议]",
+    "## 实验结果",
+    results(p, rows) || "[完成实验后插入结果表]",
+    "## 讨论与局限",
+    p.conclusion || "[分析结果及其他解释]",
+    "## 参考文献",
+    refs.map((t, i) => "[" + (i + 1) + "] " + t).join("\n\n") ||
+      "[添加文献并核对书目信息]",
+  ].join("\n\n");
+}
+const getHeading = (s) =>
+  s
+    .split(/\r?\n/)
+    .find((t) => t.startsWith("# "))
+    ?.slice(2)
+    .trim();
+function articleSections(text) {
+  return text
+    .split(/^## /m)
+    .slice(1)
+    .map((part) => {
+      const [title, ...body] = part.trim().split("\n");
+      const content = body
+        .filter((line) => !line.startsWith("|") && !/^\[.+\]$/.test(line))
+        .join("\n")
+        .trim();
+      return { title, body: content };
+    })
+    .filter((r) => r.title && r.body);
+}
+function manuscriptSlides(text) {
+  return articleSections(text).flatMap((s) => {
+    const lines = Array.from(s.body);
+    const chunks = [];
+    for (let i = 0; i < lines.length; i += 230)
+      chunks.push({
+        title: s.title + (i ? "（续）" : ""),
+        body: lines.slice(i, i + 230).join(""),
+      });
+    return chunks;
+  });
+}
+function makeSlides(p, rows) {
+  const draft = p.manuscript || "";
+  const slides = [
+    {
+      title: getHeading(draft) || p.name,
+      body: "课题进展汇报\n" + day(),
+      cover: true,
+    },
+  ];
+  const fromText = manuscriptSlides(draft);
+  const opening = fromText.filter(
+    (s) => !/实验结果|参考文献|讨论|局限|下一步|结论/.test(s.title),
+  );
+  if (opening.length) slides.push(...opening);
+  else slides.push({ title: "研究问题与方法", body: p.text || "" });
+  if (!fromText.length)
+    for (const r of p.evidence || [])
+      slides.push({
+        title: "文献证据",
+        body: [
+          r.note,
+          r.quote && "“" + r.quote + "”",
+          sourceName(r) + " · 第 " + r.page + " 页",
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
+      });
+  if (rows.length) {
+    const range = Math.max(
+      ...rows.map((r) => Math.abs(r.mean)),
+      Number.MIN_VALUE,
+    );
+    for (let i = 0; i < rows.length; i += 5)
+      slides.push({
+        title:
+          (p.metric || "Accuracy") + " · " + (p.low ? "越低越好" : "越高越好"),
+        body:
+          "均值 ± 样本标准差，条长表示均值绝对值。差值相对 " +
+          rows.find((r) => r.deltaText === "基线")?.name +
+          "。",
+        range,
+        rows: rows.slice(i, i + 5),
+      });
+  }
+  const tail = fromText.filter(
+    (s) =>
+      /实验结果|讨论|局限|下一步|结论/.test(s.title) &&
+      !s.body.startsWith((p.metric || "Accuracy") + "（"),
+  );
+  if (tail.length) slides.push(...tail);
+  else slides.push({ title: "阶段结论与下一步", body: p.conclusion || "" });
+  const refs = references(p);
+  for (let i = 0; i < refs.length; i += 4)
+    slides.push({
+      title: "参考文献",
+      body: refs
+        .slice(i, i + 4)
+        .map((s, k) => "[" + (i + k + 1) + "] " + s)
+        .join("\n\n"),
+    });
+  return slides;
+}
+export function ProjectWriting({ project, report, rows, mode }) {
+  return (
+    <div className="projectWriting">
+      {mode === "writing" ? (
+        <Writer key={project.id} p={project} report={report} rows={rows} />
+      ) : (
+        <Meeting key={project.id} p={project} rows={rows} />
+      )}
+    </div>
+  );
+}
+function Writer({ p, report, rows }) {
+  const draft = p.manuscript ?? outline(p, rows);
+  const [view, change] = useState("编辑");
+  const editor = useRef(null);
+  function save(v) {
+    patch(p.id, { manuscript: v });
+  }
+  const choices = [
+    ...(rows.length ? [["实验结果表", results(p, rows)]] : []),
+    ...references(p).map((s, k) => ["文献 · " + s, "[" + (k + 1) + "] " + s]),
+    ...(p.papers || []).flatMap((r) => [
+      ...(r.notes
+        ? [["阅读笔记 · " + r.title, r.title + "\n\n" + r.notes]]
+        : []),
+      ...(r.highlights || []).map((h) => [
+        "高亮 · " + r.title + " · " + (h.page || "") + " " + h.text,
+        evidence({
+          title: r.title,
+          page: h.page || "?",
+          quote: h.text,
+          note: h.note,
+        }),
+      ]),
+    ]),
+    ...(p.evidence || []).map((r) => [
+      "证据 · " + sourceName(r) + " · 第 " + r.page + " 页",
+      evidence(r),
+    ]),
+    ...(p.refs || [])
+      .map(item)
+      .filter((f) => f?.type === "notes" && !trashed(f) && f.text)
+      .map((f) => ["笔记 · " + f.name, f.text]),
+    ["完整实验报告", report],
+  ];
+  function insert(k) {
+    const t = editor.current;
+    if (!t || !choices[k]) return;
+    const val = "\n\n" + choices[k][1] + "\n\n";
+    t.focus();
+    // Preserve native undo when inserting at the current caret.
+    if (!document.execCommand("insertText", false, val)) {
+      t.setRangeText(val, t.selectionStart, t.selectionEnd, "end");
+      save(t.value);
+    }
+    toast("已插入，Ctrl + Z 可撤销");
+  }
+  async function reset() {
+    if (
+      p.manuscript !== undefined &&
+      !(await ask(
+        "按当前项目重建草稿？",
+        null,
+        "当前稿件将被替换。需要保留时，请先导出 Markdown。",
+      ))
+    )
+      return;
+    save(outline(p, rows));
+    change("编辑");
+  }
+  return (
+    <>
+      <div className="pwTools">
+        <div className="pwSegment">
+          {["编辑", "预览"].map((s) => (
+            <button key={s} aria-pressed={view === s} onClick={() => change(s)}>
+              {s}
+            </button>
+          ))}
+        </div>
+        {view === "编辑" && (
+          <label className="pwInsert">
+            <Plus size={14} />
+            插入资料
+            <ChevronDown size={13} />
+            <select
+              aria-label="插入项目资料"
+              value=""
+              onChange={(e) => insert(e.target.value)}
+            >
+              <option value="" disabled>
+                选择要插入的内容
+              </option>
+              {choices.map(([name], k) => (
+                <option key={k} value={k}>
+                  {name.slice(0, 90)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <span className="flex" />
+        <button title="从项目重建草稿" onClick={reset}>
+          <RefreshCcw size={15} />
+        </button>
+        <button
+          className="pwPrimary"
+          onClick={() =>
+            saveAs(draft, p.name + " · 论文草稿.md", "text/markdown")
+          }
+        >
+          <Download size={14} />
+          导出 Markdown
+        </button>
+      </div>
+      <div className="pwPaper">
+        {view === "编辑" ? (
+          <textarea
+            ref={editor}
+            aria-label="论文草稿"
+            value={draft}
+            onChange={(e) => save(e.target.value)}
+            spellCheck={false}
+          />
+        ) : (
+          <div className="pwPreview">
+            <Markdown text={draft} notes math />
+          </div>
+        )}
+      </div>
+      <div className="pwStatus">
+        <span>{draft.replace(/\s/g, "").length} 字符</span>
+        <span className="flex" />
+        {p.manuscript === undefined ? (
+          "由项目自动整理，编辑后保存独立草稿"
+        ) : (
+          <>
+            <Check size={13} />
+            已保存到项目
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+function Slide({ s, n, count }) {
+  return (
+    <div className={"pwFrame" + (s.cover ? " cover" : "")}>
+      <div className="pwSlideTop">
+        <span>{s.cover ? "组会汇报" : s.rows ? "实验结果" : "研究进展"}</span>
+        <span>
+          {String(n + 1).padStart(2, "0") +
+            " / " +
+            String(count).padStart(2, "0")}
+        </span>
+      </div>
+      <div className="pwSlideContent">
+        <div className="pwHeading">{s.title}</div>
+        {s.rows && (
+          <div className="pwGraph">
+            {s.rows.map((r, i) => (
+              <div key={i} className="pwRow">
+                <span>{r.name}</span>
+                <div className="pwBar">
+                  <div
+                    style={{ width: (Math.abs(r.mean) * 100) / s.range + "%" }}
+                  />
+                </div>
+                <span>{r.stats}</span>
+                <span>{r.deltaText}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="pwParagraph">{s.body}</div>
+      </div>
+      <div className="pwLine">
+        <div style={{ width: (100 * (n + 1)) / count + "%" }} />
+      </div>
+    </div>
+  );
+}
+function Presentation({ slides, n, go, exit }) {
+  const parent = useRef(null);
+  useEffect(() => {
+    const restore =
+      !S.shellFull && !S.appFull && window.desktop
+        ? window.desktop("fullscreen")
+        : null;
+    const off = window.onScreenCommand?.((cmd) => {
+      if (cmd === "toggle") exit();
+    });
+    function listen(e) {
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      e.stopPropagation();
+      if (e.key === "Escape" || e.key === "F11") exit();
+      else if (["ArrowRight", "PageDown", " "].includes(e.key))
+        go((k) => Math.min(slides.length - 1, k + 1));
+      else if (["ArrowLeft", "PageUp"].includes(e.key))
+        go((k) => Math.max(0, k - 1));
+      else if (e.key === "Home") go(0);
+      else if (e.key === "End") go(slides.length - 1);
+      else return;
+      e.preventDefault();
+    }
+    window.addEventListener("keydown", listen, true);
+    return () => {
+      window.removeEventListener("keydown", listen, true);
+      off?.();
+      if (restore)
+        restore.then(async (entered) => {
+          if (entered && (await window.desktop("shell-full")))
+            ui({ shellFull: await window.desktop("fullscreen") });
+        });
+    };
+  }, []);
+  useEffect(() => {
+    parent.current?.querySelector(".pwSlideContent")?.scrollTo(0, 0);
+  }, [n]);
+  return createPortal(
+    <div className="pwStage" role="dialog" aria-label="组会演示" ref={parent}>
+      <Slide s={slides[n]} n={n} count={slides.length} />
+      <div className="pwStageNav">
+        <button title="上一张" disabled={n === 0} onClick={() => go(n - 1)}>
+          <ChevronLeft />
+        </button>
+        {n + 1} / {slides.length}
+        <button
+          title="下一张"
+          disabled={n === slides.length - 1}
+          onClick={() => go(n + 1)}
+        >
+          <ChevronRight />
+        </button>
+        <button title="退出演示" onClick={exit}>
+          <X />
+        </button>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+function Meeting({ p, rows }) {
+  const slides = p.meetingSlides?.length
+    ? p.meetingSlides
+    : makeSlides(p, rows);
+  const [index, go] = useState(0),
+    [show, play] = useState(false);
+  const n = Math.min(index, slides.length - 1),
+    s = slides[n];
+  const strip = useRef(null);
+  const save = (meetingSlides) => patch(p.id, { meetingSlides });
+  const edit = (update) =>
+    save(slides.map((slide, i) => (i === n ? { ...slide, ...update } : slide)));
+  function move(offset) {
+    const arr = slides.slice();
+    arr.splice(n + offset, 0, ...arr.splice(n, 1));
+    save(arr);
+    go(n + offset);
+  }
+  function add() {
+    const arr = slides.slice();
+    arr.splice(n + 1, 0, { title: "新页面", body: "" });
+    save(arr);
+    go(n + 1);
+  }
+  async function reset() {
+    if (
+      p.meetingSlides &&
+      !(await ask(
+        "重新生成组会汇报？",
+        null,
+        "将根据最新稿件和实验数据替换整套汇报，手工编辑会被覆盖。",
+      ))
+    )
+      return;
+    save(makeSlides(p, rows));
+    go(0);
+  }
+  async function erase() {
+    if (await ask("移除当前页？", null, s.title)) {
+      save(slides.filter((_, i) => i !== n));
+      go(Math.max(0, n - 1));
+    }
+  }
+  useEffect(() => {
+    strip.current
+      ?.querySelector("[aria-current=true]")
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [n]);
+  async function download() {
+    const el = document.createElement("div"),
+      root = createRoot(el);
+    flushSync(() =>
+      root.render(
+        <>
+          {slides.map((s, i) => (
+            <section key={i} hidden={i !== 0}>
+              <Slide s={s} n={i} count={slides.length} />
+            </section>
+          ))}
+        </>,
+      ),
+    );
+    const markup = el.innerHTML;
+    root.unmount();
+    saveAs(
+      '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>组会汇报</title><style>*{box-sizing:border-box}body{background:#091324;margin:0;color:white;font:16px system-ui,sans-serif}section{width:min(100vw,166vh);margin:auto}main{display:grid;height:95vh;align-items:center}nav{text-align:center}button{cursor:pointer;background:#233858;border:0;color:white;padding:5px 14px;border-radius:10px;margin:0 5px}@media print{nav{display:none}main{display:block}section[hidden],section{display:block;break-after:page;print-color-adjust:exact}}' +
+        slideCSS +
+        "</style><main>" +
+        markup +
+        '</main><nav><button onclick="step(-1)">上一页</button><button onclick="step(1)">下一页</button><button onclick="document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()">全屏</button></nav><script>const list=document.querySelectorAll("section");let n=0;function step(d){list[n].hidden=true;n=Math.min(list.length-1,Math.max(n+d,0));list[n].hidden=false}window.onkeydown=e=>{if(["ArrowRight","PageDown"," "].includes(e.key)){e.preventDefault();step(1)}if(["ArrowLeft","PageUp"].includes(e.key)){e.preventDefault();step(-1)}}<\/script></html>',
+      p.name + " · 组会汇报.html",
+      "text/html",
+    );
+  }
+  return (
+    <>
+      <div className="pwTools">
+        <button onClick={reset} title="按稿件和最新实验数据重新生成">
+          <RefreshCcw size={14} />
+          重新生成
+        </button>
+        <span className="flex" />
+        <button onClick={download}>
+          <Download size={14} />
+          离线 HTML
+        </button>
+        <button className="pwPrimary" onClick={() => play(true)}>
+          <Play size={14} />
+          放映
+        </button>
+      </div>
+      <div className="pwPages">
+        <div ref={strip}>
+          {slides.map((slide, i) => (
+            <button
+              key={i}
+              aria-current={n === i}
+              title={slide.title}
+              onClick={() => go(i)}
+            >
+              {i + 1}　{slide.title}
+            </button>
+          ))}
+        </div>
+        <button title="新增一页" onClick={add}>
+          <Plus size={16} />
+        </button>
+      </div>
+      <div className="pwWorkspace">
+        <div className="pwScreen">
+          <Slide key={n} s={s} n={n} count={slides.length} />
+        </div>
+        <div className="pwEditor">
+          <div className="pwTools">
+            <small>第 {n + 1} 页</small>
+            <span className="flex" />
+            <button title="前移一页" disabled={!n} onClick={() => move(-1)}>
+              <ArrowLeft size={15} />
+            </button>
+            <button
+              title="后移一页"
+              disabled={n === slides.length - 1}
+              onClick={() => move(1)}
+            >
+              <ArrowRight size={15} />
+            </button>
+            <button
+              title="删除当前页"
+              disabled={slides.length === 1}
+              onClick={erase}
+            >
+              <Trash2 size={15} />
+            </button>
+          </div>
+          <input
+            aria-label="汇报页标题"
+            placeholder="标题"
+            value={s.title}
+            onChange={(e) => edit({ title: e.target.value })}
+          />
+          <textarea
+            aria-label="汇报页正文"
+            placeholder="写下要点或下一步计划"
+            value={s.body}
+            onChange={(e) => edit({ body: e.target.value })}
+          />
+          <small>
+            {p.meetingSlides
+              ? "已保存快照，更新数据后可重新生成"
+              : "跟随项目变化，编辑后独立保存"}
+          </small>
+        </div>
+      </div>
+      {show && (
+        <Presentation n={n} slides={slides} go={go} exit={() => play(false)} />
+      )}
+    </>
+  );
+}

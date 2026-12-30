@@ -174,7 +174,15 @@ const folder = async () => {
   const name = await ask("新建文件夹", "未命名文件夹");
   if (name) add("folder", name);
 };
+// The green light temporarily gives one application the whole screen.
+// Its saved window geometry and the previous F11 desktop mode stay intact.
+function appScreen(id) {
+  if (S.appFull === id) return;
+  ui({ appFull: id });
+  if (!S.shellFull) window.desktop?.("fullscreen", Boolean(id));
+}
 async function toggleScreen() {
+  if (S.appFull) return appScreen(null);
   if (active() === "lecture" && !S.shellFull && requestLectureScreen()) return;
   ui({ shellFull: await window.desktop("fullscreen") });
 }
@@ -727,7 +735,9 @@ const Pane = React.memo(function Pane({
 function Window({ w, index, layout }) {
   const away = !currentSpace(w),
     expose = S.overlay === "overview" && !away;
-  const { id, max } = w,
+  const { id } = w,
+    expanded = S.appFull === id,
+    max = expanded || w.max,
     W = innerWidth,
     H = innerHeight - (S.shellFull ? 38 : 131);
   const half = dividerX(),
@@ -755,6 +765,7 @@ function Window({ w, index, layout }) {
       documentProps.pairedFile = peer.file;
   }
   function moveWindow(e) {
+    if (expanded) return;
     if (e.target.closest("button")) return;
     if (pane && !max) {
       drag(
@@ -811,7 +822,7 @@ function Window({ w, index, layout }) {
     );
   }
   const change = (v) => windowPatch(id, v),
-    zoom = () => change({ max: !max });
+    zoom = () => (expanded ? appScreen(null) : change({ max: !max }));
   return (
     <article
       className={"win surface " + (active() === id ? "front" : "")}
@@ -825,9 +836,9 @@ function Window({ w, index, layout }) {
         zIndex: 5 + index,
         display: w.min || away ? "none" : "flex",
         left: max ? 0 : x,
-        top: max ? 34 : y + 35,
+        top: expanded ? 0 : max ? 34 : y + 35,
         width: max ? W : width,
-        height: max ? H + 4 : height,
+        height: expanded ? innerHeight : max ? H + 4 : height,
         ...(expose
           ? overviewLayout(
               w,
@@ -866,10 +877,7 @@ function Window({ w, index, layout }) {
       >
         <Lights
           w={w}
-          zoom={(e) => {
-            if (id === "lecture" && !e.altKey && requestLectureScreen()) return;
-            zoom();
-          }}
+          zoom={(e) => (e.altKey ? zoom() : appScreen(expanded ? null : id))}
           close={() => close(id)}
         />
         {["files", "settings", "tools"].includes(id) && (
@@ -880,7 +888,7 @@ function Window({ w, index, layout }) {
             fn={() => change({ noSidebar: !w.noSidebar })}
           />
         )}
-        <Arrange w={w} onChange={change} />
+        {!expanded && <Arrange w={w} onChange={change} />}
         <Icon id={id} size={21} />
         <b>{apps[id][0]}</b>
         <small className="ell flex">{item(w.file)?.name}</small>
@@ -891,7 +899,7 @@ function Window({ w, index, layout }) {
             {...documentProps}
             classPane={inClass ? id : undefined}
             w={max ? W : width}
-            h={max ? H + 4 : height}
+            h={expanded ? innerHeight : max ? H + 4 : height}
             away={away}
             items={S.items}
             chat={id === "ai" ? S.chat : null}
@@ -1090,13 +1098,21 @@ function Switcher() {
 function Desktop() {
   const { ready, overlay: o, dialog, cfg, wins, notice, failure } = useOS();
   useCourseMemory();
+  React.useLayoutEffect(() => {
+    if (S.appFull && (active() !== S.appFull || o === "overview"))
+      appScreen(null);
+  }, [S.appFull, active(), o]);
   useWindowFocus(o, dialog, wins);
   effect(installLessonKeys, []);
   effect(() => {
     if (!window.onScreenCommand) return;
     window.desktop("shell-full").then((shellFull) => ui({ shellFull }));
     return window.onScreenCommand((command) => {
+      // A presentation manages its own screen session and exit shortcut.
+      if (document.querySelector(".pwStage")) return;
       if (command === "toggle") toggleScreen();
+      if (command === "escape" && S.appFull && !S.overlay && !S.dialog)
+        appScreen(null);
     });
   }, []);
   const [now, tick] = state(new Date());
@@ -1255,6 +1271,14 @@ function Desktop() {
         }
       }
 
+      if (
+        e.key === "Escape" &&
+        S.appFull &&
+        !S.dialog &&
+        !S.overlay &&
+        !e.defaultPrevented
+      )
+        return appScreen(null);
       if (e.key === "Escape")
         return S.dialog ? finish(null) : ui({ overlay: "" });
       if (S.dialog) return;
@@ -1326,6 +1350,7 @@ function Desktop() {
   return (
     <div
       data-shell-full={S.shellFull || undefined}
+      data-app-full={S.appFull || undefined}
       data-dock-menu={o === "dockmenu" || undefined}
       className={
         "desktop " +
@@ -1380,7 +1405,7 @@ function Desktop() {
             w = wins[index];
           return <Window key={id} w={w} index={index} layout={layout} />;
         })}
-      {layout ? (
+      {S.appFull ? null : layout ? (
         <ClassHandles layout={layout} drag={drag} />
       ) : (
         <SplitHandle drag={drag} />
