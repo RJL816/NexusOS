@@ -337,6 +337,8 @@ else {
         return python.handle(action, data);
       if (typeof action === "string" && action.startsWith("paper:"))
         return paperService().handle(action, data);
+      if (action === "tex:compile" || action === "tex:stop")
+        return require("./texCompiler.cjs").handle(action, data, app);
       switch (action) {
         case "update:state":
           return updates.state();

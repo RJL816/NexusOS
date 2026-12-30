@@ -63,6 +63,7 @@ export function capture(trace, cell) {
     python,
     system,
     packages,
+    lock: last.meta.lock,
     files: files.slice(0, 100),
     limited: files.length > 100 || steps.some((s) => s.meta.limited),
   };

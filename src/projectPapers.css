@@ -190,3 +190,47 @@
   background: var(--tint);
   color: var(--blue);
 }
+.piSyncLine strong,
+.piEditBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.piSyncLine strong svg {
+  color: var(--blue);
+}
+.piEditBar small {
+  flex: 1 1 120px;
+}
+.piEdit textarea {
+  width: 100%;
+  resize: vertical;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  font: inherit;
+  line-height: 1.65;
+  color: var(--ink);
+}
+.piEdit textarea:focus {
+  outline: 2px solid var(--blue);
+}
+.piEdit {
+  padding-top: 9px;
+  white-space: normal;
+}
+.piRecord blockquote:has(.piEdit) {
+  max-height: none;
+}
+.piConflict {
+  padding: 12px;
+  background: var(--soft);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.piRecord .piPending,
+.piSyncLine .piPending {
+  color: var(--blue);
+}

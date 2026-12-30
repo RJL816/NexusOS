@@ -61,6 +61,14 @@ require("./launch.cjs")(async (p, shot, resize, app) => {
       .waitFor();
     assert.match(await q(".rvCheck").innerText(), /差值 0/);
     await shot("replay-match");
+    await button("重建环境并复跑").click();
+    await confirm();
+    await q(".rvCheck")
+      .getByText(/离线重建/)
+      .first()
+      .waitFor();
+    assert.match(await q(".rvCheck").innerText(), /差值 0/);
+    await shot("replay-rebuilt");
     fs.writeFileSync(csv, "80,82,84");
     await replay();
     await q(".rvCheck")

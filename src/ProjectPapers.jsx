@@ -27,6 +27,7 @@ import {
 import { pick } from "./storage";
 import { openProjectPaper } from "./Insight";
 import "./projectPapers.css";
+import { PaperStatus, PaperEditor, hasDraft } from "./PaperAutosync";
 
 async function call(action, data) {
   if (!window.desktop) throw Error("请使用桌面版打开 PaperInsight。");
@@ -152,6 +153,7 @@ export function ProjectPapers({ project }) {
     }
   }
   async function remove(p) {
+    if (hasDraft(current(), p)) return toast("请先处理这篇论文的待同步草稿。");
     if (
       await ask(
         "移除论文关联？",
@@ -321,8 +323,7 @@ export function ProjectPapers({ project }) {
                 : "独立版当前文献库"}
             </strong>
             <div>
-              只读连接 ·
-              题录、笔记与高亮单向同步至项目，原文按需读取。修改后请在独立版保存，再同步。
+              关联后自动更新题录、笔记和高亮。编辑已关联的阅读笔记与高亮批注将自动写回独立版。
             </div>
           </div>
           {papers.some((p) => !linked.some((row) => row.key === p.key)) && (
@@ -351,10 +352,7 @@ export function ProjectPapers({ project }) {
       ) : (
         originals.length > 0 && (
           <div className="piSyncLine">
-            <div className="flex">
-              来自 PaperInsight 原库的 {originals.length} 篇 ·
-              只读同步，保留独立摘录
-            </div>
+            <PaperStatus project={project} />
             <button disabled={busy} onClick={() => syncOriginals(originals)}>
               <RefreshCw size={14} />
               同步全部原库论文
@@ -465,17 +463,26 @@ export function ProjectPapers({ project }) {
                 <p>{p.abstract}</p>
               </details>
             )}
-            {p.notes && (
+            {!library && p.source === "original" ? (
               <details>
                 <summary>阅读笔记</summary>
-                <p>{p.notes}</p>
+                <PaperEditor project={project} paper={p} />
               </details>
+            ) : (
+              p.notes && (
+                <details>
+                  <summary>阅读笔记</summary>
+                  <p>{p.notes}</p>
+                </details>
+              )
             )}
             {!!p.highlights?.length && (
               <details>
                 <summary>高亮与批注 · {p.highlights.length}</summary>
                 {p.highlights.map((h, k) => (
-                  <blockquote key={k}>
+                  <blockquote
+                    key={h.created_at ? h.id + "-" + h.created_at : k}
+                  >
                     <div className="piHeading">
                       <button
                         onClick={() => openProjectPaper(project.id, p, h.page)}
@@ -488,11 +495,47 @@ export function ProjectPapers({ project }) {
                       </button>
                     </div>
                     {h.text}
-                    {h.note && <small>{h.note}</small>}
+                    {p.source === "original" ? (
+                      <PaperEditor project={project} paper={p} mark={h} />
+                    ) : (
+                      h.note && <small>{h.note}</small>
+                    )}
                   </blockquote>
                 ))}
               </details>
             )}
+            {!library && hasDraft(project, p) && (
+              <small className="piPending">
+                请展开笔记或批注核对未同步的草稿
+              </small>
+            )}
+            {!library &&
+              Object.entries(project.paperDrafts || {})
+                .filter(
+                  ([k, d]) =>
+                    k.startsWith(p.key + "/") &&
+                    k !== p.key + "/notes" &&
+                    !p.highlights?.some(
+                      (h) =>
+                        k === p.key + "/" + h.id && h.created_at === d.created,
+                    ),
+                )
+                .map(([k, d]) => (
+                  <div className="piConflict" key={k}>
+                    原高亮已移除，草稿保留在本机。<p>{d.text}</p>
+                    <button
+                      onClick={async () => {
+                        if (await ask("删除此批注草稿？")) {
+                          const drafts = { ...current().paperDrafts };
+                          delete drafts[k];
+                          patch(project.id, { paperDrafts: drafts });
+                        }
+                      }}
+                    >
+                      删除草稿
+                    </button>
+                  </div>
+                ))}
           </article>
         );
       })}

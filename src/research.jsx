@@ -221,9 +221,19 @@ function Study({ i, w }) {
       <ProjectNav i={i} tab={tab} set={set} />
       <div className="projectBody" key={tab}>
         {tab === 10 ? (
-          <ProjectGraph key={i.id} project={i} set={set} />
+          <ProjectGraph
+            anchor={w.graphAnchor?.project === i.id ? w.graphAnchor.id : null}
+            key={i.id}
+            project={i}
+            set={set}
+          />
         ) : tab === 11 ? (
-          <ResearchAssistant i={i} rows={rows} set={set} />
+          <ResearchAssistant
+            focus={w.inquiryFocus?.project === i.id ? w.inquiryFocus : null}
+            i={i}
+            rows={rows}
+            set={set}
+          />
         ) : tab === 12 ? (
           <Latex i={i} rows={rows} />
         ) : tab === 13 ? (

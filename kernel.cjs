@@ -2,12 +2,10 @@ const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { createEnvironments } = require("./environments.cjs");
 
 const windows = process.platform === "win32";
-const runtime = fs.readFileSync(
-  path.join(__dirname, "runtime", "kernel.py"),
-  "utf8",
-);
+
 const launchArgs = ["-I", "-u", "-X", "utf8"];
 const maxPacket = 12 * 1024 * 1024;
 const cellTimeout = 90_000;
@@ -92,6 +90,7 @@ function createKernel({ app, dialog, win }) {
   const cache = path.join(profile, "matplotlib");
   const sessions = new Map();
   const probes = new Set();
+  const environments = createEnvironments(profile, pythonOptions, info, cache);
   let generation = 0;
   let discovery;
 
@@ -178,6 +177,7 @@ function createKernel({ app, dialog, win }) {
   }
 
   function stopAll() {
+    environments.dispose();
     for (const session of sessions.values()) stop(session);
   }
 
@@ -225,19 +225,34 @@ function createKernel({ app, dialog, win }) {
   }
 
   function start(session, executable) {
+    let runtime;
+    try {
+      runtime = fs.readFileSync(
+        path.join(__dirname, "runtime", "kernel.py"),
+        "utf8",
+      );
+    } catch {
+      throw Error("缺少 Python 运行组件 kernel.py，请重新安装完整版本。");
+    }
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "nexus-python-"));
+    const options = pythonOptions(executable, cwd, cache);
+    if (session.environment) {
+      options.env.VIRTUAL_ENV = session.environment.dir;
+      // Conda and some Windows wheel builds rely on native runtime DLLs.
+      if (windows)
+        options.env.PATH +=
+          path.delimiter +
+          path.join(path.dirname(session.environment.base), "Library", "bin");
+    }
     // Reading the runner in Electron keeps this compatible with app.asar.
-    const child = spawn(
-      executable,
-      [...launchArgs, "-c", runtime],
-      pythonOptions(executable, cwd, cache),
-    );
+    const child = spawn(executable, [...launchArgs, "-c", runtime], options);
     session.child = child;
     const failed = () =>
       stop(session, "Python 内核已退出，再次运行将启动新内核。");
     child.once("error", failed);
     child.once("exit", failed);
     child.once("close", () => {
+      if (session.environment) environments.disposeDir(session.environment.dir);
       // Leave user-created files intact. Only remove the generated directory if empty.
       try {
         fs.rmdirSync(cwd);
@@ -280,17 +295,19 @@ function createKernel({ app, dialog, win }) {
     });
   }
 
-  async function run(id, code, track) {
+  async function run(id, code, track, rebuilt) {
     if (typeof id !== "string" || !id || id.length > 256)
       throw new Error("无效的笔记本编号。");
     if (typeof code !== "string" || code.length > 512_000)
       throw new Error("请将代码拆分为多个单元格。");
     let session = sessions.get(id);
+    if (session && !!session.environment !== rebuilt)
+      throw Error("解释器已变化，请重新开始。");
     if (session?.pending) throw new Error("请等待当前单元格运行完成。");
     if (!session) {
       if (sessions.size >= 6)
         throw new Error("已有 6 个内核，请先关闭一个笔记本。");
-      session = { id };
+      session = { id, environment: rebuilt ? environments.take(id) : null };
       sessions.set(id, session);
     }
     return new Promise((resolve, reject) => {
@@ -303,7 +320,8 @@ function createKernel({ app, dialog, win }) {
         .then((python) => {
           if (sessions.get(id) !== session) return;
           if (!python.available) throw new Error(python.error);
-          if (!session.child) start(session, python.path);
+          if (!session.child)
+            start(session, session.environment?.path || python.path);
           session.child.stdin.write(
             JSON.stringify({ code, track: track === true }) + "\n",
           );
@@ -321,10 +339,13 @@ function createKernel({ app, dialog, win }) {
       case "python:dataFile":
         return dataFile();
       case "python:run":
-        return run(data.bookId, data.code, data.track);
+        return run(data.bookId, data.code, data.track, data.rebuilt === true);
+      case "python:rebuild":
+        return environments.build(data);
       case "python:stop":
       case "python:reset":
       case "python:close": {
+        environments.stop(data.bookId);
         const session = sessions.get(data.bookId);
         if (session) stop(session);
         return { ok: true };

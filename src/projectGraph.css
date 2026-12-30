@@ -408,3 +408,9 @@
     display: none;
   }
 }
+
+.kg button.kgAsk {
+  background: color-mix(in srgb, #8060f0 11%, transparent);
+  color: color-mix(in srgb, #8060f0 70%, var(--ink));
+  font-weight: 550;
+}

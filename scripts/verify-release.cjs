@@ -3,6 +3,16 @@ const fs = require("node:fs"),
 const { version } = require("../package.json");
 const { verify } = require("../updates.cjs");
 async function main() {
+  const { extractFile } = await import("@electron/asar");
+  for (const filename of require("../package.json").build.files.filter(
+    (f) => f.endsWith(".cjs") || f.endsWith(".py") || f.endsWith(".ico"),
+  )) {
+    assert.deepEqual(
+      extractFile("release/win-unpacked/resources/app.asar", filename),
+      fs.readFileSync(filename),
+      "Missing or stale component " + filename,
+    );
+  }
   const metadata = fs.readFileSync("release/latest.yml", "utf8");
   const provider = fs.readFileSync(
     "release/win-unpacked/resources/app-update.yml",

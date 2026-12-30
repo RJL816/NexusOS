@@ -391,6 +391,8 @@ function createPaperBridge({ app, findApp, localOnly = false }) {
       if (
         action === "paper:original" ||
         action === "paper:originalSync" ||
+        action === "paper:watch" ||
+        action === "paper:write" ||
         (["paper:resolve", "paper:link"].includes(action) &&
           String(data?.key).startsWith("original:"))
       )

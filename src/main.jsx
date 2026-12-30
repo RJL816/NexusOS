@@ -1,3 +1,4 @@
+import { version as nexusVersion } from "../package.json";
 import React, { useState as state, useEffect as effect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -190,12 +191,19 @@ const menus = {
   "Nexus OS": [
     ["设置", () => show("settings")],
     ["应用启动台", () => overlay("launch")],
-    ["关于 Nexus OS", () => show("settings", "", { page: 3 })],
+    [
+      "关于 Nexus OS · " + nexusVersion,
+      () => show("settings", "", { page: 3 }),
+    ],
     ...(window.desktop
       ? [
           ["最小化 Nexus", () => window.desktop("min")],
           ["最大化或还原", () => window.desktop("max")],
-          ["切换全屏", toggleScreen, "F11"],
+          [
+            "当前应用全屏",
+            () => active() && appScreen(S.appFull ? null : active()),
+          ],
+          ["桌面全屏", toggleScreen, "F11"],
           ["退出 Nexus OS", () => window.desktop("close"), "Alt F4"],
         ]
       : []),
@@ -827,6 +835,7 @@ function Window({ w, index, layout }) {
     <article
       className={"win surface " + (active() === id ? "front" : "")}
       data-app={id}
+      data-expanded={expanded || undefined}
       data-class-pane={inClass ? id : undefined}
       data-drop-target={S.classDrop === id || undefined}
       tabIndex={-1}

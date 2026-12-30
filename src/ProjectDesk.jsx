@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import {
   S,
+  windowPatch,
   day,
   item,
   trashed,
@@ -134,7 +135,7 @@ function rank(all, q) {
       };
     })
     .sort((a, b) => b.score - a.score)
-    .slice(0, 10)
+
     .map((r) => r.x);
 }
 function archive(i, name, text) {
@@ -150,20 +151,142 @@ function origin(i, s, set) {
     if (s.page) patch(f.id, { page: s.page });
     return openFile(f.id);
   }
+  if (s.node) return reveal(i, s.node);
   set(s.tab);
 }
-export function ResearchAssistant({ i, rows, set }) {
-  const [q, edit] = useState(""),
+function scoped(i, focus) {
+  const { nodes, neighbours } = projectGraph(
+    i,
+    (i.refs || []).map(item).filter((f) => f && !trashed(f)),
+  );
+  return focus.ids.flatMap((id, k) => {
+    const n = nodes.get(id);
+    if (!n) return [];
+    const e = n.source,
+      prev = k && focus.ids[focus.path ? k - 1 : 0];
+    const relation = prev
+      ? (neighbours.get(prev)?.get(id) || [])
+          .map((r) =>
+            [
+              nodes.get(r.from).name.slice(0, 65),
+              r.label + (r.id ? "（手动）" : ""),
+              nodes.get(r.to).name.slice(0, 65),
+            ].join(" → "),
+          )
+          .join("\n")
+      : "";
+    const paper =
+      n.kind === "paper" && id.startsWith("p:")
+        ? { key: e.key, id: e.id }
+        : e?.paperRef;
+    const source =
+      n.kind === "evidence" ? e.source : id.startsWith("f:") ? e.id : null;
+    const name =
+      n.kind === "evidence"
+        ? sourceName(e) + " · 第 " + e.page + " 页"
+        : n.name.slice(0, 150);
+    const summary =
+      n.kind === "run"
+        ? [
+            n.name,
+            e.date,
+            e.context,
+            ...(e.verifications || []).map(
+              (v) => "复跑 " + (v.value ?? "待核实"),
+            ),
+          ].join(" · ")
+        : n.kind === "evidence"
+          ? [e.quote, e.note].join("\n")
+          : n.text;
+    return [
+      {
+        name,
+        text: [relation, summary || n.name]
+          .filter(Boolean)
+          .join("\n")
+          .slice(0, 1400),
+        node: id,
+        tab: 10,
+        paper,
+        source,
+        page: e?.page,
+      },
+    ];
+  });
+}
+const sourceKey = (s) =>
+  JSON.stringify([s.node, s.name, s.text, s.source, s.paper?.key, s.page]);
+function reveal(i, id) {
+  windowPatch("research", {
+    projectTab: "graph",
+    graphAnchor: { project: i.id, id },
+  });
+}
+export function ResearchAssistant({ i, rows, set, focus }) {
+  const [q, edit] = useState(focus?.q || ""),
     [busy, run] = useState(false),
     [err, fail] = useState(""),
     [omit, exclude] = useState([]),
-    [saved, view] = useState(false);
+    [saved, view] = useState(false),
+    [filter, filterBy] = useState(""),
+    [query, search] = useState(""),
+    [history, pick] = useState(0),
+    [citation, highlight] = useState(0),
+    [more, expand] = useState(10),
+    [pinned, pin] = useState(null);
   const ctrl = useRef();
   useEffect(() => () => ctrl.current?.abort(), []);
-  const all = useMemo(() => collect(i, rows), [i]);
-  const last = i.lastInquiry;
-  const sources = saved ? last.sources : rank(all, q.slice(0, 180));
-  const selected = sources.filter((s, j) => !omit.includes(s));
+  const all = useMemo(
+    () => (focus ? scoped(i, focus) : collect(i, rows)),
+    [i, focus, S.items],
+  );
+  const records = [i.lastInquiry, ...(i.inquiries || [])].filter(Boolean);
+  const last = records[history] || records[0];
+  const filtered = useMemo(
+    () =>
+      all.filter(
+        (s) =>
+          (!filter || String(s.tab) === filter) &&
+          (!query.trim() ||
+            (s.name + " " + s.text)
+              .toLowerCase()
+              .includes(query.trim().toLowerCase())),
+      ),
+    [all, filter, query],
+  );
+  const matches = useMemo(
+    () => (focus ? filtered : rank(filtered, q.slice(0, 180))),
+    [filtered, q, focus],
+  );
+  const sources = saved
+    ? last.sources
+    : pinned || matches.slice(0, focus ? matches.length : more);
+  const selected = sources.filter((s) => !omit.includes(sourceKey(s)));
+  function refine() {
+    edit("请进一步核对上述回答中的证据和局限。");
+    pin([
+      {
+        name: "上次问答 · 仅作为讨论背景",
+        text: (last.q + "\n" + last.text).slice(0, 2600),
+        tab: 11,
+      },
+      ...last.sources.filter((s) => s.tab !== 11),
+    ]);
+    exclude([]);
+    view(false);
+    fail("");
+  }
+  function reset() {
+    windowPatch("research", { inquiryFocus: null });
+    edit("");
+    pin(null);
+    view(false);
+    exclude([]);
+    search("");
+    filterBy("");
+    expand(10);
+    fail("");
+  }
   let host;
   try {
     host = new URL(address(S.cfg.endpoint)).host;
@@ -174,6 +297,7 @@ export function ResearchAssistant({ i, rows, set }) {
     fail("");
   }
   async function send() {
+    const model = S.cfg.model;
     const c = (ctrl.current = new AbortController());
     run(true);
     fail("");
@@ -201,8 +325,11 @@ export function ResearchAssistant({ i, rows, set }) {
       );
       if (c.signal.aborted) return;
       patch(i.id, {
-        lastInquiry: { q, text, sources: selected, model: S.cfg.model },
+        lastInquiry: { q, text, sources: selected, model, at: Date.now() },
+        inquiries: records.slice(0, 9),
       });
+      pick(0);
+      highlight(0);
       view(true);
       exclude([]);
     } catch (e) {
@@ -221,10 +348,36 @@ export function ResearchAssistant({ i, rows, set }) {
           <small>{i.name}</small>
           <h2>科研助手</h2>
         </div>
+        {records.length > 1 && (
+          <select
+            className="inquiryHistory"
+            disabled={busy}
+            aria-label="历史问答"
+            value={saved ? history : ""}
+            onChange={(e) => {
+              pick(+e.target.value);
+              view(true);
+              highlight(0);
+              exclude([]);
+              fail("");
+            }}
+          >
+            <option disabled value="">
+              历史问答 · {records.length}
+            </option>
+            {records.map((r, k) => (
+              <option key={k} value={k}>
+                {r.q.slice(0, 40)}
+              </option>
+            ))}
+          </select>
+        )}
         {last && !saved && (
           <button
             disabled={busy}
             onClick={() => {
+              pick(0);
+              highlight(0);
               view(true);
               exclude([]);
               fail("");
@@ -239,18 +392,29 @@ export function ResearchAssistant({ i, rows, set }) {
       </div>
       {saved ? (
         <>
-          <button onClick={() => change(last.q)}>返回提问</button>
+          <button
+            onClick={() => {
+              pin(last.sources);
+              exclude([]);
+              change(last.q);
+            }}
+          >
+            返回提问
+          </button>
+          <button onClick={refine}>基于回答追问</button>
+          <button onClick={reset}>新提问</button>
           <h3>{last.q}</h3>
           <article className="deskAnswer">
             {last.text.split(/(\[\d+\])/g).map((v, j) =>
               /^\[\d+\]$/.test(v) && sources[+v.slice(1, -1) - 1] ? (
                 <button
                   key={j}
-                  onClick={() =>
+                  onClick={() => {
+                    highlight(+v.slice(1, -1));
                     document
                       .getElementById("source-" + v.slice(1, -1))
-                      ?.scrollIntoView({ block: "center" })
-                  }
+                      ?.scrollIntoView({ block: "center" });
+                  }}
                 >
                   {v}
                 </button>
@@ -286,6 +450,28 @@ export function ResearchAssistant({ i, rows, set }) {
         </>
       ) : (
         <>
+          {(focus || pinned) && (
+            <div className="scopeTag">
+              <Sparkles size={16} />
+              <strong className="flex ell">
+                {pinned
+                  ? pinned[0]?.tab === 11
+                    ? "追问 · 可取消勾选上次问答"
+                    : "历史提问 · 已保留发送时的资料"
+                  : (focus.path ? "关联路径" : "图谱节点") +
+                    " · " +
+                    focus.label}
+              </strong>
+              {focus && !pinned && (
+                <button disabled={busy} onClick={() => reveal(i, focus.ids[0])}>
+                  返回图谱
+                </button>
+              )}
+              <button disabled={busy} onClick={reset}>
+                全部资料
+              </button>
+            </div>
+          )}
           <div className="deskPrompt">
             <textarea
               aria-label="科研问题"
@@ -293,6 +479,21 @@ export function ResearchAssistant({ i, rows, set }) {
               value={q}
               maxLength={1500}
               placeholder="问一个有关当前课题的问题，输入时会在本机匹配资料…"
+              onKeyDown={(e) => {
+                if (
+                  e.ctrlKey &&
+                  e.key === "Enter" &&
+                  !busy &&
+                  !e.nativeEvent.isComposing &&
+                  q.trim() &&
+                  selected.length &&
+                  host
+                ) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  send();
+                }
+              }}
               onChange={(e) => change(e.target.value)}
             />
             <div>
@@ -306,6 +507,7 @@ export function ResearchAssistant({ i, rows, set }) {
                 <button
                   disabled={!q.trim() || !selected.length || !host}
                   className="prPrimary"
+                  title="Ctrl + Enter 发送"
                   onClick={send}
                 >
                   <Send size={15} />
@@ -329,41 +531,133 @@ export function ResearchAssistant({ i, rows, set }) {
           {err && <p role="alert">{err}</p>}
         </>
       )}
-      <h3>
-        {saved ? "回答依据 · 发送时快照" : "本地资料 · 按相关度选取前 10 段"}
-      </h3>
-      {!sources.length && (
-        <button onClick={() => set(5)}>
-          先关联论文或添加研究笔记 <ChevronRight size={15} />
+      <div className="deskFilters">
+        <strong>
+          {saved ? "回答依据 · 发送时快照" : "本地资料"} · {sources.length}
+        </strong>
+        {!saved && (
+          <>
+            <div className="flex" />
+            {!focus && !pinned && (
+              <>
+                <input
+                  disabled={busy}
+                  aria-label="筛选资料"
+                  placeholder="筛选标题或正文"
+                  value={query}
+                  onChange={(e) => {
+                    search(e.target.value);
+                    expand(10);
+                  }}
+                />
+                <select
+                  disabled={busy}
+                  aria-label="资料类别"
+                  value={filter}
+                  onChange={(e) => {
+                    filterBy(e.target.value);
+                    expand(10);
+                  }}
+                >
+                  <option value="">全部类型</option>
+                  {[
+                    [0, "实验结果"],
+                    [6, "复跑与条件"],
+                    [3, "文献证据"],
+                    [5, "论文与批注"],
+                    [10, "知识图谱"],
+                    [2, "研究计划"],
+                    [9, "项目笔记"],
+                  ].map(([id, title]) => (
+                    <option key={id} value={id}>
+                      {title}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+            <button
+              disabled={busy || !sources.length}
+              onClick={() =>
+                exclude(
+                  selected.length
+                    ? [...new Set([...omit, ...sources.map(sourceKey)])]
+                    : omit.filter(
+                        (k) => !sources.some((s) => sourceKey(s) === k),
+                      ),
+                )
+              }
+            >
+              {selected.length ? "全不选" : "全选"}
+            </button>
+          </>
+        )}
+      </div>
+      {!sources.length && (filter || query) ? (
+        <button
+          onClick={() => {
+            filterBy("");
+            search("");
+          }}
+        >
+          没有匹配的资料 · 清除筛选
         </button>
+      ) : (
+        !sources.length && (
+          <button onClick={() => set(5)}>
+            先关联论文或添加研究笔记 <ChevronRight size={15} />
+          </button>
+        )
       )}
       {sources.map((s, j) => (
-        <section key={j} id={"source-" + (j + 1)} className="deskSource">
+        <section
+          key={j}
+          id={"source-" + (j + 1)}
+          data-cited={(saved && citation === j + 1) || undefined}
+          className="deskSource"
+        >
           <div>
             {!saved && (
               <input
                 type="checkbox"
                 aria-label={"发送资料 " + (j + 1)}
                 disabled={busy}
-                checked={!omit.includes(s)}
+                checked={!omit.includes(sourceKey(s))}
                 onChange={(e) =>
                   exclude(
                     e.target.checked
-                      ? omit.filter((n) => n !== s)
-                      : [...omit, s],
+                      ? omit.filter((n) => n !== sourceKey(s))
+                      : [...omit, sourceKey(s)],
                   )
                 }
               />
             )}
-            <button onClick={() => origin(i, s, set)}>
+            <button disabled={s.tab === 11} onClick={() => origin(i, s, set)}>
               {saved && "[" + (j + 1) + "] "}
               {s.name}
-              <ArrowUpRight size={14} />
+              {s.tab !== 11 && <ArrowUpRight size={14} />}
             </button>
+            {s.node && (s.paper || s.source) && (
+              <button onClick={() => reveal(i, s.node)}>图谱定位</button>
+            )}
           </div>
           <div>{s.text}</div>
         </section>
       ))}
+      {!saved && !pinned && !focus && matches.length > more && (
+        <button
+          disabled={busy}
+          onClick={() => {
+            exclude([
+              ...omit,
+              ...matches.slice(more, more + 10).map(sourceKey),
+            ]);
+            expand(more + 10);
+          }}
+        >
+          更多资料 · 还有 {matches.length - more} 段
+        </button>
+      )}
     </div>
   );
 }

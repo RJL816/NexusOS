@@ -1,6 +1,23 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
+const { createHash } = require("node:crypto");
+const tracked = new Map();
+
+// Check cheap file stamps instead of copying a large database on every tick.
+async function stamp(root, refs) {
+  const file = "database/paperinsight.db";
+  const paths = [file, file + "-wal", file + "-journal"];
+  for (const ref of refs) {
+    const relative = tracked.get(ref.key);
+    if (!relative) return null;
+    paths.push(relative);
+  }
+  const files = await Promise.all(
+    paths.map((f, k) => localFile(root, f, 1024 ** 3, k > 0)),
+  );
+  return createHash("sha256").update(JSON.stringify(files)).digest("hex");
+}
 
 // The standalone app owns both schema migrations and library selection.
 // Never launch a second backend against it. Even an SQLite readonly connection
@@ -98,6 +115,22 @@ async function original(app, action, data, metadata) {
     return { ...paper, key: "original:" + paper.key, source: "original" };
   }
   try {
+    if (action === "paper:write") {
+      return require("./paperWrite.cjs").applyEdit(app, root, data, metadata);
+    }
+    if (action === "paper:watch") {
+      if (!Array.isArray(data?.refs) || data.refs.length > 50)
+        throw Error("每次最多检查 50 篇。");
+      const before = await stamp(root, data.refs);
+      if (before && before === data.stamp) return { ok: true, stamp: before };
+      const result = await original(
+        app,
+        "paper:originalSync",
+        data.refs,
+        metadata,
+      );
+      return { ...result, stamp: before };
+    }
     return await snapshot(app, root, async (db) => {
       if (action === "paper:original") {
         const keyword = String(data?.keyword || "")
@@ -147,7 +180,7 @@ async function original(app, action, data, metadata) {
         return { ok: true, paper: record(row), bytes };
       }
       const marks = db.prepare(
-        "SELECT page,text,note FROM highlights WHERE paper_id=? ORDER BY page,id",
+        "SELECT id,page,text,note,created_at FROM highlights WHERE paper_id=? ORDER BY page,id",
       );
       async function link(ref) {
         const { row, folder } = lookup(ref);
@@ -158,6 +191,8 @@ async function original(app, action, data, metadata) {
           true,
         );
         const notes = note ? await fs.readFile(note.file, "utf8") : "";
+        if (tracked.size >= 10000) tracked.delete(tracked.keys().next().value);
+        tracked.set(ref.key, path.join(folder, "notes.md"));
         return { ...record(row), notes, highlights: marks.all(row.id) };
       }
       if (action === "paper:originalSync") {

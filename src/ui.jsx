@@ -39,16 +39,7 @@ export function B({ n, t, fn, children, c = "", ...p }) {
 }
 export function Brand() {
   return (
-    <svg
-      width="24"
-      height="24"
-      viewBox="0 0 32 32"
-      fill="currentColor"
-      aria-hidden="true"
-    >
-      <path d="M2 27V8Q2 4 6 4H9L25 23V4H30V24Q30 28 26 28H23L7 9V27Z" />
-      <path d="M12 4H19L22 8V16ZM10 16L20 28H13L10 24Z" opacity=".74" />
-    </svg>
+    <img src="./nexus.png" width="24" height="24" alt="" aria-hidden="true" />
   );
 }
 export function Icon({ id, size = 48, hue }) {

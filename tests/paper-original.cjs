@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const { createHash } = require("node:crypto");
 const { PDFDocument } = require("pdf-lib");
 const { createPaperBridge } = require("../paperBridge.cjs");
+const writing = process.argv.includes("--bidirectional");
 
 async function fixture(profile, check) {
   const desktop = path.resolve(
@@ -95,7 +96,15 @@ async function fixture(profile, check) {
       await writeNotes("修订后的观察记录");
       expected = fingerprint();
     };
-    await check({ setNotes, bytes });
+    const read = async (suffix) =>
+      (await (await fetch(url + suffix)).json()).data;
+    await check({ setNotes, bytes, writeNotes, read });
+    if (writing) {
+      assert.ok(
+        fs.readdirSync(path.join(profile, "paper-history")).length >= 2,
+      );
+      return;
+    }
     assert.deepEqual(fingerprint(), expected);
     assert.ok(
       !fs.readdirSync(profile).some((f) => f.startsWith("paper-read-")),
@@ -116,7 +125,7 @@ if (process.argv.includes("--bridge")) {
     app: { getPath: () => profile },
     findApp: () => "",
   });
-  fixture(profile, async ({ setNotes, bytes }) => {
+  fixture(profile, async ({ setNotes, bytes, read }) => {
     const result = await bridge.handle("paper:original", { keyword: "迁移" });
     assert.ok(result.ok, result.error);
     assert.equal(result.total, 1);
@@ -137,6 +146,41 @@ if (process.argv.includes("--bridge")) {
     ]);
     assert.equal(newer.papers.length, 1);
     assert.match(newer.papers[0].notes, /修订后/);
+    if (writing) {
+      const paper = newer.papers[0],
+        mark = paper.highlights[0];
+      const write = (field, base, text, key = paper.key) =>
+        bridge.handle("paper:write", {
+          key,
+          id: paper.id,
+          field,
+          base,
+          text,
+          created: mark.created_at,
+        });
+      const refs = [ref];
+      const { stamp } = await bridge.handle("paper:watch", { refs });
+      assert.ok(stamp);
+      assert.ok(!(await bridge.handle("paper:watch", { refs, stamp })).papers);
+      assert.equal(
+        (await write("notes", paper.notes, "wrong", paper.key + "bad")).ok,
+        false,
+      );
+      const conflict = await write("notes", link.paper.notes, "stale");
+      assert.equal(conflict.current, paper.notes);
+      const note = await write("notes", paper.notes, "双向同步的正文");
+      assert.ok(note.ok, note.error);
+      assert.equal((await read("/notes")).content, "双向同步的正文");
+      const changed = await bridge.handle("paper:watch", { refs, stamp });
+      assert.equal(changed.papers[0].notes, "双向同步的正文");
+      const save = await write(mark.id, mark.note, "同步后的批注");
+      assert.ok(save.ok, save.error);
+      assert.equal((await read("/highlights")).items[0].note, "同步后的批注");
+      assert.equal((await write(mark.id, mark.note, "stale")).conflict, true);
+      console.log(
+        "PASS bidirectional writes, live backend confirms notes/highlights, watcher, backups, stale writes blocked",
+      );
+    }
     assert.equal(
       (
         await bridge.handle("paper:resolve", {
@@ -157,7 +201,7 @@ if (process.argv.includes("--bridge")) {
   require("./launch.cjs")(async (p, shot, resize, app) => {
     const profile = await app.evaluate(({ app }) => app.getPath("userData"));
     assert.ok(profile.includes(".tests"));
-    await fixture(profile, async ({ setNotes }) => {
+    await fixture(profile, async ({ setNotes, writeNotes, read }) => {
       const q = (s) => p.locator(s);
       const pi = q(".projectPapers");
       const click = (text) =>
@@ -180,10 +224,40 @@ if (process.argv.includes("--bridge")) {
       await click("高亮与批注 · 1");
       await click("收为证据");
       await setNotes();
-      await click("同步全部原库论文");
+      if (!writing) await click("同步全部原库论文");
       await pi.getByText("修订后的观察记录").waitFor();
       await q(".toast").waitFor({ state: "hidden" });
       await shot("original-sync");
+      if (writing) {
+        await click("编辑阅读笔记");
+        const note = pi.getByLabel("原库阅读笔记");
+        await note.fill("双向笔记");
+        await pi.getByText(/已与原库同步/).waitFor();
+        assert.equal((await read("/notes")).content, "双向笔记");
+        await click("完成");
+        await click("编辑高亮批注");
+        await pi.getByLabel("原库高亮批注").fill("双向高亮");
+        await pi.getByText(/已与原库同步/).waitFor();
+        assert.equal((await read("/highlights")).items[0].note, "双向高亮");
+        await shot("original-auto");
+        await click("完成");
+        await click("编辑阅读笔记");
+        await note.fill("我写的评论");
+        await writeNotes("独立版刚刚写入");
+        await pi.getByText("原库版本", { exact: true }).waitFor();
+        assert.equal((await read("/notes")).content, "独立版刚刚写入");
+        await shot("original-conflict");
+        await click("保留两份并合并");
+        await pi.getByText(/已与原库同步/).waitFor();
+        assert.equal(
+          (await read("/notes")).content,
+          "独立版刚刚写入\n\n我写的评论",
+        );
+        console.log(
+          "PASS automatic pull, editor writes notes and highlights, concurrent remote changes protected, merge",
+        );
+        return;
+      }
       await click("第 2 页");
       await q(".piOriginal canvas").waitFor();
       const jump = q('.piOriginal [aria-label="跳转页码"]');

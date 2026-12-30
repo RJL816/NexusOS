@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Sparkles,
   Plus,
   Search,
   Network,
@@ -380,7 +381,7 @@ function MapView({ graph, current, adjacent, visit, page, turn }) {
   );
 }
 
-function Picker({ graph, current, linking, tracing, select, close }) {
+function Picker({ discuss, graph, current, linking, tracing, select, close }) {
   const [text, edit] = useState(""),
     [target, trace] = useState(""),
     [kind, filter] = useState(""),
@@ -460,6 +461,12 @@ function Picker({ graph, current, linking, tracing, select, close }) {
             仅追踪已有关系，排除课题节点。箭头保留原始方向。
           </p>
           <div className="kgActions">
+            {route.length > 0 && (
+              <button className="kgAsk" onClick={() => discuss(route, true)}>
+                <Sparkles size={15} />
+                分析这条路径
+              </button>
+            )}
             <button onClick={() => trace("")}>
               <ChevronLeft size={14} />
               换个目标
@@ -545,7 +552,7 @@ function Picker({ graph, current, linking, tracing, select, close }) {
   );
 }
 
-export function ProjectGraph({ project: i, set }) {
+export function ProjectGraph({ project: i, set, anchor }) {
   const graph = useMemo(
     () =>
       projectGraph(
@@ -555,7 +562,11 @@ export function ProjectGraph({ project: i, set }) {
     [i, S.items],
   );
   const { nodes, neighbours, edges } = graph;
-  const [stack, go] = useState(["project"]),
+  const [stack, go] = useState(() =>
+      anchor && anchor !== "project" && nodes.has(anchor)
+        ? ["project", anchor]
+        : ["project"],
+    ),
     [mode, change] = useState(""),
     [details, showDetails] = useState(false),
     [page, turn] = useState(0);
@@ -568,7 +579,28 @@ export function ProjectGraph({ project: i, set }) {
   const questions = i.questions || [],
     saved = i.graphLinks || [];
   const owned = current.id.startsWith("q:");
+  function discuss(ids, path = false) {
+    const name = current.name.slice(0, 90);
+    windowPatch("research", {
+      projectTab: "assistant",
+      graphAnchor: { project: i.id, id: current.id },
+      inquiryFocus: {
+        project: i.id,
+        ids,
+        path,
+        label: name,
+        q: path
+          ? "沿这条路径逐步核对证据，哪些是引用关系，哪些结论还缺验证？"
+          : current.kind === "question"
+            ? name
+            : "围绕「" + name + "」总结现有证据、局限和下一步实验。",
+      },
+    });
+  }
   function navigate(next) {
+    windowPatch("research", {
+      graphAnchor: { project: i.id, id: next.at(-1) },
+    });
     go(next);
     change("");
     turn(0);
@@ -722,6 +754,7 @@ export function ProjectGraph({ project: i, set }) {
         />
         {mode ? (
           <Picker
+            discuss={discuss}
             key={mode}
             graph={graph}
             current={current}
@@ -762,6 +795,18 @@ export function ProjectGraph({ project: i, set }) {
                   <ArrowUpRight size={14} />
                 </button>
               )}
+              <button
+                className="kgAsk"
+                onClick={() =>
+                  discuss([
+                    current.id,
+                    ...adjacent.filter((id) => id !== "project").slice(0, 8),
+                  ])
+                }
+              >
+                <Sparkles size={15} />
+                围绕节点提问
+              </button>
               {nodes.size > 1 && (
                 <button onClick={() => change("link")}>
                   <Link2 size={15} />

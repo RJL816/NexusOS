@@ -217,7 +217,62 @@ class Provenance:
         self.regular = stat.S_ISREG
         self.busy = False
         self.active = False
+        self.pins = {}
+        self.unknown = set()
+        self.seen = set(sys.modules)
         sys.addaudithook(self.observe)
+
+    def dependencies(self):
+        # Resolve the packages actually imported by this session, including
+        # distributions whose import name differs from the installer name.
+        import re
+        import importlib.metadata as md
+        aliases = {"mkl":"mkl-service", "PIL":"pillow", "sklearn":"scikit-learn", "cv2":"opencv-python",
+                   "bs4":"beautifulsoup4", "yaml":"pyyaml", "dateutil":"python-dateutil",
+                   "skimage":"scikit-image", "serial":"pyserial", "fitz":"pymupdf",
+                   "attr":"attrs", "Bio":"biopython", "docx":"python-docx",
+                   "dotenv":"python-dotenv","mpl_toolkits":"matplotlib","win32api":"pywin32"}
+        queue=[]
+        for name,module in list(sys.modules.items()):
+            if name in self.seen or "." in name or not isinstance(module, types.ModuleType):
+                continue
+            filename=types.ModuleType.__getattribute__(module, "__dict__").get("__file__")
+            if isinstance(filename,str) and re.search(r"[/\\](?:site|dist)-packages[/\\]",filename,re.I):
+                self.seen.add(name)
+                queue.append(aliases.get(name,name))
+        if queue:
+            prior=set(sys.modules)
+            try:
+                from packaging.requirements import Requirement
+            except ImportError:
+                try:
+                    from pip._vendor.packaging.requirements import Requirement
+                except ImportError:
+                    Requirement = None
+            self.seen.update(set(sys.modules)-prior)
+        while queue:
+            name=re.sub("[-_.]+","-",queue.pop()).lower()
+            if name in self.pins or name in self.unknown:
+                continue
+            if len(self.pins)>=300:
+                self.unknown.add("依赖超过 300 项")
+                break
+            try:
+                dist=md.distribution(name)
+                self.pins[name]=dist.version
+                for req in dist.requires or ():
+                    if Requirement:
+                        dep=Requirement(req)
+                        if not dep.marker or dep.marker.evaluate({"extra":""}):
+                            queue.append(dep.name)
+                    elif ";" not in req:
+                        queue.append(re.split(r"[ \[(=<>!~]",req,1)[0])
+                    elif "extra" not in req:
+                        self.unknown.add(name)
+            except Exception:
+                self.unknown.add(name)
+        return {"python":sys.version.split()[0],"pins":dict(sorted(self.pins.items())),
+                "unresolved":sorted(self.unknown)[:40]}
 
     def begin(self):
         self.files = {}
@@ -265,6 +320,10 @@ class Provenance:
 
     def finish(self):
         self.active = False
+        try:
+            lock=self.dependencies()
+        except Exception:
+            lock=None
         packages = {}
         standard = getattr(sys, "stdlib_module_names", ())
         for name, module in list(sys.modules.items()):
@@ -274,7 +333,7 @@ class Provenance:
             if isinstance(version, str) and len(packages) < 100:
                 packages[name[:100]] = str(version)[:80]
         return {"python": sys.version.split()[0], "system": self.system,
-                "packages": dict(sorted(packages.items())),
+                  "packages": dict(sorted(packages.items())), "lock":lock,
                 "files": list(self.files.values()), "limited": self.limited}
 
 

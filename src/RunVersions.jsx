@@ -6,6 +6,8 @@ import {
   Square,
   History,
   ExternalLink,
+  Boxes,
+  Download,
 } from "lucide-react";
 import {
   S,
@@ -21,6 +23,7 @@ import {
 } from "./model";
 import { cell } from "./notebookFormat";
 import { outputText, numbers, capture, track } from "./runSnapshot";
+import { saveAs } from "./storage";
 import "./runVersions.css";
 
 const delta = (a, b) => (a > b ? "+" : "") + Number((a - b).toPrecision(8));
@@ -62,15 +65,20 @@ function compare(a, b) {
   if (a.python !== b.python)
     changes.push("Python " + a.python + " → " + b.python);
   if (a.system !== b.system) changes.push(a.system + " → " + b.system);
+  const pinned = a.lock?.pins && b.lock?.pins;
+  const prior = pinned ? a.lock.pins : a.packages;
+  const current = pinned ? b.lock.pins : b.packages;
   for (const name of new Set([
-    ...Object.keys(a.packages),
-    ...Object.keys(b.packages),
+    ...Object.keys(prior),
+    ...Object.keys(current),
   ])) {
-    const x = a.packages[name],
-      y = b.packages[name];
+    const x = prior[name],
+      y = current[name];
     if (x !== y)
       changes.push(name + " " + (x || "未加载") + " → " + (y || "未加载"));
   }
+  if (a.lock?.unresolved?.length || b.lock?.unresolved?.length)
+    changes.push("部分包未能锁定");
   if (JSON.stringify(a.files) !== JSON.stringify(b.files))
     changes.push("数据指纹或读取顺序有变化");
   if (a.limited || b.limited) changes.push("部分数据未能计算指纹");
@@ -108,9 +116,14 @@ function Version({ r, project, index, runs, focus }) {
   const [progress, setProgress] = useState(0);
   const [open, toggle] = useState(false);
   const [error, fail] = useState("");
+  const [online, setOnline] = useState(false);
   const [baseId, choose] = useState(r.replayOf || runs[index - 1]?.id || "");
   const base = open && runs.find((x) => x.id === baseId);
   const meta = r.snapshot;
+  const lock = meta?.lock;
+  const requirements = Object.entries(lock?.pins || {}).map(
+    ([n, v]) => n + "==" + v,
+  );
   const steps = stepsFor(r);
   const latest = r.verifications?.at(-1);
   const book = item(r.book);
@@ -126,21 +139,41 @@ function Version({ r, project, index, runs, focus }) {
     box.current.scrollIntoView({ block: "start" });
     windowPatch("research", { focusRun: null });
   }, [focus]);
-  async function replay() {
+  async function replay(rebuilt = false) {
     if (!window.desktop || running.current) return;
     const python = await window.desktop("python:info");
     if (!python?.available)
       return toast(python?.error || "请配置本地 Python 解释器");
     const bookId = "replay-" + uid();
+    if (rebuilt && python.version !== lock.python)
+      return fail(
+        "请先在实验本切换到 Python " +
+          lock.python +
+          "，当前为 " +
+          python.version +
+          "。",
+      );
     if (
       !(await ask(
-        "复跑这次实验？",
+        rebuilt ? "重建环境并复跑？" : "复跑这次实验？",
         null,
-        "将在新的 Python " +
-          python.version +
-          " 进程中依次执行 " +
-          steps.length +
-          " 段快照代码，可读写文件和访问网络。使用当前环境和数据文件，请先检查全部代码及路径。只运行可信内容。",
+        rebuilt
+          ? "使用 Python " +
+              lock.python +
+              " 创建临时 venv。" +
+              (requirements.length
+                ? online
+                  ? "将向 PyPI 提交依赖名和版本并安装二进制包。"
+                  : "离线复制本机匹配版本的依赖。"
+                : "仅使用标准库。") +
+              "随后执行 " +
+              steps.length +
+              " 段代码，可访问本地文件和网络。请确认依赖和代码可信，复跑后会清理临时环境。"
+          : "将在新的 Python " +
+              python.version +
+              " 进程中依次执行 " +
+              steps.length +
+              " 段快照代码，可读写文件和访问网络。使用当前环境和数据文件，请先检查全部代码及路径。只运行可信内容。",
       ))
     )
       return;
@@ -149,6 +182,11 @@ function Version({ r, project, index, runs, focus }) {
     fail("");
     const trace = { current: null };
     try {
+      if (rebuilt) {
+        setProgress(-1);
+        await window.desktop("python:rebuild", { bookId, lock, online });
+        if (running.current !== bookId) return;
+      }
       let output, result;
       for (const [n, source] of steps.entries()) {
         setProgress(n + 1);
@@ -156,6 +194,7 @@ function Version({ r, project, index, runs, focus }) {
           bookId,
           code: source,
           track: true,
+          rebuilt,
         });
         if (running.current !== bookId) return;
         output = outputText(result.outputs);
@@ -183,6 +222,11 @@ function Version({ r, project, index, runs, focus }) {
         changes: compare(meta, snapshot),
         python: snapshot?.python,
         files: snapshot?.files,
+        environment: rebuilt
+          ? online && requirements.length
+            ? "PyPI 重建"
+            : "离线重建"
+          : "当前环境",
       };
       const p = item(project.id);
       if (!p || trashed(p) || !p.runs?.some((x) => x.id === r.id)) return;
@@ -205,7 +249,8 @@ function Version({ r, project, index, runs, focus }) {
     } catch (e) {
       if (running.current === bookId) fail(e.message);
     } finally {
-      if (box.current) setProgress(0);
+      if (box.current && (!running.current || running.current === bookId))
+        setProgress(0);
       if (running.current === bookId) stop();
     }
   }
@@ -233,13 +278,14 @@ function Version({ r, project, index, runs, focus }) {
                 }}
               >
                 <Square size={13} />
-                停止 · {progress}/{steps.length}
+                停止 ·{" "}
+                {progress < 0 ? "正在重建环境…" : progress + "/" + steps.length}
               </button>
             ) : (
               <button
                 className="prPrimary"
                 disabled={!steps.length}
-                onClick={replay}
+                onClick={() => replay()}
               >
                 <Play size={14} />
                 复跑快照
@@ -260,6 +306,68 @@ function Version({ r, project, index, runs, focus }) {
               </button>
             )}
           </div>
+          {lock ? (
+            <div className="rvEnv">
+              <div>
+                <Boxes size={16} />
+                <strong>Python {lock.python}</strong>
+                <span>锁定 {requirements.length} 项依赖</span>
+                <button
+                  disabled={
+                    !!progress || !!lock.unresolved?.length || !steps.length
+                  }
+                  onClick={() => replay(true)}
+                >
+                  <Play size={13} />
+                  重建环境并复跑
+                </button>
+              </div>
+              {lock.unresolved?.length ? (
+                <p>未识别 {lock.unresolved.join("、")}，请使用当前环境复跑。</p>
+              ) : requirements.length ? (
+                <>
+                  <div>
+                    <select
+                      disabled={!!progress}
+                      aria-label="环境来源"
+                      value={online ? "pypi" : "local"}
+                      onChange={(e) => setOnline(e.target.value === "pypi")}
+                    >
+                      <option value="local">离线 · 从本机复制</option>
+                      <option value="pypi">联网 · PyPI 二进制包</option>
+                    </select>
+                    <button
+                      onClick={() =>
+                        saveAs(
+                          "# Python " +
+                            lock.python +
+                            "\n" +
+                            requirements.join("\n") +
+                            "\n",
+                          "requirements.txt",
+                        )
+                      }
+                    >
+                      <Download size={13} />
+                      导出依赖锁
+                    </button>
+                  </div>
+                  <pre>{requirements.join("\n")}</pre>
+                  <p>
+                    {online
+                      ? "仅安装已锁定的 wheel 包，缺少对应版本时停止。"
+                      : "按版本复制已安装的 Python 包，系统库与驱动仍使用本机环境。"}
+                  </p>
+                </>
+              ) : (
+                <p>未检测到第三方依赖。可在全新的临时 venv 中离线验证。</p>
+              )}
+            </div>
+          ) : (
+            meta && (
+              <p>此记录没有依赖锁。请在原实验本重新全部运行并记入项目。</p>
+            )
+          )}
           {error && <pre role="alert">{error}</pre>}
           {latest && (
             <div
@@ -279,7 +387,8 @@ function Version({ r, project, index, runs, focus }) {
                     : "指标变化"}
               </strong>
               <p>
-                {date(latest.time)}　Python {latest.python}
+                {date(latest.time)}　Python {latest.python}　
+                {latest.environment}
               </p>
               {latest.value !== null && (
                 <div className="rvNumbers">
@@ -303,7 +412,7 @@ function Version({ r, project, index, runs, focus }) {
                 .map((v, j) => (
                   <p key={j}>
                     上次复跑 · {date(v.time)} · {v.value ?? "待核对"}　
-                    {v.changes.join(" · ")}
+                    {v.environment}　{v.changes.join(" · ")}
                   </p>
                 ))}
             </div>
@@ -368,7 +477,7 @@ function Version({ r, project, index, runs, focus }) {
                 {meta.files.length
                   ? "数据文件仅记录 SHA-256 指纹，复跑需保留原文件。"
                   : "未捕获支持的数据文件读取。"}{" "}
-                不自动安装依赖，实验条件以代码为准。
+                实验条件以代码为准。
               </p>
               {meta.skipped > 0 && (
                 <p>

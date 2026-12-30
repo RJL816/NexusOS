@@ -1,0 +1,138 @@
+.prPage.texPage {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 18px;
+  gap: 9px;
+}
+.prPage.texPage .prHead {
+  margin: 0;
+}
+.prPage.texPage .texGrid {
+  margin-top: 0;
+  flex: 1;
+  min-height: 340px;
+  grid-template-rows: minmax(0, 1fr);
+}
+.texPage .texGrid > .texPaper {
+  border: 1px solid var(--line);
+  background: var(--soft);
+  padding: 7px 0 0;
+  border-radius: 12px;
+  overflow: hidden;
+  min-height: 0;
+}
+.texPaper .quickPaper .line {
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.texPaper .quickPaper .line button {
+  min-width: 22px;
+  width: auto;
+  padding: 4px;
+}
+.texPaper .quickPaper .line input {
+  width: 38px;
+  text-align: center;
+  padding: 3px;
+  color: var(--ink);
+  background: var(--bg);
+  border-radius: 6px;
+}
+.texPaper .handoutSheet {
+  padding: 4px 8px 14px;
+  border-radius: 0;
+}
+.texPage button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.texPage .texTabs {
+  display: inline-flex;
+  background: var(--soft);
+  padding: 3px;
+  border-radius: 9px;
+}
+.texPage .texTabs button {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 5px 9px;
+  border-radius: 7px;
+}
+.texPage .texTabs button[aria-pressed="true"] {
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 1px 3px #1b283423;
+}
+.texPage .texFeedback {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  flex-wrap: wrap;
+  min-height: 22px;
+  line-height: 1.5;
+}
+.texPage .texFeedback strong {
+  color: #d75343;
+  overflow-wrap: anywhere;
+}
+.texPage .texFeedback button,
+.texPage .texFeedback details {
+  padding: 0;
+  margin: 0;
+}
+.texPage .texFeedback summary {
+  color: var(--blue);
+  cursor: pointer;
+}
+.texPage .texFeedback details[open] {
+  width: 100%;
+}
+.texPage .texFeedback pre {
+  max-height: 106px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  margin: 4px 0;
+  padding: 8px;
+  background: var(--soft);
+  border-radius: 8px;
+  user-select: text;
+}
+.texSpin {
+  animation: texSpin 1.2s linear infinite;
+}
+@keyframes texSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@container (width<720px) {
+  .prPage.texPage .texGrid {
+    flex: none;
+    grid-template-rows: 320px auto;
+  }
+  .texPage .texGrid > .texPaper {
+    height: 560px;
+  }
+  .prPage.texPage .texGrid .texCode {
+    height: 100%;
+  }
+}
+.texPage.texReading .texTools > :not(.texTabs, .flex),
+.texPage.texReading .texGrid > :not(.texPaper) {
+  display: none;
+}
+.prPage.texPage.texReading .texGrid {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-height: 310px;
+}
+.texPage.texReading .texGrid > .texPaper {
+  height: auto;
+}

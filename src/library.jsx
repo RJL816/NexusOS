@@ -1759,7 +1759,7 @@ export function Settings({ w }) {
           </>
         ) : (
           <>
-            <Icon id="ai" size={70} />
+            <img width="78" height="78" src="./nexus.png" alt="" />
             <h2>Nexus OS</h2>
             <UpdatePanel />
             <p>Ctrl + K　搜索应用和资料</p>

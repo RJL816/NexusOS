@@ -1,7 +1,15 @@
 .desktop[data-app-full] > :is(.dock, .dockEdge, header, .spaceGrip) {
-  display: none;
+  display: none !important;
 }
-.desktop[data-app-full] > .win.surface.front {
+.desktop[data-app-full] > .win.surface[data-expanded] {
+  position: fixed;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-height: none !important;
+  max-width: none !important;
+  animation: none;
+  transition: none;
   border: 0;
   border-radius: 0;
   box-shadow: none;
@@ -23,7 +31,9 @@
 .win[data-app="lecture"] > .title:has(.arrangePanel) {
   pointer-events: none;
 }
-.win[data-app="lecture"] > .title:has(.arrangePanel) :is(.lights, .arrangePanel) {
+.win[data-app="lecture"]
+  > .title:has(.arrangePanel)
+  :is(.lights, .arrangePanel) {
   pointer-events: auto;
 }
 .dockEdge {
