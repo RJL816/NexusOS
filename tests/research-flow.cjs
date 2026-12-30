@@ -70,16 +70,22 @@ require("./launch.cjs")(async (p, shot, resize, app) => {
     await p.waitForTimeout(350);
     await shot("research-19");
     const target = path.resolve(".tests/lab-" + Date.now() + ".zip");
-    await app.evaluate(
-      ({ session }, file) =>
-        session.defaultSession.once("will-download", (_, item) =>
-          item.setSavePath(file),
-        ),
-      target,
-    );
+    await app.evaluate(({ session, app }, file) => {
+      app.zipReady = new Promise((resolve) => {
+        session.defaultSession.once("will-download", (_, item) => {
+          item.setSavePath(file);
+          item.once("done", (_, state) => resolve(state));
+        });
+      });
+    }, target);
     await q(".reproduce button").last().click();
-    for (let i = 0; i < 100 && !fs.existsSync(target); i++)
-      await p.waitForTimeout(80);
+    const state = await app.evaluate(({ app }) =>
+      Promise.race([
+        app.zipReady,
+        new Promise((resolve) => setTimeout(() => resolve("timeout"), 12000)),
+      ]),
+    );
+    assert.equal(state, "completed");
     const zip = await JSZip.loadAsync(fs.readFileSync(target));
     const report = await zip.file("report.md").async("string");
     assert.match(report, /第 2 页/);
