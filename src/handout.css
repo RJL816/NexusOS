@@ -1,0 +1,327 @@
+.win .handoutLinks {
+  display: flex;
+  align-items: center;
+  padding: 4px var(--note-margin) 7px;
+  gap: 8px;
+  min-height: 36px;
+  flex: none;
+  overflow: hidden;
+}
+.handoutLinks button {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  border-radius: 8px;
+  color: var(--blue);
+  font-size: 12px;
+  min-height: 25px;
+  padding: 3px 8px;
+  flex: none;
+  background: var(--tint);
+}
+.handoutLinks .jumpSource {
+  max-width: 100%;
+}
+.handoutLinks .jumpSource:not(:only-child) {
+  max-width: 47%;
+}
+.handoutLinks .jumpPages {
+  display: flex;
+  min-width: 0;
+  gap: 5px;
+  align-items: center;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.handoutLinks .jumpPages button {
+  background: var(--soft);
+  color: var(--ink);
+}
+.handoutLinks .jumpPages .atPage {
+  color: var(--blue);
+  background: var(--tint);
+}
+.handoutLinks button:hover,
+.handoutLinks .jumpPages button:hover {
+  color: white;
+  background: var(--blue);
+}
+.win .bar .handoutPair {
+  color: var(--blue);
+  background: var(--tint);
+  font-weight: 550;
+  gap: 6px;
+}
+.win .bar .handoutPair:hover {
+  background: var(--blue);
+  color: white;
+}
+.win .content .handoutTop.bar .docPick {
+  max-width: 42%;
+  text-overflow: ellipsis;
+  flex: 1 1 auto;
+  width: 205px;
+}
+.win .content .handoutTop.bar {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+.win .handoutReader {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+.win .handoutReader .bar {
+  flex-wrap: nowrap;
+  min-height: 44px;
+  gap: 4px;
+  padding: 6px 11px;
+}
+.win .handoutReader .handoutTools .btn {
+  padding: 4px 7px;
+  border-radius: 9px;
+}
+.win .handoutReader .handoutTools .pageCount,
+.win .handoutReader .handoutTools .handoutZoom {
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+  min-width: 51px;
+  font-size: 12px;
+}
+.win .handoutReader .handoutTools .handoutZoom {
+  color: var(--muted);
+  min-width: 47px;
+}
+.win .handoutReader .handoutTools .pageForm input {
+  width: 54px;
+  height: 27px;
+  text-align: center;
+  padding: 4px 5px;
+  border-radius: 7px;
+}
+.win .handoutReader .handoutTools .handoutClip {
+  color: var(--blue);
+  gap: 4px;
+}
+.win .handoutReader .handoutSheet {
+  padding: 18px 18px 34px;
+  background: color-mix(in srgb, var(--bg) 94%, #8392ad);
+  scrollbar-gutter: stable both-edges;
+}
+.handoutSheet .handoutStatus {
+  display: grid;
+  place-content: center;
+  min-height: 85%;
+  color: var(--muted);
+  font-size: 14px;
+}
+.handoutSheet canvas {
+  vertical-align: top;
+}
+.win .handoutReader .excerpts {
+  width: clamp(246px, 28cqw, 348px);
+  background: var(--sheet);
+  flex: none;
+}
+.win .handoutReader .excerpts .extract {
+  font-size: 14px;
+  line-height: 1.85;
+  padding: 16px 20px;
+}
+.win .handoutReader .excerpts .handoutActions {
+  border-bottom: 0;
+  border-top: 1px solid var(--line);
+  justify-content: space-around;
+}
+.win .handoutReader .excerpts .handoutActions .btn {
+  font-size: 12px;
+}
+.handoutSheet .slidePaper {
+  container-type: inline-size;
+  background: var(--bg);
+  border-radius: 8px;
+  margin: auto;
+  min-height: min(42cqw, 330px);
+  box-shadow:
+    0 2px 5px #111b3314,
+    0 0 0 0.5px var(--line);
+  text-align: left;
+  padding: 5%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: "Segoe UI Variable", "Microsoft YaHei UI", sans-serif;
+}
+.slideHeader {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  letter-spacing: 0.3px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 5%;
+}
+.slideHeader b {
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.55px;
+  padding: 3px 6px;
+  color: #fff;
+  background: #ce5a30;
+  border-radius: 5px;
+}
+.slidePaper h2,
+.slidePaper p,
+.slideNotes {
+  user-select: text;
+  cursor: text;
+}
+.slidePaper h2 {
+  font-size: clamp(20px, 4.5cqw, 68px);
+  line-height: 1.4;
+  margin: 0 0 4%;
+  font-weight: 650;
+}
+.slidePaper p {
+  font-size: clamp(14px, 2.75cqw, 42px);
+  line-height: 1.72;
+  margin: 0 0 0.45em;
+}
+.slidePics {
+  display: grid;
+  align-items: center;
+  gap: 15px;
+  padding: 1.5% 0;
+}
+.slidePics.multi {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.slidePics img {
+  display: block;
+  max-width: 100%;
+  max-height: 84cqw;
+  margin: auto;
+}
+.slideNotes {
+  border-top: 1px solid var(--line);
+  margin-top: 28px;
+  padding-top: 16px;
+  font-size: clamp(13px, 2.3cqw, 36px);
+  line-height: 1.7;
+  color: var(--muted);
+}
+.slideNotes b {
+  display: block;
+  margin-bottom: 0.4em;
+  color: var(--ink);
+}
+.win .handoutDirectory {
+  padding: 10px;
+  gap: 8px;
+}
+.win .content .handoutDirectory input {
+  background: var(--hover);
+  border: 0;
+  border-radius: 10px;
+  min-width: 0;
+  width: 100%;
+}
+.handoutDirectory button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px;
+  border-radius: 9px;
+  font-size: 13px;
+  text-align: left;
+}
+.handoutDirectory button:hover {
+  background: var(--hover);
+}
+.handoutDirectory button span:first-child {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  min-width: 18px;
+}
+.handoutDirectory button[aria-current] {
+  background: var(--tint);
+  color: var(--blue);
+  font-weight: 600;
+}
+.handoutDirectory button[aria-current] span:first-child {
+  color: inherit;
+}
+.handoutDirectory mark {
+  border-radius: 4px;
+  background: #ffc73b66;
+  color: inherit;
+}
+.handoutDirectory small {
+  display: block;
+  padding: 12px;
+  color: var(--muted);
+}
+@container (width < 780px) {
+  .win .handoutReader .excerpts {
+    position: absolute;
+    right: 10px;
+    inset-block: 48px 10px;
+    width: min(90%, 320px);
+    box-shadow:
+      0 8px 30px #07091325,
+      0 0 0 0.6px var(--line);
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--bg);
+    z-index: 1;
+  }
+  .win .handoutReader .handoutSheet {
+    padding: 12px 8px 30px;
+  }
+}
+@container (width < 600px) {
+  .win .content .bar.handoutTop,
+  .win .handoutReader .bar.handoutTools {
+    gap: 3px;
+    padding: 6px 9px;
+  }
+  .win .content .handoutTop.bar .docPick {
+    width: 150px;
+    max-width: 35%;
+  }
+  .win .handoutReader .handoutTools .btn {
+    padding: 4px 6px;
+  }
+}
+@container (width < 470px) {
+  .win .handoutReader .handoutTools .btn {
+    padding: 3px 5px;
+  }
+  .win .handoutReader .handoutTools .btn + .btn {
+    margin-left: 0;
+  }
+  .win .handoutReader .handoutTools .handoutClip span {
+    display: none;
+  }
+  .win .content .handoutTop.bar .docPick {
+    width: 130px;
+  }
+}
+@container (width < 390px) {
+  .win .bar .handoutPair span {
+    display: none;
+  }
+  .win .handoutReader .handoutTools .handoutZoom {
+    min-width: 42px;
+  }
+  .win .content .bar.handoutTop,
+  .win .handoutReader .bar.handoutTools {
+    gap: 2px;
+    padding-inline: 5px;
+  }
+  .win .handoutReader .handoutTools .btn {
+    padding-inline: 4px;
+  }
+}

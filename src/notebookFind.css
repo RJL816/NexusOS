@@ -1,0 +1,387 @@
+.win .nbDesk {
+  position: relative;
+}
+.win .nbDesk .nbArrange {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: inherit;
+}
+@container (width < 650px) {
+  .win .nbDesk .nbTools .nbArrange {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+}
+.win .nbDesk .nbOutActions {
+  float: right;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.win .nbDesk .nbOutActions button {
+  min-height: 22px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.win .nbDesk .nbOutActions .nbRecord {
+  background: color-mix(in srgb, var(--blue) 8%, transparent);
+  color: var(--blue);
+  font-size: 11px;
+  gap: 4px;
+  border-radius: 8px;
+  padding: 3px 8px;
+}
+.win .nbDesk .nbOutActions .nbRecord:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--blue) 15%, transparent);
+}
+.win .nbDesk .nbOutActions .nbRecord:disabled {
+  color: var(--muted);
+  background: var(--soft);
+}
+.win .nbDesk .nbOut .nbCopyOutput[aria-label="已复制输出"] {
+  color: var(--learnColor);
+}
+.win .nbDesk .nbOutActions button svg {
+  width: 14px;
+  height: 14px;
+}
+.win .nbDesk .nbOut > div {
+  clear: both;
+}
+.win .nbDesk .nbOut .nbFold {
+  max-width: calc(100% - 94px);
+  white-space: normal;
+  text-align: left;
+}
+.win .nbDesk .nbGutter button .nbSpinner {
+  display: block;
+  width: 15px;
+  height: 15px;
+  animation: nbSpinning 1s linear infinite;
+  color: var(--learnColor);
+}
+.win .nbDesk .nbTools .nbRun {
+  border-radius: 100px;
+  box-shadow:
+    inset 0 1px 0 #ffffff38,
+    0 1px 3px #0a4d991a;
+}
+.win .nbDesk .nbTools .nbArrange {
+  padding: 2px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+.win .nbDesk .nbTools .nbArrange select {
+  border-radius: 9px;
+  box-shadow: var(--raised);
+  background-color: var(--bg);
+}
+.win .nbDesk .running .nbGutter button span {
+  display: none;
+}
+@keyframes nbSpinning {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@container (width < 650px) {
+  .win .nbDesk .nbTop {
+    height: 41px;
+    padding-inline: 8px;
+    gap: 3px;
+  }
+  .win .nbDesk .nbPage {
+    padding: 8px 10px 40px 0;
+  }
+  .win .nbDesk .nbTools {
+    padding: 5px 8px;
+    gap: 2px;
+  }
+  .win .nbDesk .nbTools button:not(.nbRun) {
+    min-height: 27px;
+    padding-inline: 5px;
+    gap: 3px;
+    font-size: 13px;
+  }
+  .win .nbDesk .nbTools .nbRun {
+    min-height: 27px;
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+  .win .nbDesk .nbTools select {
+    width: 90px;
+    height: 27px;
+  }
+  .win .nbDesk .nbTools i {
+    margin-inline: 3px;
+  }
+  .win .nbDesk .nbOut {
+    padding-inline: 9px;
+  }
+  .win .nbDesk footer {
+    padding: 5px 12px;
+  }
+}
+.win .nbFinder {
+  position: absolute;
+  z-index: 6;
+  top: calc(var(--cap) - 4px);
+  right: 10px;
+  width: min(360px, calc(100% - 20px));
+  max-height: calc(100% - var(--cap) - 10px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow:
+    0 10px 35px #12182626,
+    0 0 0 0.5px #16161622;
+  background: color-mix(in srgb, var(--sheet) 84%, transparent);
+  backdrop-filter: blur(26px) saturate(155%);
+  border: 1px solid var(--stroke);
+  padding: 11px;
+  border-radius: 18px;
+}
+.win .nbFindBar {
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 0 2px 0 9px;
+}
+.win .nbFindBar:focus-within {
+  box-shadow: 0 0 0 2px var(--blue);
+}
+.win .content .nbFinder .nbFindBar input,
+.win .content .nbFinder .nbFindBar input:focus {
+  flex: 1;
+  padding: 6px 8px;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  outline: none;
+}
+.win .nbFindModes {
+  background: var(--hover);
+  border-radius: 10px;
+  padding: 3px;
+  display: flex;
+  gap: 4px;
+}
+.win .nbFindModes button {
+  flex: 1;
+  min-height: 24px;
+  font-size: 12px;
+  padding: 2px 4px;
+  border-radius: 7px;
+}
+.win .nbFindModes button[aria-pressed="true"] {
+  background: var(--bg);
+  box-shadow: var(--raised);
+}
+.win .nbMatches {
+  overflow: auto;
+  max-height: 340px;
+}
+.win .nbMatches button {
+  display: flex;
+  text-align: left;
+  justify-content: start;
+  width: 100%;
+  padding: 6px 9px;
+  gap: 9px;
+  border-radius: 9px;
+}
+.win .nbMatches button span {
+  opacity: 0.7;
+  font-size: 11px;
+  width: 27px;
+  flex: none;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.win .nbMatches button b {
+  font-weight: 500;
+}
+.win .nbMatches button.chosen:not(:disabled) {
+  background: var(--blue);
+  color: white;
+}
+.win .nbMatches p {
+  margin: 15px 8px;
+  text-align: center;
+  color: var(--muted);
+}
+.nbFindCount {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 11px;
+  padding: 0 5px;
+}
+.win .nbDesk .nbTools .nbMoreTools {
+  display: none;
+}
+.win[data-class-pane="notebook"]:has(.nbDesk:not([hidden])):not(
+    :has(.learnHub)
+  ) {
+  --cap: 40px;
+}
+.win[data-class-pane="notebook"]:has(.nbDesk):not(:has(.learnHub)) > .title {
+  position: absolute;
+  inset: 0 0 auto;
+  padding: 0 13px;
+  height: 40px;
+  background: transparent;
+  border: 0;
+}
+.win[data-class-pane="notebook"]:has(.nbDesk):not(:has(.learnHub))
+  > .title
+  > :is(.icon, b, small) {
+  display: none;
+}
+.win[data-class-pane="notebook"] .nbDesk .nbTop {
+  padding: 0 8px 0 87px;
+  height: 40px;
+  gap: 3px;
+}
+.win[data-class-pane="notebook"] .nbTop > button {
+  position: relative;
+  z-index: 3;
+  height: 28px;
+  min-height: 26px;
+  padding-inline: 5px;
+}
+.win[data-class-pane="notebook"] .nbTop .nbName {
+  min-width: 0;
+  flex: 1;
+  padding-inline: 3px;
+  font-size: 14px;
+}
+.win[data-class-pane="notebook"] .nbTop > .flex {
+  flex: none;
+}
+.win[data-class-pane="notebook"] .nbTop .nbPython {
+  font-size: 11px;
+  gap: 4px;
+}
+.win[data-class-pane="notebook"] .nbDesk .nbTools {
+  padding: 4px 8px;
+  gap: 2px;
+  flex-wrap: nowrap;
+  overflow: visible;
+}
+.win[data-class-pane="notebook"] .nbDesk .nbTools > .nbPair,
+.win[data-class-pane="notebook"] .nbTools > button span,
+.win[data-class-pane="notebook"] .nbDesk .nbTools > i,
+.win[data-class-pane="notebook"] .nbTop > button:first-child span,
+.win[data-class-pane="notebook"] .nbDesk footer span:last-child {
+  display: none;
+}
+.win[data-class-pane="notebook"] .nbDesk .nbTools > button {
+  min-height: 27px;
+  font-size: 12px;
+  padding-inline: 5px;
+  gap: 3px;
+}
+.win[data-class-pane="notebook"] .nbDesk .nbTools > .nbRun {
+  padding-inline: 10px;
+}
+.win[data-class-pane="notebook"] .nbDesk .nbTools .nbMoreTools {
+  display: inline-flex;
+  background: var(--hover);
+  border-radius: 100%;
+  margin-left: 3px;
+}
+.win[data-class-pane="notebook"]
+  .nbDesk
+  .nbTools
+  .nbMoreTools[aria-expanded="true"] {
+  background: var(--tint);
+  color: var(--blue);
+}
+.win[data-class-pane="notebook"]
+  .nbDesk
+  .nbTools
+  .nbMoreTools[aria-expanded="false"]
+  + .nbArrange {
+  display: none;
+}
+.win[data-class-pane="notebook"] .nbDesk .nbTools .nbArrange {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  min-width: 0;
+  padding: 8px;
+  width: min(282px, calc(100% - 16px));
+  max-height: calc(100% - 83px);
+  overflow: auto;
+  position: absolute;
+  left: min(181px, calc(100% - 291px));
+  top: 73px;
+  z-index: 6;
+  border: 1px solid var(--stroke);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--sheet) 85%, transparent);
+  backdrop-filter: blur(26px) saturate(155%);
+  box-shadow:
+    0 10px 35px #12182626,
+    var(--raised);
+}
+.win[data-class-pane="notebook"] .nbDesk .nbArrange > select {
+  width: 100%;
+  height: 28px;
+  grid-column: span 2;
+}
+.win[data-class-pane="notebook"] .nbDesk .nbTools .nbArrange button {
+  justify-content: start;
+  gap: 8px;
+  padding-inline: 7px;
+}
+.win[data-class-pane="notebook"] .nbArrange button:after {
+  content: attr(title);
+}
+.win[data-class-pane="notebook"] .nbDesk .nbPage {
+  padding: 5px 8px 16px 0;
+}
+.win[data-class-pane="notebook"] .nbDesk .nbCell {
+  padding-block: 3px;
+}
+.win[data-class-pane="notebook"] .nbDesk .nbRead {
+  padding: 4px 9px;
+}
+.win[data-class-pane="notebook"] .nbDesk .nbCell .nbGutter {
+  width: 36px;
+  padding-block: 5px;
+}
+.win[data-class-pane="notebook"] .nbDesk .nbOut {
+  padding: 4px 8px;
+}
+.win[data-class-pane="notebook"] .nbDesk .nbOut > div {
+  padding-block: 0 2px;
+}
+.win[data-class-pane="notebook"] .nbDesk footer {
+  padding: 4px 10px;
+}
+.win[data-class-pane="notebook"] .nbDesk .nbRead .markdown h2 {
+  font-size: 15px;
+}
+.win[data-class-pane="notebook"] .nbDesk .nbRead .markdown {
+  font-size: 13px;
+}
+@container (width < 410px) {
+  .win[data-class-pane="notebook"] .nbDesk .nbTools > button:not(.nbRun) {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+  .win[data-class-pane="notebook"] .nbDesk .nbTools > .nbRun {
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+  .win[data-class-pane="notebook"] .nbDesk .nbTools {
+    padding-inline: 4px;
+  }
+}

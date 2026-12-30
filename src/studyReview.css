@@ -1,0 +1,249 @@
+/* The active card keeps the controls in view, even for a long answer in a split window. */
+.learnHub .reviewPage {
+  --review-accent: color-mix(in srgb, var(--learnColor) 88%, var(--ink));
+  --review-edge: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.learnHub .reviewPage .learnRowHead {
+  gap: 4px;
+}
+.learnHub .reviewPage .learnRowHead h3 {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.learnHub .reviewPage .studyFlash {
+  padding: clamp(17px, 3cqw, 30px);
+  margin: 8px auto;
+  max-width: 690px;
+  gap: 0;
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--learnColor) 5%, var(--sheet)) 0%,
+    var(--sheet) 44%
+  );
+  border-color: var(--review-edge);
+  box-shadow:
+    inset 0 1px 0 #ffffff26,
+    0 7px 26px #061c3810,
+    0 1px 3px #08172c0a;
+  border-radius: 24px;
+}
+.learnHub .reviewPage .activeFlash {
+  height: calc(100% - 46px);
+  min-height: 275px;
+  max-height: 560px;
+  align-items: stretch;
+}
+.reviewPage .reviewProgress {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 10px;
+  font-size: 14px;
+  color: var(--review-accent);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.reviewPage .reviewMeter {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--review-edge);
+  flex: 1;
+}
+.reviewPage .reviewMeter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--learnColor);
+}
+.learnHub .reviewPage .studySource {
+  gap: 4px;
+}
+.learnHub .reviewPage .studySource button:first-child {
+  font-size: 13px;
+  color: var(--muted);
+  justify-content: start;
+  margin-right: auto;
+  padding-left: 0;
+  white-space: nowrap;
+}
+.learnHub .reviewPage .studySource button:first-child svg:first-child {
+  color: var(--review-accent);
+}
+.learnHub .reviewPage .studySource button:last-child {
+  color: var(--muted);
+}
+.reviewPage .reviewPrompt {
+  flex: 1;
+  margin-block: 12px;
+  padding: 5px 10px;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.reviewPage .reviewPrompt > * {
+  flex: none;
+}
+.reviewPage .reviewPrompt::before,
+.reviewPage .reviewPrompt::after {
+  content: "";
+  margin: auto;
+}
+.learnHub .reviewPage .studyFlash h2 {
+  font-size: clamp(18px, 2.35cqw, 25px);
+  line-height: 1.48;
+  margin: 0;
+  letter-spacing: -0.015em;
+}
+.learnHub .reviewPage .reviewRepeat {
+  color: var(--review-accent);
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.learnHub .reviewPage .learnAnswer {
+  width: 100%;
+  padding: 0;
+  margin: 18px 0 0;
+  text-align: left;
+  border-top: 1px solid var(--review-edge);
+}
+.learnHub .reviewPage .learnAnswer .markdown {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding-top: 16px;
+}
+.learnHub .reviewPage .learnAnswer .markdown p {
+  border: 0;
+  padding: 0;
+  margin: 0 0 8px;
+  line-height: 1.85;
+  font-size: 16px;
+}
+.learnHub .reviewPage .learnAnswer .markdown pre {
+  overflow-x: auto;
+}
+.learnHub .reviewPage .studyGrade {
+  gap: 10px;
+  flex: none;
+}
+.learnHub .reviewPage .studyGrade button {
+  margin: 0;
+  height: 38px;
+  color: var(--ink);
+  font-size: 14px;
+  border-radius: 13px;
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1px var(--review-edge);
+  padding: 5px 17px;
+}
+.learnHub .reviewPage .studyGrade button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.learnHub .reviewPage .studyGrade button.solid {
+  background: var(--blue);
+  color: white;
+  box-shadow:
+    inset 0 1px 0 #ffffff26,
+    0 1px 3px #0065d528;
+}
+.learnHub .reviewPage .studyGrade button.solid:hover:not(:disabled) {
+  background: var(--blue);
+  filter: brightness(1.06);
+}
+.learnHub .reviewPage .studyGrade button[data-key]::after {
+  content: attr(data-key);
+  margin-left: 6px;
+  border: 1px solid color-mix(in srgb, currentColor 36%, transparent);
+  padding: 1px 4px;
+  min-width: 17px;
+  font-size: 11px;
+  border-radius: 5px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.learnHub .reviewPage .reviewDone h2 {
+  margin: 14px 0;
+}
+.learnHub .reviewPage .reviewDone p {
+  margin: 4px 0 19px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 13px;
+  border: 0;
+}
+.reviewPage .reviewResult {
+  line-height: 1.7;
+  text-wrap: balance;
+  font-variant-numeric: tabular-nums;
+}
+@container (width < 720px) {
+  .learnHub .reviewPage {
+    padding-inline: 11px;
+    padding-bottom: 12px;
+  }
+  .learnHub .reviewPage .learnRowHead h3 {
+    font-size: 14px;
+  }
+  .learnHub .reviewPage .studyFlash {
+    padding: 15px;
+    border-radius: 19px;
+  }
+  .learnHub .reviewPage .reviewPrompt {
+    padding-inline: 2px;
+    margin-block: 6px;
+  }
+  .learnHub .reviewPage .studyGrade {
+    gap: 6px;
+  }
+  .learnHub .reviewPage .studyGrade button {
+    font-size: 13px;
+    padding-inline: 10px;
+    white-space: nowrap;
+  }
+  .learnHub .reviewPage .studyGrade button[data-key]::after {
+    margin-left: 0;
+  }
+  .learnHub .reviewPage .learnAnswer .markdown p {
+    font-size: 14px;
+  }
+}
+@container (width < 420px) {
+  .learnHub .reviewPage .studyGrade button {
+    padding-inline: 8px;
+  }
+  .learnHub .reviewPage .studyGrade button svg {
+    display: none;
+  }
+  .learnHub .reviewPage .learnRow {
+    gap: 0;
+  }
+  .learnHub .reviewPage .learnRow .learnFile {
+    padding-left: 0;
+    gap: 4px;
+  }
+  .learnHub .reviewPage .learnRow .learnFile svg {
+    display: none;
+  }
+  .learnHub .reviewPage .learnRow .learnFile small {
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reviewPage .learnAnswer {
+    animation: showReviewAnswer 150ms ease-out;
+  }
+  @keyframes showReviewAnswer {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}

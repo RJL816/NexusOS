@@ -1,0 +1,286 @@
+.win[data-class-pane] {
+  border-radius: 17px;
+  box-shadow:
+    inset 0 0 0 0.5px #fff4,
+    0 4px 14px #04173624;
+}
+.win[data-class-pane].front {
+  box-shadow:
+    inset 0 0 0 0.5px #fff7,
+    0 5px 20px #04173636;
+}
+.lecPlayer .lecTitle .classLayoutTrigger {
+  font-size: 12px;
+  gap: 4px;
+  color: var(--blue);
+  border-radius: 9px;
+  background: var(--tint);
+}
+.classLayoutTrigger[aria-expanded="true"] {
+  background: var(--blue) !important;
+  color: white !important;
+}
+.classPopover {
+  position: fixed;
+  z-index: 78;
+  width: 324px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--sheet) 83%, transparent);
+  backdrop-filter: blur(38px) saturate(155%);
+  box-shadow:
+    inset 0 1px 1px #fff5,
+    0 0 0 0.5px #0002,
+    0 14px 50px #0003,
+    0 4px 12px #17285412;
+  border-radius: 20px;
+  padding: 12px;
+  max-height: calc(100dvh - 54px);
+  overflow: auto;
+  font-size: 13px;
+}
+.classPopover button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 9px;
+  height: 32px;
+  padding: 4px 10px;
+  color: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.classPopover > button {
+  width: 100%;
+}
+.classPopover .classAuto {
+  margin-bottom: 6px;
+  background: var(--hover);
+}
+.classAuto[aria-pressed="true"] {
+  color: var(--blue);
+  background: var(--tint);
+}
+.classAuto .classChecked {
+  margin-left: auto;
+}
+.classPopover button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.classPopover button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.classHeading,
+.classOrder,
+.classOrder > div,
+.classPresets {
+  display: flex;
+  align-items: center;
+}
+.classHeading,
+.classOrder {
+  justify-content: space-between;
+}
+.classHeading {
+  font-size: 14px;
+  padding: 0 2px 8px 9px;
+}
+.classHeading button {
+  height: 23px;
+  width: 23px;
+  padding: 4px;
+  justify-content: center;
+  background: var(--hover);
+  border-radius: 50%;
+}
+.classPresets {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+.classPresets button {
+  font-size: 11px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  height: 62px;
+  border-radius: 12px;
+}
+.classPresets button svg {
+  width: 33px;
+  height: 24px;
+  color: var(--muted);
+}
+.classPresets button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--blue);
+}
+.classPresets button[aria-pressed="true"] svg {
+  color: var(--blue);
+}
+.classOrder {
+  margin: 10px 3px 8px;
+  padding: 0 4px 10px 7px;
+  border-bottom: 1px solid var(--line);
+}
+.classOrder > div {
+  padding: 2px;
+  background: var(--hover);
+  border-radius: 10px;
+}
+.classOrder button {
+  font-size: 12px;
+  height: 24px;
+  border-radius: 8px;
+  justify-content: center;
+  width: 58px;
+}
+.classOrder button[aria-pressed="true"] {
+  background: var(--sheet);
+  box-shadow: 0 1px 4px #0002;
+}
+.classPopover > button svg {
+  width: 16px;
+  height: 16px;
+  color: var(--blue);
+}
+.classPopover small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+  padding: 5px 8px 11px;
+  margin: 0 3px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.classLeave kbd {
+  margin-left: auto;
+  color: var(--muted);
+}
+.classDivider {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  z-index: 32;
+  touch-action: none;
+  outline: 0;
+}
+.classDivider[data-axis="x"] {
+  cursor: col-resize;
+}
+.classDivider[data-axis="y"] {
+  cursor: row-resize;
+}
+.classDivider span {
+  pointer-events: none;
+  background: #fffffff0;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 0.5px #0003,
+    0 1px 7px #0005;
+}
+.classDivider[data-axis="x"] span {
+  width: 4px;
+  height: 42px;
+}
+.classDivider[data-axis="y"] span {
+  width: 42px;
+  height: 4px;
+}
+.classDivider:is(:hover, :focus-visible, :active) span {
+  background: #098aff;
+  box-shadow:
+    0 0 0 1px #fff9,
+    0 0 8px #0083ffad;
+}
+.classTarget {
+  position: absolute;
+  z-index: 35;
+  pointer-events: none;
+  background: #248bff45;
+  border: 3px solid #2196ff;
+  border-radius: 17px;
+  display: grid;
+  place-items: center;
+  font-weight: 650;
+  font-size: 17px;
+  color: #fff;
+  text-shadow: 0 1px 8px #0009;
+}
+.desktop:has(webview[data-fullscreen]) .classDivider {
+  display: none;
+}
+.lecPlayer .lecWork:has(.lecShelfCapture) {
+  flex-direction: column;
+}
+.lecPlayer .lecWork aside.lecShelfCapture {
+  width: 100%;
+  flex: none;
+  display: flex;
+  overflow: hidden;
+  box-shadow: none;
+  container: capture-shelf / size;
+}
+.lecPlayer .lecShelfCapture .lecCapture {
+  margin: 10px 12px 4px;
+  padding: 6px;
+  flex: none;
+  border-radius: 12px;
+}
+.win .content .lecWork .lecShelfCapture .lecCapture textarea {
+  height: 41px;
+  line-height: 1.4;
+}
+.lecShelfCapture .lecCapture > div {
+  margin-top: 1px;
+}
+.lecShelfCapture .lecMarks .lecEmpty {
+  padding: 10px;
+  gap: 4px;
+}
+.lecShelfCapture .lecEmpty :is(svg, b) {
+  display: none;
+}
+.lecShelfCapture .lecEmpty p {
+  margin: 0;
+}
+@container capture-shelf (height < 149px) {
+  .lecShelfCapture .lecMarks {
+    display: none;
+  }
+  .lecPlayer .lecShelfCapture .lecCapture {
+    margin-block: auto;
+  }
+}
+@container capture-shelf (height >= 210px) {
+  .win .content .lecWork .lecShelfCapture .lecCapture textarea {
+    height: clamp(54px, 34cqh, 120px);
+  }
+}
+@container (width < 540px) {
+  .lecPlayer .lecTitle:has(.classLayoutTrigger) {
+    gap: 1px;
+    padding-right: 5px;
+  }
+  .lecPlayer .lecTitle:has(.classLayoutTrigger) > button {
+    padding-inline: 4px;
+  }
+  .lecPlayer .lecTitle:has(.classLayoutTrigger) .lecName {
+    display: none;
+  }
+}
+@container (width < 412px) {
+  .lecPlayer .lecTitle:has(.classLayoutTrigger) > button {
+    padding-inline: 3px;
+  }
+  .lecPlayer .lecTitle:has(.classLayoutTrigger) .lecNav button {
+    padding-inline: 2px;
+  }
+}
+@container (width < 480px) {
+  .learnHub .classModes:has(.tripleLink) button {
+    font-size: 11px;
+  }
+  .learnHub .classModes .tripleLink span {
+    display: none;
+  }
+}

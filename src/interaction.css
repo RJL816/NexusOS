@@ -1,0 +1,20 @@
+/* Transient menus leave the menu bar and Dock directly accessible. */
+.desktop:has(> .shield.nonmodal) > header,
+.desktop:has(> .shield.nonmodal) > .dock {
+  z-index: 51;
+}
+.menu button:focus-visible {
+  background: var(--blue);
+  color: white;
+  outline: none;
+}
+.peekPager {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.peekPager small {
+  min-width: 34px;
+  text-align: center;
+}

@@ -1,0 +1,43 @@
+.osUpdates .line {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.osUpdates [role="status"] {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 5px;
+}
+.osRelease {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--blue);
+  font-size: 12px;
+  margin-top: 12px;
+}
+.osUpdates progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--blue);
+}
+.osOffer {
+  position: absolute;
+  right: 16px;
+  top: 48px;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  color: var(--ink);
+  background: var(--sheet);
+  backdrop-filter: blur(30px);
+  box-shadow:
+    0 12px 40px #0002,
+    inset 0 1px #fff3;
+}
+.osOffer button {
+  color: var(--blue);
+}

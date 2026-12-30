@@ -1,0 +1,1628 @@
+import React, { useEffect, useLayoutEffect, useState, useRef } from "react";
+import {
+  S,
+  active,
+  config,
+  item,
+  openFile,
+  add,
+  ask,
+  patch,
+  show,
+  toast,
+  list,
+  trashed,
+  windowPatch,
+  uid,
+  update,
+} from "./model";
+import {
+  clock,
+  readTime,
+  parseVideo,
+  playerLink,
+  originalLink,
+} from "./videoLinks";
+import {
+  visitVideo as visit,
+  makeBook,
+  makeCard,
+  openLessonReview,
+} from "./learning";
+import { CourseShelf, DirectoryPane, LoginButton } from "./courseShelf";
+import { applyClassSettings, resumeClass } from "./courseMemory";
+import { directoryFor, inDirectory, videoId } from "./videoDirectory";
+import {
+  Layers,
+  FileCode2,
+  BookmarkPlus,
+  Check,
+  ChevronLeft,
+  ExternalLink,
+  Plus,
+  BookOpenText,
+  Bookmark,
+  RefreshCw,
+  SkipBack,
+  SkipForward,
+  MonitorPlay,
+  Globe,
+  PanelRight,
+  NotebookPen,
+  Trash2,
+  Play,
+  Copy,
+  TimerReset,
+  Ellipsis,
+  ListVideo,
+  AlertCircle,
+  Maximize,
+  PanelsTopLeft,
+  RotateCcw,
+  RotateCw,
+  PlayCircle,
+} from "lucide-react";
+import "./lecture.css";
+import { ClassControl } from "./ClassControls";
+import { isClassGroup, captureSpace, changeLayout } from "./classLayout";
+
+function noteOf(video) {
+  const note = item(video.sourceId);
+  return note?.type === "notes" && !trashed(note) ? note : null;
+}
+function newNote(v) {
+  const id = add("notes", v.name + " · 随堂笔记", v.parent, {
+    lectureId: v.id,
+    text: "# " + v.name + "\n\n",
+  });
+  patch(v.id, { sourceId: id });
+  return item(id);
+}
+// Keep the same player and guest session when moving between the three study
+// windows. Window state is transient, lesson content stays in the workspace.
+export function pairLesson(video, target, explicit = false, preferredBook) {
+  const v = item(video?.id);
+  if (
+    !v ||
+    v.type !== "lecture" ||
+    trashed(v) ||
+    !["notes", "notebook", "triple"].includes(target)
+  )
+    return;
+  const prior = S.wins.find((win) => win.id === "lecture");
+  if (
+    !explicit &&
+    prior?.file === v.id &&
+    isClassGroup() &&
+    target !== "triple" &&
+    prior.classFiles.notes === v.sourceId
+  ) {
+    show(
+      target,
+      prior.classFiles[target],
+      prior.classFloating ? {} : { max: false, tile: "right" },
+    );
+    return;
+  }
+  const three = target === "triple";
+  if (prior?.file !== v.id || prior.min || prior.space !== S.space) {
+    if (prior?.file !== v.id) applyClassSettings(v);
+    visit(v, undefined, { resumeStudy: false });
+  } else if (active() !== "lecture") show("lecture");
+  const w = S.wins.find((win) => win.id === "lecture");
+  const n = noteOf(v) || newNote(v);
+  const layout = w.lessonLayout || {
+    x: w.x,
+    y: w.y,
+    w: w.w,
+    h: w.h,
+    tile: w.tile || null,
+    max: !!w.max,
+    wide: !!w.wide,
+  };
+  windowPatch("lecture", {
+    max: false,
+    tile: "left",
+    wide: true,
+    lessonLayout: layout,
+    lessonPair: target,
+    resumeBlocked: false,
+    classFloating: false,
+  });
+  if (target === "notes" || three)
+    show("notes", n.id, { max: false, tile: "right" });
+  if (target !== "notes") {
+    const current = S.wins.find((win) => win.id === "notebook")?.file;
+    const books = list("notebook").filter((b) => b.sourceId === n.id);
+    const book =
+      books.find((b) => b.id === preferredBook) ||
+      books.find((b) => b.id === current) ||
+      books.sort((a, b) => b.updated - a.updated)[0];
+    if (book) openFile(book.id);
+    else
+      makeBook({
+        name: v.name + " · 练习",
+        sourceId: n.id,
+        markdown:
+          "## 随堂练习\n\n" +
+          (v.name.length > 38 ? v.name.slice(0, 38) + "…" : v.name),
+      });
+  }
+  if (target !== "notes")
+    windowPatch("notebook", { max: false, tile: "right" });
+  if (three) {
+    const notebook = S.wins.find((win) => win.id === "notebook")?.file;
+    windowPatch("lecture", { classFiles: { notes: n.id, notebook } });
+    show("notes");
+  } else windowPatch("lecture", { classFiles: null });
+}
+export function returnToLesson(video, position) {
+  const v = item(video?.id);
+  if (!v || v.type !== "lecture" || trashed(v)) return;
+  const w = S.wins.find((win) => win.id === "lecture");
+  const timed = Number.isInteger(position);
+  if (w?.file !== v.id) applyClassSettings(v);
+  visit(v, timed ? position : undefined, {
+    tab: timed ? "marks" : "",
+    resumeStudy: false,
+  });
+  windowPatch("lecture", {
+    ...w?.lessonLayout,
+    ...(timed ? { wide: false } : {}),
+    lessonLayout: null,
+    lessonPair: null,
+    classFiles: null,
+    resumeBlocked: false,
+    classFloating: false,
+  });
+}
+export function start(info, parent, name, dir, options = {}) {
+  const exists = list("lecture").find(
+    (v) =>
+      v.videoKey === info.videoKey &&
+      v.part === info.part &&
+      v.parent === parent,
+  );
+  const state = { tab: dir ? "directory" : "", resumeStudy: true, ...options };
+  if (exists) {
+    if (dir && exists.directory !== dir.id)
+      patch(exists.id, { directory: dir.id });
+    return visit(item(exists.id), info.position || undefined, state);
+  }
+  const label =
+    name || info.videoKey + (info.part > 1 ? " · P" + info.part : "");
+  const id = add("lecture", label, parent, {
+    videoKey: info.videoKey,
+    part: info.part,
+    position: info.position || 0,
+    ...(info.duration ? { duration: info.duration } : {}),
+    markers: [],
+    autoName: !name,
+    directory: dir?.id,
+  });
+  if (!dir) newNote(item(id));
+  visit(item(id), undefined, state);
+}
+export function LectureLinks({ note }) {
+  const video = item(note.lectureId);
+  if (!video || video.type !== "lecture" || trashed(video)) return null;
+  return (
+    <div className="lecLinks">
+      <button
+        title={"回到视频 · " + video.name}
+        onClick={() => returnToLesson(video)}
+      >
+        <Play size={13} fill="currentColor" />
+        继续看课
+      </button>
+      {video.markers.map((m) => (
+        <button
+          key={m.id}
+          title={m.body}
+          onClick={() => returnToLesson(video, m.at)}
+        >
+          {clock(m.at)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// Ask the player to use its own full-screen state. Keeping the same guest
+// preserves playback, keyboard controls and the lesson's pre-existing layout.
+export function requestLectureScreen() {
+  const el = document.querySelector(
+    '.lecPlayer[data-player-state="ready"] .lecMedia webview',
+  );
+  if (!el?.getClientRects().length || !window.desktop) return false;
+  el.focus();
+  el.executeJavaScript(
+    `(()=>{
+    const player = document.querySelector("video")?.closest(".bpx-player-container")
+    if (!player || !document.fullscreenEnabled) return false
+    const button = player.querySelector(".bpx-player-ctrl-full")
+    if (button) button.click()
+    else return player.requestFullscreen().then(()=>true)
+    return true
+  })()`,
+    true,
+  )
+    .then((ok) => {
+      if (!ok) toast("请从播放器右下角进入全屏");
+    })
+    .catch(() => toast("请从播放器右下角进入全屏"));
+  return true;
+}
+
+// Installed once per external-player document, in the webview only. Let the
+// website handle pause, double-click, controls and any dialogs first.
+function enableResume() {
+  if (
+    location.origin !== "https://player.bilibili.com" ||
+    location.pathname !== "/player.html"
+  )
+    return;
+  const page = location.href;
+  let timer;
+  const cancel = () => clearTimeout(timer);
+  for (const type of [
+    "pointerdown",
+    "dblclick",
+    "play",
+    "pagehide",
+    "fullscreenchange",
+  ])
+    window.addEventListener(type, cancel, true);
+  window.addEventListener(
+    "click",
+    (event) => {
+      cancel();
+      const v = event.target;
+      if (
+        !event.isTrusted ||
+        event.button !== 0 ||
+        event.detail !== 1 ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.metaKey ||
+        !(v instanceof HTMLVideoElement) ||
+        !v.paused ||
+        v.ended ||
+        v.readyState < 2
+      )
+        return;
+      const { clientX, clientY } = event;
+      timer = setTimeout(() => {
+        if (
+          v.isConnected &&
+          v.paused &&
+          !v.ended &&
+          !v.error &&
+          !document.hidden &&
+          location.href === page &&
+          document.elementFromPoint(clientX, clientY) === v
+        )
+          v.play().catch(() => {});
+      }, 300);
+    },
+    true,
+  );
+}
+
+// Check the exact episode again inside the guest before reading or seeking.
+// The full website can move to another video without a document reload.
+function guestCommand(video, action, value) {
+  const expected = JSON.stringify([video.videoKey, video.part, action, value]);
+  return (
+    "(()=>{const [key,part,action,value]=" +
+    expected +
+    ";" +
+    String.raw`
+ const url=new URL(location.href),q=url.searchParams
+ const embedded=url.origin==="https://player.bilibili.com"&&url.pathname==="/player.html"
+ const original=url.origin==="https://www.bilibili.com"
+ if(!embedded&&!original)return null
+ const id=embedded?q.get("bvid")||(q.get("episodeId")?"ep"+q.get("episodeId"):"av"+q.get("aid")):url.pathname.match(/^\/(?:video|bangumi\/play)\/([^/]+)\/?$/)?.[1]
+ if(id!==key||Number(q.get("p")||1)!==part)return null
+ const v=document.querySelector("video")
+ if(!v||!Number.isFinite(v.duration)||v.duration<=0)return null
+ // The site reports duration before applying the shared link's timestamp.
+ // Never replace a saved position with its interim zero or an unfinished seek.
+ if(action==="state"&&(v.readyState<2||v.seeking))return null
+ if(action==="seek"&&v.readyState<1)return null
+ if(action==="seek"){v.currentTime=value;return true}
+ if(action==="play"){return v.play().then(()=>true).catch(()=>false)}
+ if(action==="toggle"){
+   if(v.paused||v.ended)return v.play().then(()=>true).catch(error=>error.name==="AbortError")
+   v.pause()
+   return true
+ }
+ if(action==="skip"&&v.readyState>=1){v.currentTime=Math.max(0,Math.min(v.duration,v.currentTime+value));return true}
+ if(action==="skip")return false
+ return {aspect:v.videoHeight?v.videoWidth/v.videoHeight:null,at:Math.floor(v.currentTime||0),duration:Math.floor(v.duration),paused:v.paused,ended:v.ended,title:value?(embedded?(document.body.innerText.trim().split("\n")[0]||""):document.title.split("_哔哩哔哩")[0]).slice(0,100):null}
+ })()`
+  );
+}
+function inLesson(id) {
+  const v = item(id),
+    win = S.wins.find((win) => win.id === "lecture");
+  if (
+    !v ||
+    trashed(v) ||
+    S.overlay ||
+    S.switcher ||
+    S.dialog ||
+    document.fullscreenElement ||
+    !win ||
+    win.file !== id ||
+    win.min ||
+    win.space !== S.space
+  )
+    return false;
+  if (active() === "lecture") return true;
+  const peer = S.wins.find((w) => w.id === active());
+  if (!win.lessonLayout || !peer?.file || !v.sourceId) return false;
+  return (
+    (peer.id === "notes" && peer.file === v.sourceId) ||
+    (peer.id === "notebook" && item(peer.file)?.sourceId === v.sourceId)
+  );
+}
+function Player({ w, i, wide, expand }) {
+  const web = useRef(null),
+    left = useRef(false),
+    last = useRef(i.position),
+    since = useRef(0),
+    loading = useRef(false);
+  const [from, source] = useState(w.jump ?? i.position),
+    [epoch, reload] = useState(0);
+  const [state, status] = useState("loading"),
+    [at, time] = useState(from),
+    [mode, select] = useState(
+      w.tab || (directoryFor(i) ? "directory" : "marks"),
+    );
+  const field = useRef(null),
+    write = useRef(null),
+    cursor = useRef({}),
+    previous = useRef(null),
+    note = noteOf(i),
+    compact = w.w < 720;
+  const id = i.id;
+  const body = i.draft?.text ?? "",
+    override = i.draft?.at ?? null;
+  function draft(text, at) {
+    patch(id, { draft: text || at !== null ? { text, at } : null });
+  }
+  const manual = (at) => draft(body, at);
+  const dir = React.useMemo(
+      () => directoryFor(i),
+      [i.videoKey, i.part, i.parent, i.directory, S.cfg.lessonSets],
+    ),
+    index = inDirectory(dir, i);
+  const [other, changed] = useState(null);
+  const [menu, setMenu] = useState(false);
+  const more = useRef(null);
+  // React detaches the editor on tab changes and when the film expands.
+  // Remember selection and scroll separately for the note and marker draft.
+  useLayoutEffect(() => {
+    const el = mode === "marks" ? field.current : write.current;
+    if (!el || wide) return;
+    const saved = cursor.current[mode];
+    if (saved && (mode === "marks" || saved.id === note?.id)) {
+      el.setSelectionRange(saved.start, saved.end, saved.direction);
+      el.scrollTop = saved.scroll;
+    } else if (mode === "marks") {
+      el.setSelectionRange(el.value.length, el.value.length);
+    }
+    // Detached textareas report zero scrollTop, even with a saved selection.
+    let scroll = el.scrollTop;
+    const rememberScroll = () => {
+      scroll = el.scrollTop;
+    };
+    el.addEventListener("scroll", rememberScroll);
+    el.addEventListener("blur", rememberScroll);
+    return () => {
+      el.removeEventListener("scroll", rememberScroll);
+      el.removeEventListener("blur", rememberScroll);
+      cursor.current[mode] = {
+        id: note?.id,
+        start: el.selectionStart,
+        end: el.selectionEnd,
+        direction: el.selectionDirection,
+        scroll,
+      };
+    };
+  }, [mode, wide, note?.id]);
+  const transport = React.useCallback(
+    async (delta = 0) => {
+      if (!inLesson(id)) return;
+      const el = web.current;
+      try {
+        if (
+          await el?.executeJavaScript(
+            guestCommand(item(id), delta ? "skip" : "toggle", delta),
+            true,
+          )
+        )
+          return;
+      } catch {}
+      if (inLesson(id) && web.current === el) toast("请先在播放器中点击视频");
+    },
+    [id],
+  );
+  const quickCapture = React.useCallback(() => {
+    if (!inLesson(id)) return;
+    if (
+      previous.current &&
+      document.activeElement === field.current &&
+      finishQuick()
+    )
+      return true;
+    const v = item(id);
+    const peer = S.wins.find((win) => win.id === active());
+    if (peer.id !== "lecture" || wide || mode !== "marks") {
+      const el = document.activeElement;
+      previous.current = {
+        window: peer.id,
+        hadDraft: !!v.draft,
+        file: peer.file,
+        mode,
+        wide,
+        el,
+        caret:
+          el instanceof HTMLTextAreaElement
+            ? {
+                start: el.selectionStart,
+                end: el.selectionEnd,
+                scroll: el.scrollTop,
+              }
+            : null,
+      };
+    }
+    if (active() !== "lecture") show("lecture");
+    setMenu(false);
+    select("marks");
+    expand(false);
+    // Freeze the clock on the shortcut, before typing. Never change a
+    // handwritten timestamp or overwrite a draft on a second invocation.
+    if (!v.draft) {
+      const frozen = { text: "", at: clock(last.current) };
+      patch(id, { draft: frozen });
+      const el = web.current;
+      if (el?.isConnected) {
+        try {
+          el.executeJavaScript(guestCommand(v, "state"))
+            .then((t) => {
+              if (
+                web.current === el &&
+                item(id)?.draft === frozen &&
+                Number.isSafeInteger(t?.at) &&
+                t.at >= 0 &&
+                t.at < 604800 &&
+                t.at <= t.duration &&
+                clock(t.at) !== frozen.at
+              )
+                patch(id, { draft: { text: "", at: clock(t.at) } });
+            })
+            .catch(() => {});
+        } catch {}
+      }
+    }
+    requestAnimationFrame(() => {
+      if (active() === "lecture" && !S.overlay && !S.dialog)
+        field.current?.focus({ preventScroll: true });
+    });
+    return true;
+  }, [id, expand, mode, wide]);
+  function finishQuick() {
+    const prev = previous.current;
+    previous.current = null;
+    if (!prev || active() !== "lecture") return false;
+    const draft = item(id)?.draft;
+    if (!prev.hadDraft && draft && !draft.text) patch(id, { draft: null });
+    select(prev.mode);
+    expand(prev.wide);
+    const win = S.wins.find((w) => w.id === prev.window);
+    const samePeer =
+      win?.file === prev.file && !win.min && win.space === S.space;
+    if (samePeer && win.id !== "lecture") show(win.id);
+    requestAnimationFrame(() => {
+      if (!samePeer || active() !== prev.window || S.overlay || S.dialog)
+        return;
+      const el = prev.el?.isConnected
+        ? prev.el
+        : prev.mode === "note"
+          ? write.current
+          : null;
+      if (el?.getClientRects().length) {
+        el.focus({ preventScroll: true });
+        if (prev.caret && el instanceof HTMLTextAreaElement) {
+          el.setSelectionRange(prev.caret.start, prev.caret.end);
+          el.scrollTop = prev.caret.scroll;
+        }
+      }
+    });
+    return true;
+  }
+  useEffect(() => {
+    if (
+      mode !== "marks" ||
+      wide ||
+      (!w.lessonLayout && previous.current?.window !== "lecture")
+    )
+      previous.current = null;
+  }, [mode, wide, w.lessonLayout]);
+  useEffect(() => {
+    const key = (event) => {
+      if (event.isComposing || event.defaultPrevented || event.metaKey) return;
+      if (
+        event.altKey &&
+        !event.shiftKey &&
+        !event.ctrlKey &&
+        ["KeyP", "KeyJ", "KeyL"].includes(event.code) &&
+        inLesson(id)
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat)
+          transport(
+            event.code === "KeyP" ? 0 : event.code === "KeyJ" ? -10 : 10,
+          );
+        return;
+      }
+      if (
+        event.ctrlKey &&
+        event.shiftKey &&
+        !event.altKey &&
+        event.key.toLowerCase() === "b" &&
+        inLesson(id)
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) quickCapture();
+      }
+    };
+    const off = window.onLessonCapture?.((guest) => {
+      if (web.current?.getWebContentsId() === guest) quickCapture();
+    });
+    window.addEventListener("keydown", key, true);
+    return () => {
+      off?.();
+      window.removeEventListener("keydown", key, true);
+    };
+  }, [quickCapture, id, transport]);
+  useEffect(() => {
+    if (!dir) return;
+    const showDirectory = (event) => {
+      if (
+        S.overlay ||
+        S.dialog ||
+        active() !== "lecture" ||
+        document.fullscreenElement
+      )
+        return;
+      event?.preventDefault();
+      setMenu(false);
+      select("directory");
+      expand(false);
+      requestAnimationFrame(() => {
+        const input = web.current
+          ?.closest(".lecPlayer")
+          ?.querySelector(".dirSearch input");
+        input?.focus();
+        input?.select();
+      });
+    };
+    const focusSearch = (event) => {
+      if (
+        event.ctrlKey &&
+        !event.altKey &&
+        !event.shiftKey &&
+        !event.meta &&
+        event.key.toLowerCase() === "f" &&
+        !event.isComposing
+      )
+        showDirectory(event);
+    };
+    const off = window.onLessonFind?.((id) => {
+      if (web.current?.getWebContentsId() === id) showDirectory();
+    });
+    window.addEventListener("keydown", focusSearch);
+    return () => {
+      off?.();
+      window.removeEventListener("keydown", focusSearch);
+    };
+  }, [dir, expand]);
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(false);
+    const outside = (event) => {
+      if (!more.current?.contains(event.target)) close();
+    };
+    const escape = (event) => {
+      if (event.key === "Escape") {
+        close();
+        more.current?.querySelector("button")?.focus();
+      }
+    };
+    window.addEventListener("pointerdown", outside, true);
+    window.addEventListener("focusin", outside);
+    window.addEventListener("blur", close);
+    window.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("pointerdown", outside, true);
+      window.removeEventListener("focusin", outside);
+      window.removeEventListener("blur", close);
+      window.removeEventListener("keydown", escape);
+    };
+  }, [menu]);
+  const original = !!S.cfg.biliOriginal;
+  const toLink = original ? originalLink(i, from) : playerLink(i, from);
+  const advance = useRef(!!w.advance),
+    ended = useRef(false);
+  const latest = useRef();
+  function play(j, auto = false) {
+    const entry = dir?.entries[j];
+    if (!entry || j === index) return;
+    persist();
+    const prev = list("lecture").find(
+      (f) => f.parent === i.parent && videoId(f) === videoId(entry),
+    );
+    start(
+      prev ? { ...entry, position: 0 } : entry,
+      i.parent,
+      entry.title,
+      dir,
+      {
+        advance: auto,
+        // Do not replace an editor mid-typing during an episode change.
+        resumeStudy: false,
+        tab: "directory",
+      },
+    );
+  }
+  latest.current = () => {
+    if (
+      S.cfg.playNext &&
+      dir &&
+      index >= 0 &&
+      index + 1 < dir.entries.length &&
+      !S.overlay &&
+      !S.dialog
+    )
+      play(index + 1, true);
+  };
+  function switchMode() {
+    persist();
+    config({ biliOriginal: !original });
+    refresh();
+  }
+  const reconnect = () => {
+    if (!left.current) refresh();
+  };
+
+  function persist() {
+    const v = item(id);
+    if (v && !trashed(v) && v.position !== last.current)
+      patch(id, { position: last.current });
+  }
+  const capture = async () => {
+    const el = web.current;
+    if (!el || loading.current || left.current) return;
+    loading.current = true;
+    try {
+      const t = await el.executeJavaScript(
+        guestCommand(i, "state", !!item(id)?.autoName),
+      );
+      if (
+        left.current ||
+        web.current !== el ||
+        !t ||
+        !Number.isSafeInteger(t.at) ||
+        !Number.isSafeInteger(t.duration) ||
+        t.duration <= 0 ||
+        t.duration >= 604800 ||
+        t.at < 0 ||
+        t.at > t.duration
+      )
+        return;
+      const v = item(id);
+      if (!v || trashed(v)) return;
+      status("ready");
+      last.current = t.at;
+      time(t.at);
+      // Reuse the playback sample. Ignore single-pixel rounding between
+      // adaptive stream qualities to avoid moving a divider on every switch.
+      const newAspect =
+        Number.isFinite(t.aspect) &&
+        t.aspect >= 0.2 &&
+        t.aspect <= 5 &&
+        Math.abs((v.videoAspect || 0) - t.aspect) > 0.005;
+      const rename =
+        v.autoName &&
+        typeof t.title === "string" &&
+        t.title.length > 3 &&
+        !/^(?:\d{1,2}:|自动|视频加载|哔哩哔哩)/.test(t.title);
+      if (
+        v.duration !== t.duration ||
+        newAspect ||
+        rename ||
+        (t.paused && v.position !== t.at) ||
+        (Date.now() - since.current >= 7000 && v.position !== t.at)
+      ) {
+        const change = { position: t.at, duration: t.duration };
+        if (newAspect) change.videoAspect = t.aspect;
+        if (rename) {
+          change.name = t.title + (v.part > 1 ? " · P" + v.part : "");
+          change.autoName = false;
+          const linked = noteOf(v);
+          if (linked && linked.text === "# " + v.name + "\n\n")
+            patch(linked.id, {
+              name: change.name + " · 随堂笔记",
+              text: "# " + change.name + "\n\n",
+            });
+        }
+        patch(id, change);
+        since.current = Date.now();
+      }
+      if (advance.current) {
+        advance.current = false;
+        if (
+          t.paused &&
+          !t.ended &&
+          !(await el.executeJavaScript(guestCommand(i, "play")))
+        )
+          toast("点击播放继续下一集");
+      }
+      if (t.ended && !ended.current) {
+        ended.current = true;
+        patch(id, { learned: true });
+        const win = S.wins.find((v) => v.id === "lecture");
+        if (
+          !left.current &&
+          win?.file === id &&
+          !win.min &&
+          win.space === S.space
+        )
+          latest.current();
+      } else if (!t.ended) ended.current = false;
+      return t.at;
+    } catch {
+    } finally {
+      loading.current = false;
+    }
+  };
+  useLayoutEffect(() => {
+    left.current = false;
+    window.addEventListener("pagehide", persist, true);
+    return () => {
+      window.removeEventListener("pagehide", persist, true);
+      left.current = true;
+      persist();
+    };
+  }, [id]);
+  useEffect(() => {
+    if (!window.desktop) {
+      status("limited");
+      return;
+    }
+    const el = web.current;
+    let polling, timeout, fillStyle;
+    const adjust = () => {
+      if (!el.parentElement?.clientWidth) return;
+      // The embedded player drops its native fullscreen control at small
+      // viewport widths. Preserve the entire control strip in split view.
+      const minWidth = original ? 1120 : 600;
+      // A short top/bottom pane needs space for the site's title and
+      // controls. Limit shrinking so the controls remain usable.
+      const heightScale = original
+        ? 1
+        : Math.max(0.68, el.parentElement.clientHeight / 300);
+      const z = el.hasAttribute("data-fullscreen")
+        ? 1
+        : Math.min(heightScale, el.parentElement.clientWidth / minWidth, 1);
+      Object.assign(el.style, {
+        width: 100 / z + "%",
+        height: 100 / z + "%",
+        transformOrigin: "top left",
+        transform: "scale(" + z + ")",
+      });
+    };
+    const observer = new ResizeObserver(adjust);
+    observer.observe(el.parentElement);
+    const applyFit = () => {
+      if (fillStyle) {
+        fillStyle
+          .then((key) => key && el.isConnected && el.removeInsertedCSS(key))
+          .catch(() => {});
+        fillStyle = null;
+      }
+      if (!el.hasAttribute("data-fullscreen")) return;
+      const fit = S.cfg.biliFill === false ? "contain" : "cover";
+      fillStyle = el
+        .insertCSS(
+          `:fullscreen video, video:fullscreen { object-fit: ${fit} !important; }`,
+        )
+        .catch(() => null);
+    };
+    const stopFit = window.onScreenCommand?.((command) => {
+      if (command !== "fit" || !el.hasAttribute("data-fullscreen")) return;
+      config({ biliFill: S.cfg.biliFill === false });
+      applyFit();
+    });
+    const fullscreen = (e) => {
+      const on = e.type === "enter-html-full-screen";
+      el.toggleAttribute("data-fullscreen", on);
+      if (on) setMenu(false);
+      applyFit();
+      adjust();
+    };
+    const ready = () => {
+      window.desktop("bili:player", el.getWebContentsId()).catch(() => {});
+      if (!original)
+        el.executeJavaScript("(" + enableResume.toString() + ")()").catch(
+          () => {},
+        );
+      adjust();
+      clearInterval(polling);
+      capture();
+      polling = setInterval(() => {
+        const w = S.wins.find((v) => v.id === "lecture");
+        if (w && !w.min && w.space === S.space) capture();
+      }, 1400);
+    };
+    const fail = (e) => {
+      if (e.isMainFrame && e.errorCode !== -3) status("offline");
+    };
+    const nav = (e) => {
+      if (!e.url || e.isMainFrame === false) return;
+      const target = parseVideo(e.url);
+      const same = target?.videoKey && videoId(target) === videoId(i);
+      if (!same) status("limited");
+      changed(!same && target?.videoKey ? target : null);
+      if (same) capture();
+    };
+    el.addEventListener("dom-ready", ready);
+    el.addEventListener("enter-html-full-screen", fullscreen);
+    el.addEventListener("leave-html-full-screen", fullscreen);
+    el.addEventListener("did-navigate", nav);
+    el.addEventListener("did-navigate-in-page", nav);
+    el.addEventListener("did-fail-load", fail);
+    timeout = setTimeout(
+      () => status((s) => (s === "loading" ? "limited" : s)),
+      14500,
+    );
+    return () => {
+      clearInterval(polling);
+      clearTimeout(timeout);
+      el.removeEventListener("dom-ready", ready);
+      el.removeEventListener("enter-html-full-screen", fullscreen);
+      el.removeEventListener("leave-html-full-screen", fullscreen);
+      stopFit?.();
+      el.removeEventListener("did-fail-load", fail);
+      observer.disconnect();
+      el.removeEventListener("did-navigate", nav);
+      el.removeEventListener("did-navigate-in-page", nav);
+    };
+  }, [epoch]);
+  useEffect(() => {
+    if (w.min || w.away) {
+      persist();
+      try {
+        web.current
+          ?.executeJavaScript('document.querySelector("video")?.pause()')
+          .catch(() => {});
+      } catch {}
+    }
+  }, [w.min, w.away]);
+  useEffect(() => {
+    if (w.tab) select(w.tab);
+    if (w.tab || w.advance) windowPatch("lecture", { tab: "", advance: false });
+    if (Number.isInteger(w.jump)) {
+      if (w.jump !== from || last.current !== w.jump) seek(w.jump);
+      windowPatch("lecture", { jump: null });
+    }
+  }, [w.stamp]);
+  function refresh(point = last.current) {
+    last.current = point;
+    time(point);
+    changed(null);
+    source(point);
+    reload((v) => v + 1);
+    status("loading");
+  }
+  async function seek(point) {
+    if (!Number.isSafeInteger(point) || point < 0 || point >= 604800) return;
+    last.current = point;
+    time(point);
+    persist();
+    try {
+      const ok = await web.current?.executeJavaScript(
+        guestCommand(i, "seek", point),
+      );
+      if (ok) return;
+    } catch {}
+    refresh(point);
+  }
+  async function mark(e) {
+    e.preventDefault();
+    let sec =
+      override === null
+        ? ((await capture()) ?? last.current)
+        : readTime(override);
+    if (left.current) return;
+    if (sec === null || (i.duration && sec > i.duration))
+      return toast("请输入课内的有效时间，例如 02:15");
+    const video = item(id),
+      n = noteOf(video) || newNote(video);
+    const text = body.trim() || "课堂重点 " + (video.markers.length + 1);
+    const marker = { id: uid(), body: text, at: sec };
+    const markers = [...video.markers, marker].sort((a, b) => a.at - b.at);
+    const updated = Date.now();
+    update({
+      items: S.items.map((f) =>
+        f.id === id
+          ? { ...f, markers, draft: null, position: last.current, updated }
+          : f.id === n.id
+            ? {
+                ...f,
+                text:
+                  f.text.trimEnd() +
+                  "\n\n- [" +
+                  clock(sec) +
+                  "] " +
+                  text +
+                  "\n",
+                updated,
+              }
+            : f,
+      ),
+    });
+    if (finishQuick()) {
+      toast(clock(sec) + " 已记入随堂笔记");
+      return;
+    }
+    select("marks");
+    if (active() === "lecture") field.current?.focus();
+    requestAnimationFrame(() =>
+      document
+        .getElementById("moment-" + marker.id)
+        ?.scrollIntoView({ block: "nearest", container: "nearest" }),
+    );
+  }
+  async function addReview(m) {
+    const question = /[?？]$/.test(m.body.trim());
+    const text = await ask(
+      question ? "填写复习卡答案" : "为这段笔记出一道题",
+      "",
+      clock(m.at) +
+        "　" +
+        m.body.slice(0, 130) +
+        (m.body.length > 130 ? "…" : ""),
+    );
+    if (!text || left.current) return;
+    const v = item(id);
+    if (!v || trashed(v)) return;
+    makeCard({
+      sourceId: (noteOf(v) || newNote(v)).id,
+      videoAt: m.at,
+      question: question ? m.body : text,
+      answer: question ? text : m.body,
+    });
+  }
+  async function removeMark(m) {
+    if (!(await ask("移除时间点？", null, "随堂笔记中的文字会保留。"))) return;
+    patch(id, { markers: item(id).markers.filter((x) => x.id !== m.id) });
+  }
+  const page = () => originalLink(i, last.current);
+  function browse() {
+    if (window.desktop) window.desktop("external", page());
+    else window.open(page(), "_blank", "noopener,noreferrer");
+  }
+  const library = () =>
+    show("lecture", "", {
+      parent: i.parent,
+      stamp: Date.now(),
+      suggested: "",
+      prefill: "",
+    });
+  const openNote = () => pairLesson(i, "notes", true);
+  const practice = () => pairLesson(i, "notebook", true);
+  const side = item(w.pairedFile);
+  const coding = side?.type === "notebook";
+  const sideNote = coding ? item(side.sourceId) : side;
+  const different =
+    sideNote?.lectureId &&
+    sideNote.lectureId !== id &&
+    !trashed(sideNote) &&
+    item(sideNote.lectureId)?.type === "lecture";
+  async function changePart() {
+    const value = await ask(
+      "跳到分 P",
+      String(i.part),
+      "各分 P 独立保存播放进度与笔记。",
+    );
+    if (!value) return;
+    const part = Number(value);
+    if (!Number.isInteger(part) || part < 1 || part > 10000)
+      return toast("请输入有效的分 P 编号");
+    if (part !== i.part) {
+      const j = dir?.entries.findIndex(
+        (e) => e.videoKey === i.videoKey && e.part === part,
+      );
+      if (j >= 0) play(j);
+      else start({ videoKey: i.videoKey, part, position: 0 }, i.parent, "");
+    }
+  }
+  const canChangePart = !i.videoKey.startsWith("ep");
+  const shelf = !different && !other && captureSpace(w, i);
+  const pairAuto = S.cfg.classLayout?.pairAuto !== false;
+  const alert = state === "offline" || state === "limited";
+  const message = {
+    loading: "正在连接播放器…",
+    ready: "自动记忆进度",
+    limited: "未读到进度，可手填时间或打开原站",
+    offline: "连接失败，请刷新播放器",
+  }[state];
+  return (
+    <div
+      data-player-state={state}
+      className={
+        "lecPlayer" + (compact ? " compact" : "") + (wide ? " cinema" : "")
+      }
+    >
+      <div className="lecTitle">
+        <button title="返回视频列表" onClick={library}>
+          <ChevronLeft />
+          <span>B 站课程</span>
+        </button>
+        {w.lessonLayout && (
+          <button
+            className="lecReturn"
+            title="返回看课"
+            aria-keyshortcuts="Alt+1"
+            onClick={() => returnToLesson(i)}
+          >
+            <PanelsTopLeft />
+            <span>返回看课</span>
+          </button>
+        )}
+        <button
+          className="lecName"
+          title="重命名视频"
+          onClick={async () => {
+            const name = await ask("重命名视频", i.name);
+            if (name) patch(id, { name, autoName: false });
+          }}
+        >
+          <strong className="ell" title={i.name}>
+            {i.name}
+          </strong>
+        </button>
+        {dir ? (
+          <div className="lecNav">
+            <button
+              title="上一集"
+              disabled={index <= 0}
+              onClick={() => play(index - 1)}
+            >
+              <SkipBack />
+            </button>
+            <button
+              title="打开目录"
+              onClick={() => {
+                expand(false);
+                select("directory");
+              }}
+            >
+              <span className="lecPart">
+                {["parts", "range"].includes(dir.kind)
+                  ? "P" + i.part
+                  : index + 1}
+              </span>
+              <span className="lecTotal">/ {dir.entries.length}</span>
+            </button>
+            <button
+              title="下一集"
+              disabled={index >= dir.entries.length - 1}
+              onClick={() => play(index + 1)}
+            >
+              <SkipForward />
+            </button>
+          </div>
+        ) : (
+          canChangePart && (
+            <button className="lecPart" title="切换分 P" onClick={changePart}>
+              P{i.part}
+            </button>
+          )
+        )}
+        <div className="flex" />
+        <LoginButton onReturn={reconnect} />
+        <ClassControl
+          enabled={!!w.classPane}
+          enter={() => pairLesson(i, "triple")}
+          exit={() => returnToLesson(i)}
+        />
+        <button
+          className="siteToggle"
+          title={original ? "切换到专注播放器" : "切换到 B 站原站播放"}
+          aria-pressed={original}
+          onClick={switchMode}
+        >
+          {original ? <MonitorPlay /> : <Globe />}
+          <span>{original ? "专注" : "原站"}</span>
+        </button>
+        <button
+          title="边看边练 Python"
+          aria-keyshortcuts="Alt+3"
+          onClick={practice}
+        >
+          <FileCode2 />
+          <span>练习</span>
+        </button>
+        <button
+          title={wide ? "显示随堂笔记" : "隐藏随堂笔记"}
+          onClick={() => expand(!wide)}
+        >
+          <PanelRight />
+        </button>
+        <div
+          className="lecMore"
+          ref={more}
+          onKeyDown={(e) => {
+            if (
+              e.altKey ||
+              e.metaKey ||
+              e.ctrlKey ||
+              !["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)
+            )
+              return;
+            e.preventDefault();
+            const key = e.key;
+            const move = () => {
+              const buttons = [
+                ...(more.current?.querySelectorAll(".lecMenu button") || []),
+              ];
+              const i = buttons.indexOf(document.activeElement);
+              const next =
+                key === "Home"
+                  ? 0
+                  : key === "End"
+                    ? buttons.length - 1
+                    : key === "ArrowDown"
+                      ? (i + 1) % buttons.length
+                      : (i <= 0 ? buttons.length : i) - 1;
+              buttons[next]?.focus();
+            };
+            if (menu) move();
+            else {
+              setMenu(true);
+              requestAnimationFrame(move);
+            }
+          }}
+        >
+          <button
+            title="更多视频操作"
+            aria-label="更多视频操作"
+            aria-expanded={menu}
+            onClick={() => setMenu(!menu)}
+          >
+            {alert ? <AlertCircle className="lecWarn" /> : <Ellipsis />}
+          </button>
+          {menu && (
+            <div
+              className="lecMenu"
+              style={{ maxHeight: w.h - 72 }}
+              onClick={(e) => {
+                if (e.target.closest("button")) setMenu(false);
+              }}
+            >
+              <small className={alert ? "lecWarn" : ""}>{message}</small>
+              <button
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(page());
+                    toast("已复制带时间的视频链接");
+                  } catch {
+                    toast("复制失败");
+                  }
+                }}
+              >
+                <Copy />
+                复制当前位置链接<time>{clock(at)}</time>
+              </button>
+              <div className="lecCommands">
+                <button
+                  disabled={state !== "ready"}
+                  aria-keyshortcuts="F11"
+                  onClick={requestLectureScreen}
+                >
+                  <Maximize />
+                  全屏播放<kbd>F11</kbd>
+                </button>
+                <button
+                  aria-pressed={S.cfg.biliFill !== false}
+                  title="全屏时铺满画面，可能裁切边缘"
+                  onClick={() => config({ biliFill: S.cfg.biliFill === false })}
+                >
+                  <MonitorPlay />
+                  <span>
+                    全屏时铺满画面<em>可能裁边 · 全屏按 Alt V 切换</em>
+                  </span>
+                  {S.cfg.biliFill !== false && <Check className="lecChecked" />}
+                </button>
+                <div className="lecTransport">
+                  <button
+                    onClick={() => transport(-10)}
+                    title="后退 10 秒 (Alt + J)"
+                  >
+                    <RotateCcw />
+                    <kbd>Alt J</kbd>
+                  </button>
+                  <button
+                    onClick={() => transport()}
+                    title="播放或暂停 (Alt + P)"
+                  >
+                    <PlayCircle />
+                    <kbd>Alt P</kbd>
+                  </button>
+                  <button
+                    onClick={() => transport(10)}
+                    title="前进 10 秒 (Alt + L)"
+                  >
+                    <RotateCw />
+                    <kbd>Alt L</kbd>
+                  </button>
+                </div>
+                <button
+                  onClick={quickCapture}
+                  aria-keyshortcuts="Control+Shift+B"
+                >
+                  <BookmarkPlus />
+                  速记时间点<kbd>Ctrl ⇧ B</kbd>
+                </button>
+                <button onClick={() => returnToLesson(i)}>
+                  <PanelsTopLeft />
+                  返回看课<kbd>Alt 1</kbd>
+                </button>
+                <button onClick={openNote}>
+                  <NotebookPen />
+                  并排笔记<kbd>Alt 2</kbd>
+                </button>
+                <button onClick={practice}>
+                  <FileCode2 />
+                  边看边练<kbd>Alt 3</kbd>
+                </button>
+                <button
+                  onClick={() => {
+                    setMenu(false);
+                    w.classPane ? returnToLesson(i) : pairLesson(i, "triple");
+                  }}
+                >
+                  <PanelsTopLeft />
+                  {w.classPane ? "退出三窗" : "三窗课堂"}
+                  <kbd>Alt 5</kbd>
+                </button>
+                <button
+                  onClick={() => {
+                    setMenu(false);
+                    openLessonReview(i);
+                  }}
+                  aria-keyshortcuts="Alt+4"
+                >
+                  <Layers />
+                  课后复习<kbd>Alt 4</kbd>
+                </button>
+              </div>
+              {!w.classPane && w.pairedFile && (
+                <button
+                  className="pairFit"
+                  aria-pressed={pairAuto}
+                  onClick={() => {
+                    changeLayout({ pairAuto: !pairAuto });
+                    setMenu(false);
+                  }}
+                >
+                  <PanelsTopLeft />
+                  双窗自动适配视频比例
+                  {pairAuto && <Check className="lecChecked" />}
+                </button>
+              )}
+              <button onClick={() => seek(0)}>
+                <TimerReset />
+                回到开头
+              </button>
+              <button onClick={() => refresh()}>
+                <RefreshCw />
+                刷新播放器
+              </button>
+              <button onClick={browse}>
+                <ExternalLink />
+                在系统浏览器打开原视频
+              </button>
+              {dir && canChangePart && (
+                <button onClick={changePart}>
+                  <ListVideo />
+                  切换分 P
+                </button>
+              )}
+              <button onClick={library}>
+                <Plus />
+                添加视频
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="lecWork">
+        <div className="lecMedia">
+          <div className="lecSurface">
+            {window.desktop ? (
+              <webview
+                key={epoch}
+                ref={web}
+                src={toLink}
+                partition="persist:nexus-browser"
+              />
+            ) : (
+              <div className="lecEmpty">
+                <button onClick={browse}>在 B 站打开视频</button>
+              </div>
+            )}
+          </div>
+          {different && !other && (
+            <div className="lecDifferent lecUnpaired" role="status">
+              <span title={side.name}>
+                {w.classPane
+                  ? "笔记与练习属于另一集"
+                  : "右侧" + (coding ? "练习" : "笔记") + "属于另一集"}
+              </span>
+              <button
+                onClick={
+                  w.classPane
+                    ? () => pairLesson(i, "triple")
+                    : coding
+                      ? practice
+                      : openNote
+                }
+              >
+                切到本集{w.classPane ? "课堂" : coding ? "练习" : "笔记"}
+              </button>
+            </div>
+          )}
+          {other && (
+            <div className="lecDifferent">
+              <span>原站已切换视频，正在保留原进度。</span>
+              <button onClick={() => refresh()}>回到本集</button>
+              <button
+                onClick={() => {
+                  const j = inDirectory(dir, other);
+                  if (j >= 0) play(j);
+                  else start(other, i.parent, "");
+                }}
+              >
+                记录新视频
+              </button>
+            </div>
+          )}
+        </div>
+        {(!wide || !!shelf) && (
+          <aside
+            className={shelf ? "lecShelfCapture" : ""}
+            style={shelf ? { height: shelf } : undefined}
+          >
+            {!shelf && (
+              <div className="lecTabs">
+                <div>
+                  <button
+                    aria-pressed={mode === "directory"}
+                    onClick={() => select("directory")}
+                  >
+                    目录
+                  </button>
+                  <button
+                    aria-pressed={mode === "marks"}
+                    title="速记时间点 (Ctrl + Shift + B)"
+                    onClick={() => {
+                      select("marks");
+                      requestAnimationFrame(() =>
+                        field.current?.focus({ preventScroll: true }),
+                      );
+                    }}
+                  >
+                    时间点{i.markers.length ? " " + i.markers.length : ""}
+                  </button>
+                  <button
+                    aria-pressed={mode === "note"}
+                    onClick={() => {
+                      if (!noteOf(item(id))) newNote(item(id));
+                      select("note");
+                      requestAnimationFrame(() =>
+                        write.current?.focus({ preventScroll: true }),
+                      );
+                    }}
+                  >
+                    随堂笔记
+                  </button>
+                </div>
+                <button
+                  title="在笔记中打开"
+                  aria-keyshortcuts="Alt+2"
+                  onClick={openNote}
+                >
+                  <NotebookPen />
+                </button>
+              </div>
+            )}
+            {!shelf && mode === "directory" ? (
+              <DirectoryPane
+                video={i}
+                dir={dir}
+                index={index}
+                play={play}
+                attach={(next) => patch(id, { directory: next.id })}
+              />
+            ) : shelf || mode === "marks" ? (
+              <>
+                <form className="lecCapture" onSubmit={mark}>
+                  <textarea
+                    ref={field}
+                    placeholder="记下重点，Ctrl + Enter 保存…"
+                    aria-label="时间点笔记"
+                    value={body}
+                    maxLength={2000}
+                    onChange={(e) => {
+                      const text = e.target.value;
+                      draft(
+                        text,
+                        text
+                          ? !body && override === null
+                            ? clock(at)
+                            : override
+                          : null,
+                      );
+                    }}
+                    onKeyDown={(e) => {
+                      if (
+                        e.key === "Escape" &&
+                        !e.nativeEvent.isComposing &&
+                        finishQuick()
+                      ) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }
+                      if (
+                        e.ctrlKey &&
+                        e.key === "Enter" &&
+                        !e.nativeEvent.isComposing
+                      ) {
+                        e.preventDefault();
+                        if (!e.repeat) mark(e);
+                      }
+                    }}
+                  />
+                  <div>
+                    <input
+                      type="text"
+                      aria-label="标记时间"
+                      maxLength={10}
+                      title="点击修改时间"
+                      onFocus={(e) => {
+                        if (override === null) manual(clock(at));
+                        e.target.select();
+                      }}
+                      value={override ?? clock(at)}
+                      onChange={(e) => manual(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") manual(null);
+                      }}
+                    />
+                    {override !== null && (
+                      <button
+                        type="button"
+                        title="跟随播放进度"
+                        onClick={() => manual(null)}
+                      >
+                        <RefreshCw />
+                      </button>
+                    )}
+                    <div className="flex" />
+                    <button
+                      className="lecBlue"
+                      title="记下时间点 (Ctrl + Enter)"
+                    >
+                      <BookmarkPlus />
+                      记下
+                    </button>
+                  </div>
+                </form>
+                <div className="lecMarks">
+                  {!i.markers.length && (
+                    <div className="lecEmpty">
+                      <Bookmark size={34} />
+                      <b>标记值得回看的片段</b>
+                      <p>
+                        Ctrl + Shift + B 速记，Ctrl + Enter
+                        保存。点击时间点回看。
+                      </p>
+                    </div>
+                  )}
+                  {i.markers.map((m) => (
+                    <div className="lecMark" id={"moment-" + m.id} key={m.id}>
+                      <button
+                        title={"跳到 " + clock(m.at)}
+                        onClick={() => seek(m.at)}
+                      >
+                        <time>{clock(m.at)}</time>
+                        <span>{m.body}</span>
+                      </button>
+                      <button
+                        title="制作片段复习卡"
+                        onClick={() => addReview(m)}
+                      >
+                        <Layers />
+                      </button>
+                      <button title="移除时间点" onClick={() => removeMark(m)}>
+                        <Trash2 />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : note ? (
+              <textarea
+                ref={write}
+                className="lecWrite"
+                aria-label="随堂笔记正文"
+                value={note.text}
+                onChange={(e) => patch(note.id, { text: e.target.value })}
+              />
+            ) : (
+              <button onClick={() => newNote(i)}>新建随堂笔记</button>
+            )}
+            {!shelf && mode !== "directory" && (
+              <footer>
+                <Check />
+                保存在本机
+                <div className="flex" />
+                <button onClick={openNote}>
+                  <BookOpenText />
+                  并排笔记
+                </button>
+              </footer>
+            )}
+          </aside>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function Lecture({ w, i }) {
+  const wide = !!w.wide;
+  const expand = React.useCallback(
+    (value) => windowPatch("lecture", { wide: value }),
+    [],
+  );
+  useLayoutEffect(() => {
+    if (i?.type === "lecture" && w.resumeStudy) resumeClass(i, pairLesson);
+  }, [i?.id, w.resumeStudy]);
+  useLayoutEffect(() => {
+    if (i?.type !== "lecture" && (w.lessonLayout || wide))
+      windowPatch("lecture", {
+        ...w.lessonLayout,
+        wide: false,
+        lessonLayout: null,
+        lessonPair: null,
+        classFiles: null,
+        classFloating: false,
+      });
+    else if (Number.isInteger(w.jump) && wide && !w.lessonLayout) expand(false);
+  }, [i?.type, w.jump, wide, w.lessonLayout, expand]);
+  return i?.type === "lecture" ? (
+    <Player key={i.id} i={i} w={w} wide={wide} expand={expand} />
+  ) : (
+    <CourseShelf start={start} key={w.stamp || w.parent} w={w} />
+  );
+}

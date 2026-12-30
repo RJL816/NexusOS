@@ -1,0 +1,20 @@
+.markdown .noteEquation {
+  user-select: text;
+  overflow-wrap: normal;
+}
+.markdown .noteEquation.display {
+  display: block;
+  overflow-x: auto;
+  max-width: 100%;
+  padding: 4px 0;
+}
+.markdown .noteEquation .katex-display {
+  margin: 0.7em 0;
+}
+.markdown .noteEquation .katex {
+  font-size: 1.12em;
+}
+.markdown .noteEquation.invalid {
+  color: var(--muted);
+  font-family: Consolas, monospace;
+}

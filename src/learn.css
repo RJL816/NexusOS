@@ -1,0 +1,1473 @@
+.win[data-app="notebook"] > .content {
+  background: transparent;
+}
+.learnHub,
+.nbDesk {
+  height: 100%;
+  display: flex;
+  overflow: hidden;
+  --learnPad: clamp(18px, 4.6cqw, 60px);
+  --learnColor: #008f89;
+}
+.dark :is(.learnHub, .nbDesk) {
+  --learnColor: #50d7be;
+}
+:is(.learnHub, .nbDesk) button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  border-radius: 9px;
+  padding: 4px 8px;
+  font-weight: 500;
+}
+:is(.learnHub, .nbDesk) button:hover:not(:disabled) {
+  background: var(--hover);
+}
+:is(.learnHub, .nbDesk) button:active:not(:disabled) {
+  background: var(--line);
+}
+:is(.learnHub, .nbDesk) :is(button, .learnSearch) svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.85;
+}
+.learnHub aside {
+  width: clamp(189px, 21cqw, 246px);
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--cap) 12px 14px;
+}
+.learnHub .learnNav {
+  padding: 7px 12px;
+  gap: 10px;
+  justify-content: start;
+  border-radius: 10px;
+  height: 35px;
+  flex: none;
+  font-weight: 500;
+}
+.learnNav svg {
+  color: var(--blue);
+}
+.learnHub .learnNav svg {
+  width: 18px;
+  height: 18px;
+}
+.learnNav.selected {
+  background: var(--hover);
+  font-weight: 600;
+}
+.front .learnHub .learnNav.selected {
+  background: var(--blue);
+  color: white;
+}
+.front .learnNav.selected svg {
+  color: white;
+}
+.learnCount,
+.sampleLink svg:last-child {
+  margin-left: auto;
+}
+.learnSection {
+  margin-top: 18px;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 12px;
+}
+.learnFolders {
+  flex: 1;
+  overflow: auto;
+}
+.learnFolders button {
+  width: 100%;
+}
+.learnFolders .courseRow {
+  position: relative;
+}
+.learnFolders .courseRow:has(.resumeCourse) .learnNav {
+  padding-right: 35px;
+}
+.learnFolders .resumeCourse {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  width: 29px;
+  min-height: 29px;
+  color: var(--blue);
+  border-radius: 50%;
+  padding: 0;
+}
+.learnFolders .resumeCourse svg {
+  width: 18px;
+  height: 18px;
+}
+.front .learnFolders .learnNav.selected + .resumeCourse {
+  color: white;
+}
+.front .learnFolders .learnNav.selected + .resumeCourse:hover {
+  background: #ffffff30;
+}
+.studyNoCourses {
+  padding: 5px 12px;
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--muted);
+}
+.learnHub aside {
+  background: color-mix(in srgb, var(--sheet) 28%, transparent);
+  border-right: 1px solid var(--line);
+}
+.learnHub .sampleLink {
+  color: var(--muted);
+  font-size: 13px;
+}
+.learnHub .learnHeader kbd {
+  flex: none;
+  font:
+    11px "Segoe UI",
+    sans-serif;
+  color: var(--muted);
+  opacity: 0.8;
+}
+.learnSearch:focus-within kbd {
+  display: none;
+}
+.learnHub .studyResultCount {
+  color: var(--muted);
+  background: var(--soft);
+  padding: 1px 7px;
+  margin-left: 3px;
+  border-radius: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.learnHub .learnRow .learnFile:focus-visible {
+  background: var(--tint);
+  outline-offset: -2px;
+}
+.learnHub .studyFlash:focus {
+  outline: none;
+}
+.learnHub .studyNoResults,
+.learnHub button.studyImport {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+  padding: 32px 18px;
+  white-space: normal;
+}
+.learnHub button.studyImport {
+  width: 100%;
+  border: 1px dashed color-mix(in srgb, var(--muted) 35%, transparent);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--soft) 45%, transparent);
+}
+.learnHub button.studyImport:hover:not(:disabled) {
+  border-color: var(--blue);
+  background: color-mix(in srgb, var(--tint) 45%, transparent);
+}
+.learnHub :is(.studyImport, .studyNoResults) b {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+.learnHub .studyImportIcon {
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: linear-gradient(160deg, #6ac8ff, #1673ed);
+  color: white;
+  width: 48px;
+  height: 46px;
+  position: relative;
+  margin-bottom: 9px;
+  box-shadow:
+    inset 0 1px 1px #fff8,
+    0 4px 9px #1474f627;
+}
+.learnHub .studyImportIcon svg:first-child {
+  height: 27px;
+  width: 27px;
+}
+.learnHub .studyImportIcon svg:last-child {
+  position: absolute;
+  bottom: -4px;
+  right: -6px;
+  color: var(--blue);
+  background: var(--bg);
+  box-shadow: var(--raised);
+  border-radius: 50%;
+  height: 21px;
+  width: 21px;
+  padding: 3px;
+}
+.learnHub .pickStudy,
+.learnHub .studyNoResults button {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--blue);
+  margin-top: 5px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.learnHub .studyBack {
+  color: var(--blue);
+  margin-bottom: 8px;
+  justify-content: flex-start;
+}
+@container (width < 870px) {
+  .learnHub .learnHeader kbd {
+    display: none;
+  }
+}
+@container (width < 550px) {
+  .learnHub button.studyImport {
+    padding: 18px 10px;
+  }
+  .learnHub .studyResultCount {
+    display: none;
+  }
+}
+.learnHub section {
+  background: var(--sheet);
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.learnHeader,
+.nbTop,
+.nbTools,
+.learnActions,
+.learnRowHead,
+.learnRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.learnHeader,
+.nbTop {
+  padding: 0 20px 0 var(--learnPad);
+  height: var(--cap);
+  flex: none;
+}
+.learnHeader strong {
+  font-size: 17px;
+  font-weight: 650;
+}
+.learnHeader > button {
+  color: var(--muted);
+}
+.win .learnHeader .learnSearch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  gap: 3px;
+  color: var(--muted);
+  background: var(--hover);
+  border-radius: 11px;
+}
+.win .content .learnHeader .learnSearch input {
+  box-shadow: none;
+  background: none;
+  border: 0;
+  font-size: 13px;
+  padding: 5px;
+  width: 150px;
+  color: var(--ink);
+}
+.learnSearch:focus-within {
+  outline: 2px solid var(--blue);
+}
+.learnScroll {
+  flex: 1;
+  overflow: auto;
+  padding: 12px var(--learnPad) 28px;
+}
+.learnBanner {
+  background:
+    radial-gradient(ellipse at 95% 0, #36bebb80, transparent 60%),
+    linear-gradient(118deg, #133956 0%, #0e6170 62%, #087f84 100%);
+  color: white;
+  border-radius: 21px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 196px;
+  padding: 23px clamp(20px, 3.2cqw, 36px);
+}
+.learnBanner > div {
+  max-width: 66%;
+  z-index: 1;
+}
+.learnBanner h2 {
+  font-size: clamp(20px, 2.4cqw, 27px);
+  margin: 5px 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.learnBanner p {
+  opacity: 0.88;
+  margin: 0;
+}
+.learnBanner small {
+  color: #91f8e1;
+  letter-spacing: 0.4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.learnHub .learnBanner button {
+  background: #fff;
+  color: #0d4958;
+  border-radius: 22px;
+  font-weight: 600;
+  padding: 7px 15px;
+  gap: 10px;
+}
+.learnHub .learnBanner button:hover:not(:disabled) {
+  background: #c9ffef;
+}
+.graphArt {
+  position: absolute;
+  right: 2%;
+  width: 38%;
+  max-width: 320px;
+  filter: drop-shadow(0 14px 15px #012f3d55);
+}
+.learnActions button {
+  background: var(--bg);
+}
+.learnActions button svg {
+  color: var(--blue);
+  width: 18px;
+  height: 18px;
+}
+.learnActions button:nth-child(2) svg {
+  color: #eb9e16;
+}
+.learnRowHead {
+  padding: 0 0 10px;
+}
+.learnRowHead h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+}
+.learnRowHead button,
+.studyFlash button {
+  color: var(--blue);
+}
+.learnRow {
+  border-top: 1px solid var(--line);
+  gap: 3px;
+  padding: 5px 0;
+}
+.learnRow button {
+  color: var(--muted);
+}
+.learnRow .learnFile {
+  flex: 1;
+  text-align: left;
+  color: var(--ink);
+  gap: 12px;
+  padding: 7px 8px;
+  justify-content: flex-start;
+  font-size: 14px;
+}
+.learnFile small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 3px;
+}
+.learnBlank {
+  padding: 38px 15px;
+  text-align: center;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+}
+.studyFlash {
+  margin: 18px auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 320px;
+  max-width: 636px;
+  padding: 36px;
+  box-shadow: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--bg);
+  text-align: center;
+  justify-content: center;
+}
+.studyFlash .learnAnswer {
+  min-width: 0;
+  width: 100%;
+  padding: 12px;
+  overflow: auto;
+  user-select: text;
+}
+.studyFlash h2,
+.studyFlash p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  max-width: 100%;
+}
+.studyFlash h2 {
+  font-size: 23px;
+  margin: 26px 0;
+}
+.studyFlash p {
+  line-height: 1.75;
+  font-size: 15px;
+  padding: 16px 12px;
+  border-top: 1px solid var(--line);
+}
+.studyFlash button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.studyFlash .solid {
+  border-radius: 20px;
+  padding: 8px 22px;
+  margin: 7px;
+  background: var(--blue);
+  color: white;
+}
+.studyFlash .solid:hover:not(:disabled) {
+  background: #1381f8;
+  filter: brightness(1.1);
+}
+
+.learnHub {
+  --learnPad: clamp(18px, 3.4cqw, 42px);
+}
+.learnHub section {
+  position: relative;
+}
+.learnHeader {
+  padding-inline: var(--learnPad);
+}
+.learnHeader > strong {
+  flex-shrink: 1;
+  min-width: 48px;
+}
+.learnHeader > button {
+  flex: none;
+}
+.learnHub .learnHeader .returnPractice {
+  border-radius: 16px;
+  color: var(--blue);
+  font-size: 12px;
+  background: var(--tint);
+}
+@container (width < 890px) {
+  .learnHub .learnHeader .returnPractice span {
+    display: none;
+  }
+}
+@container (width < 470px) {
+  .learnHub .learnHeader:has(.returnPractice) strong {
+    display: none;
+  }
+  .win .content .learnHub .learnHeader:has(.returnPractice) select {
+    max-width: 30%;
+  }
+}
+.win .content .learnHeader select {
+  position: relative;
+  z-index: 3;
+  max-width: 32%;
+  margin-left: 6px;
+  font-size: 12px;
+  background-color: var(--hover);
+  border-radius: 10px;
+  border: none;
+}
+.win .content .learnHeader .learnSearch {
+  min-width: 90px;
+}
+.win .content .learnHeader .learnSearch input {
+  width: clamp(84px, 13cqw, 172px);
+  min-width: 0;
+}
+.win .content .learnHeader .learnSearch button {
+  padding: 1px;
+  min-height: 18px;
+  color: var(--muted);
+}
+.learnHub .learnScroll {
+  padding-top: 8px;
+  min-height: 0;
+  scrollbar-gutter: stable;
+}
+.learnHub .learnBanner.intro {
+  background:
+    radial-gradient(ellipse at 75% 0, #5f97e8a8, transparent 64%),
+    radial-gradient(ellipse at 117% 98%, #9282eb, transparent 58%),
+    linear-gradient(110deg, #193875, #235dba);
+  min-height: 160px;
+  padding: 19px clamp(18px, 2.5cqw, 32px);
+}
+.learnHub .learnBanner.intro h2 {
+  font-size: clamp(20px, 2.2cqw, 25px);
+}
+.learnHub .learnBanner.intro button {
+  margin-top: 12px;
+}
+.learnHub .learnBanner.intro .graphArt {
+  width: min(39%, 235px);
+}
+.learnHub .intro small {
+  color: #ddedff;
+}
+.learnHub .intro button {
+  color: #1851ac;
+}
+.learnHub .intro button:hover:not(:disabled) {
+  background: #e8f4ff;
+}
+.learnHub .studySpotlight {
+  --cover: #64a9ff;
+  background:
+    radial-gradient(
+      ellipse 72% 155% at 3% -28%,
+      color-mix(in srgb, var(--cover) 19%, transparent),
+      transparent 98%
+    ),
+    linear-gradient(
+      110deg,
+      color-mix(in srgb, var(--sheet) 95%, #8db6fc),
+      color-mix(in srgb, var(--sheet) 88%, #aabafe)
+    );
+  border: 1px solid color-mix(in srgb, var(--ink) 6%, transparent);
+  border-radius: 21px;
+  overflow: hidden;
+  box-shadow:
+    0 4px 14px #28376a08,
+    inset 0 1px 1px #ffffff9c;
+}
+.dark .learnHub .studySpotlight {
+  box-shadow: inset 0 1px 1px #fff1;
+  border-color: #ffffff16;
+}
+.learnHub .studySpotlight[data-kind="lecture"] {
+  --cover: #ff8eb1;
+}
+.learnHub .studySpotlight[data-kind="notes"] {
+  --cover: #ffb632;
+}
+.learnHub .studySpotlight[data-kind="notebook"] {
+  --cover: #3fcfc1;
+}
+.learnHub .classModes {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 6%, transparent);
+  padding: 4px 8px;
+  background: color-mix(in srgb, var(--sheet) 39%, transparent);
+}
+.learnHub .classModes button {
+  position: relative;
+  flex: 1;
+  font-size: 13px;
+  height: 33px;
+  border-radius: 10px;
+  min-width: 0;
+  white-space: nowrap;
+  padding: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.learnHub .classModes button + button:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  height: 14px;
+  border-left: 1px solid var(--line);
+}
+.learnHub .classModes svg {
+  color: var(--blue);
+}
+.learnHub .classModes kbd {
+  font-weight: 500;
+  font-size: 11px;
+  font-family: inherit;
+  color: color-mix(in srgb, var(--ink) 58%, transparent);
+  margin-left: 3px;
+}
+.learnHub .studyEmblem {
+  display: flex;
+  flex: none;
+  margin-right: 1px;
+}
+@container (width < 850px) {
+  .learnHub .classModes kbd,
+  .learnHub .studyEmblem {
+    display: none;
+  }
+}
+@container (width < 490px) {
+  .learnHub .classModes button {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .learnHub .classModes button svg {
+    display: none;
+  }
+}
+.learnHub .studyResume {
+  min-height: 112px;
+  padding: 18px 24px;
+  gap: 20px;
+  color: var(--ink);
+  background: transparent;
+}
+.learnHub .studyResume > div {
+  max-width: none;
+  min-width: 0;
+  flex: 1;
+}
+.learnHub .studyResume h2 {
+  font-size: clamp(19px, 2cqw, 23px);
+  letter-spacing: -0.3px;
+  margin: 4px 0;
+  line-height: 1.35;
+}
+.learnHub .studyResume small {
+  font-size: 12px;
+  letter-spacing: 0.25px;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--ink) 68%, transparent);
+}
+.learnHub .studyResume p {
+  opacity: 1;
+  color: color-mix(in srgb, var(--ink) 68%, transparent);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.learnHub .studyResume button {
+  background: linear-gradient(180deg, #228bff, #086be4);
+  color: white;
+  box-shadow:
+    inset 0 1px 1px #fff4,
+    0 2px 4px #005ad228;
+  margin: 0;
+  flex: none;
+  height: 34px;
+}
+.learnHub .studyResume button:hover:not(:disabled) {
+  background: #0065df;
+}
+.learnHub .studyRing {
+  width: 54px;
+  height: 54px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--blue) var(--learnDone),
+    color-mix(in srgb, var(--blue) 14%, transparent) 0
+  );
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.studyRing b {
+  border-radius: 50%;
+  width: 47px;
+  height: 47px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--sheet) 89%, #b9cfff);
+  font-size: 12px;
+  color: var(--ink);
+}
+.learnHub .learnActions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0 18px;
+}
+.learnHub .learnActions button {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  border-radius: 13px;
+  background: transparent;
+  padding: 4px 8px;
+  gap: 7px;
+  height: 39px;
+}
+.learnHub .learnActions button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.learnHub .learnActions button svg {
+  width: 18px;
+  height: 18px;
+}
+.learnHub .learnActions button:first-child svg,
+.studyGlyph.lecture {
+  color: #eb5683;
+}
+.learnHub .learnActions button:nth-child(3) svg,
+.studyGlyph.notebook {
+  color: var(--learnColor);
+}
+.learnHub .learnRowHead {
+  padding-bottom: 9px;
+  gap: 4px;
+}
+.learnHub .learnRowHead h3 {
+  font-size: 16px;
+  white-space: nowrap;
+}
+.learnHub .learnRowHead button {
+  font-size: 13px;
+  gap: 5px;
+}
+.learnHub .learnRowHead button[aria-label="导入文件夹"] {
+  color: var(--muted);
+}
+.learnHub .studyFilters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 0 12px;
+}
+.studyFilters > div {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  background: var(--hover);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+}
+.learnHub .studyFilters button {
+  color: var(--muted);
+  font-size: 12px;
+  flex: none;
+  min-height: 24px;
+  padding: 3px 12px;
+  border-radius: 8px;
+}
+.learnHub .studyFilters > button {
+  padding: 6px;
+}
+.learnHub .studyFilters button[aria-pressed="true"] {
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow:
+    0 1px 3px #0002,
+    0 0 0 0.5px #0001;
+}
+.dark .learnHub .studyFilters button[aria-pressed="true"] {
+  background: #75757b;
+}
+.learnHub .learnRow {
+  border-top: 1px solid var(--line);
+  padding: 3px 0;
+}
+.learnHub .learnRow .learnFile {
+  padding: 6px 4px;
+  gap: 11px;
+  font-weight: 500;
+  font-size: 13.5px;
+  overflow: hidden;
+}
+.learnHub .learnRow > small {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  min-width: 64px;
+  text-align: right;
+  margin-right: 8px;
+}
+.learnHub .learnRow .ell {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  min-width: 0;
+}
+.learnHub .learnRow small {
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 400;
+}
+.learnHub .learnRow.learned .learnFile .ell {
+  color: var(--muted);
+}
+.learnHub .learnRow.learned .studyGlyph {
+  opacity: 0.7;
+}
+.learnHub .learnRow button:not(.learnFile) {
+  flex: none;
+}
+.learnHub .studyGlyph {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 33px;
+  height: 33px;
+  border-radius: 10px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.learnHub .studyGlyph svg {
+  width: 19px;
+  height: 19px;
+}
+.studyGlyph.notes {
+  color: #c38717;
+}
+.dark .studyGlyph.notes {
+  color: #ffbb47;
+}
+.studyGlyph.paper {
+  color: #e05f4a;
+}
+.studyGlyph.data {
+  color: #1aa675;
+}
+.studyGlyph.misc {
+  color: var(--muted);
+}
+.learnHub .learnCount {
+  font-size: 11.5px;
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.front .learnHub .selected .learnCount {
+  color: white;
+}
+.learnHub .learnNav.isDrop {
+  background: var(--tint);
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.learnHub .learnDrop {
+  position: absolute;
+  z-index: 5;
+  inset: var(--cap) 14px 14px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--bg) 77%, transparent);
+  backdrop-filter: blur(12px);
+  border: 2px dashed var(--blue);
+  border-radius: 18px;
+  color: var(--blue);
+  text-align: center;
+  font-size: 16px;
+}
+.learnDrop b {
+  max-width: 90%;
+  overflow-wrap: anywhere;
+}
+.learnHub .learnDrop svg {
+  width: 34px;
+  height: 34px;
+}
+.learnHub .studyMove {
+  background: var(--tint);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 11px;
+  margin-bottom: 8px;
+}
+.learnHub .studyMove button {
+  flex: none;
+  color: var(--blue);
+}
+.learnHub .learnLoad {
+  width: 100%;
+  color: var(--blue);
+  margin-top: 6px;
+}
+.learnHub .studySource {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+}
+.learnHub .studySource button:first-child {
+  min-width: 0;
+}
+.learnHub button.reviewReplay {
+  flex: none;
+  gap: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--blue);
+  background: var(--tint);
+  border-radius: 16px;
+  padding: 4px 9px;
+}
+.learnHub button.reviewReplay svg {
+  width: 13px;
+  height: 13px;
+}
+.studySource button:last-child {
+  flex: none;
+}
+.studyFlash > small {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 12px;
+}
+.studyGrade {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.learnHub .studyEdit {
+  gap: 12px;
+  align-items: stretch;
+  text-align: left;
+  padding: 24px;
+}
+.learnHub .studyEdit label {
+  display: grid;
+  gap: 6px;
+  font-weight: 500;
+}
+.learnHub .studyEdit .line {
+  justify-content: flex-end;
+}
+.win .content .learnHub .studyEdit :is(input, textarea) {
+  width: 100%;
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--soft);
+  font-size: 14px;
+  font-weight: 400;
+  resize: vertical;
+}
+.win .content .learnHub .studyEdit :is(input, textarea):focus {
+  outline: 2px solid var(--blue);
+}
+@container (width<910px) {
+  .learnHub .learnActions {
+    gap: 6px;
+  }
+  .learnHub .learnActions button {
+    padding-inline: 4px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .learnHub .studyResume {
+    gap: 11px;
+    padding: 14px 18px;
+  }
+  .learnHub .studyRing {
+    width: 54px;
+    height: 54px;
+    font-size: 12px;
+  }
+  .studyRing b {
+    width: 47px;
+    height: 47px;
+  }
+}
+@container (650px <= width < 765px) {
+  .learnHub .learnActions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .learnHub .studyRing {
+    display: none;
+  }
+}
+@container (width<650px) {
+  .learnHub .studyFlash {
+    padding: 20px 16px;
+    min-height: 240px;
+  }
+  .learnHub .learnHeader {
+    height: 45px;
+  }
+  .learnHub .learnHeader strong {
+    font-size: 15px;
+  }
+  .learnHub .learnRowHead button {
+    padding: 4px 5px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .learnHub .learnRowHead h3 {
+    font-size: 14px;
+  }
+  .learnHub .learnRow > small {
+    display: none;
+  }
+  .learnHub .learnRow button:not(.learnFile) {
+    padding-inline: 6px;
+  }
+}
+@container (width<550px) {
+  .learnHub .learnActions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 10px 0;
+  }
+  .learnHub .learnActions button {
+    height: 34px;
+    gap: 8px;
+  }
+  .learnHub .studyRing {
+    display: none;
+  }
+  .learnHub .learnBanner.intro {
+    min-height: 126px;
+    padding: 16px;
+  }
+  .learnHub .studyResume {
+    padding: 12px 16px;
+    min-height: 94px;
+    border-radius: 15px;
+  }
+  .learnHub .studyResume button {
+    padding: 6px 12px;
+  }
+  .learnHub .studyResume h2 {
+    font-size: 17px;
+  }
+  .learnHub .learnHeader {
+    gap: 3px;
+  }
+  .learnHub .learnHeader > button {
+    padding-inline: 5px;
+  }
+}
+@container (width<380px) {
+  .learnHub .learnHeader button[title="在文件中打开"] {
+    display: none;
+  }
+  .learnHub .studyFilters button {
+    padding-inline: 9px;
+  }
+  .learnHub .studyResume button svg {
+    display: none;
+  }
+  .learnHub .learnRowHead button:not([aria-label="导入文件夹"]) svg {
+    display: none;
+  }
+  .learnHub .studyFlash h2 {
+    font-size: 18px;
+  }
+}
+
+.nbDesk {
+  flex-direction: column;
+  background: var(--sheet);
+}
+.nbTop {
+  padding: 0 15px;
+  gap: 9px;
+}
+.nbTop > button:first-child {
+  color: var(--muted);
+}
+.nbTop .nbName {
+  font-size: 15px;
+  max-width: 47%;
+  justify-content: start;
+  min-width: 34px;
+}
+.nbTop > button:not(.nbName) {
+  flex: none;
+}
+.nbRead:focus {
+  outline: none;
+}
+@container (width < 540px) {
+  .nbTop .nbPython svg {
+    display: none;
+  }
+  .nbTop .nbName {
+    font-size: 13px;
+  }
+  .nbTop > button {
+    padding-inline: 4px;
+  }
+}
+.nbTop .nbPython {
+  background: var(--hover);
+  padding: 5px 10px;
+  font-size: 12px;
+  border-radius: 16px;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.nbPython i {
+  height: 8px;
+  width: 8px;
+  border-radius: 100%;
+  background: #efa837;
+}
+.nbPython .ok {
+  background: #23bc71;
+}
+.nbPython .busy {
+  background: var(--blue);
+  animation: nbPulse 1.2s infinite;
+}
+@keyframes nbPulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+.nbTools {
+  border-block: 1px solid var(--line);
+  padding: 7px 16px;
+  flex: none;
+  gap: 3px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: var(--soft);
+}
+.nbTools button {
+  flex: none;
+}
+.nbTools i {
+  width: 1px;
+  background: var(--line);
+  height: 19px;
+  margin: 0 6px;
+  flex: none;
+}
+.nbTools .nbRun {
+  background: var(--blue);
+  color: white;
+  gap: 6px;
+  padding: 3px 12px;
+  border-radius: 10px;
+}
+.nbTools .nbRun:hover:not(:disabled) {
+  background: #1587fc;
+}
+.nbTools .nbRun svg {
+  width: 13px;
+}
+.win .content .nbTools select {
+  width: 99px;
+  flex: none;
+  height: 29px;
+  font-size: 12px;
+  padding: 3px 6px;
+}
+.nbTools .nbAi {
+  color: var(--blue);
+}
+.nbScroll {
+  flex: 1;
+  overflow: auto;
+  scroll-padding: 14px;
+}
+.nbPage {
+  width: min(100%, 980px);
+  margin: 0 auto;
+  padding: 14px var(--learnPad) 60px 12px;
+}
+.nbCell {
+  display: flex;
+  align-items: start;
+  padding: 5px 0;
+  position: relative;
+}
+.nbCell .nbGutter {
+  width: clamp(41px, 6cqw, 64px);
+  flex: none;
+  text-align: center;
+  padding: 8px 0;
+  font:
+    12px/26px Consolas,
+    monospace;
+  color: var(--muted);
+}
+.nbCell .nbGutter button {
+  font: inherit;
+  color: inherit;
+  padding: 0 4px;
+  min-height: 26px;
+  min-width: 30px;
+}
+.nbGutter button svg,
+.nbCell:hover .nbGutter button span,
+.nbCell.current .nbGutter button span {
+  display: none;
+}
+.nbCell:is(:hover, .current) .nbGutter button svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+  color: var(--blue);
+}
+.nbGutter button:hover:not(:disabled) {
+  background: var(--tint);
+}
+.nbInner {
+  flex: 1;
+  min-width: 0;
+  border-radius: 13px;
+  border: 1px solid transparent;
+  overflow: hidden;
+}
+.nbCell.python .nbInner,
+.nbText {
+  background: color-mix(in srgb, var(--bg), var(--soft) 65%);
+  border-color: var(--line);
+}
+.nbCell.python .nbInner {
+  background: color-mix(in srgb, var(--bg), #889abc 7%);
+}
+.nbCell.current .nbInner {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px var(--tint);
+}
+.nbCell.running .nbInner {
+  border-color: #19ba90;
+  box-shadow: 0 0 0 2px #00c48825;
+}
+.nbRead {
+  padding: 8px 11px;
+  cursor: text;
+  user-select: text;
+}
+.nbRead .markdown {
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.nbRead .markdown > :first-child {
+  margin-top: 0;
+}
+.nbRead .markdown > :last-child {
+  margin-bottom: 0;
+}
+.nbRead .markdown h1 {
+  font-size: 24px;
+  line-height: 1.36;
+  margin-bottom: 8px;
+}
+.nbRead .markdown h2 {
+  font-size: 18px;
+  margin-bottom: 5px;
+}
+.nbRead .markdown p {
+  color: color-mix(in srgb, var(--ink) 77%, var(--muted));
+}
+.win .content .nbText {
+  display: block;
+  background: var(--bg);
+  padding: 14px;
+  width: 100%;
+  min-height: 82px;
+  field-sizing: content;
+  resize: vertical;
+  font:
+    14px/1.65 Consolas,
+    "Microsoft YaHei UI",
+    monospace;
+}
+.nbCell pre {
+  white-space: pre-wrap;
+  margin: 0;
+  font:
+    13px/1.65 Consolas,
+    "Microsoft YaHei UI",
+    monospace;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.nbOut {
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  padding: 6px 14px;
+}
+.nbOut > div {
+  overflow: auto;
+  max-height: 440px;
+  padding: 2px 4px 6px;
+  user-select: text;
+}
+.nbOut .nbFold {
+  color: var(--muted);
+  font-size: 11px;
+  padding: 1px 0;
+  min-height: 20px;
+}
+.nbOut .nbFold svg {
+  width: 13px;
+  height: 13px;
+}
+.nbFold em {
+  color: #dc852d;
+  font-style: normal;
+}
+.nbOut img {
+  display: block;
+  max-width: 100%;
+  max-height: 390px;
+  object-fit: contain;
+}
+.nbOut .nbError {
+  color: #de4648;
+}
+.nbOut .nbTable table {
+  margin: 6px 0;
+  font-size: 13px;
+  min-width: 40%;
+  border-collapse: collapse;
+}
+.nbTable :is(td, th) {
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+.nbTable th,
+.nbTable tr:nth-child(even) {
+  background: var(--soft);
+}
+.nbMore {
+  color: var(--muted);
+  margin: 8px 0 0 60px;
+}
+.nbDesk footer {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+  padding: 8px 22px;
+  display: flex;
+  gap: 10px;
+  background: var(--soft);
+}
+.nbNotice {
+  color: #d9972b;
+}
+@container (width >= 650px) {
+  .win[data-app="notebook"] > .title {
+    position: absolute;
+    inset: 0 0 auto;
+  }
+  .win[data-app="notebook"] > .title > :is(.icon, b, small) {
+    display: none;
+  }
+  .nbTop {
+    padding-left: 100px;
+  }
+  .win :is(.nbTop, .learnHeader) :is(button, label) {
+    position: relative;
+    z-index: 3;
+  }
+}
+@container (width < 940px) {
+  .nbTools button span {
+    display: none;
+  }
+  .nbTools {
+    gap: 2px;
+    padding-inline: 10px;
+  }
+  .nbTools button {
+    padding: 4px 6px;
+  }
+}
+@container (width < 830px) {
+  .nbTop button:first-child span,
+  .nbDesk footer span:last-child {
+    display: none;
+  }
+  .nbTools {
+    flex-wrap: wrap;
+  }
+  .nbPage {
+    padding-left: 0;
+  }
+  .learnSearch input {
+    max-width: 105px;
+  }
+  .learnActions {
+    gap: 5px;
+  }
+  .learnActions button {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .learnBanner > div {
+    max-width: 76%;
+  }
+}
+.learnHub.small aside {
+  display: none;
+}
+.learnHub.small.navOpen aside {
+  display: flex;
+  width: 100%;
+  background: var(--sheet);
+  padding-top: 10px;
+}
+.learnHub.small.navOpen section {
+  display: none;
+}
+@container (width < 510px) {
+  .learnActions {
+    flex-wrap: wrap;
+  }
+  .learnActions button {
+    min-width: 100px;
+  }
+  .graphArt {
+    opacity: 0.3;
+  }
+  .learnBanner > div {
+    max-width: 100%;
+  }
+  .nbTop {
+    padding-inline: 6px;
+    gap: 2px;
+  }
+  .nbTop .nbPython {
+    font-size: 11px;
+    gap: 3px;
+  }
+  .learnHub .learnHeader .learnSearch input {
+    max-width: 68px;
+  }
+}

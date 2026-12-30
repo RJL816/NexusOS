@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <title>计算机组成 · 指令执行</title>
+  <style>
+    video {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: #0d1933;
+      object-fit: contain;
+    }
+  </style>
+  <video autoplay muted playsinline></video>
+  <script>
+    // A local, original lesson frame sent through the browser's real video
+    // pipeline. Only the timestamp is fixed because live streams have no end.
+    const sample = document.querySelector("video");
+    Object.defineProperties(sample, {
+      duration: { value: 1600 },
+      currentTime: { value: 95, writable: true },
+    });
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    const ink = "#f5f8ff",
+      sub = "#a5b8d4";
+    const colors = ["#79baff", "#72e0cc", "#c7a2ff"];
+    function label(
+      text,
+      x,
+      y,
+      size,
+      color = ink,
+      weight = 500,
+      align = "left",
+    ) {
+      ctx.font = weight + " " + size + 'px "Segoe UI","Microsoft YaHei"';
+      ctx.fillStyle = color;
+      ctx.textAlign = align;
+      ctx.fillText(text, x, y);
+    }
+    function block(x, y, w, h, color, radius = 4) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, radius);
+      ctx.fill();
+    }
+    function renderSample(w, h) {
+      const factor = Math.ceil(1260 / Math.max(w, h));
+      canvas.width = w * factor;
+      canvas.height = h * factor;
+      const s = Math.min(canvas.width / 1600, canvas.height / 900);
+      ctx.setTransform(
+        s,
+        0,
+        0,
+        s,
+        (canvas.width - 1600 * s) / 2,
+        (canvas.height - 900 * s) / 2,
+      );
+      const bg = ctx.createLinearGradient(0, 900, 1600, 0);
+      bg.addColorStop(0, "#0e1930");
+      bg.addColorStop(1, "#1e3657");
+      block(-4000, -4000, 10000, 10000, bg);
+      for (let i = 0; i < 16; i++)
+        for (let j = 0; j < 7; j++)
+          block(1143 + i * 25, 56 + j * 25, 4, 4, "#b7d9ff36", 2);
+      block(91, 76, 44, 6, colors[0]);
+      label("计算机组成原理     /     03   指令系统", 160, 89, 30, sub);
+      label("执行一条指令需要几个时钟周期？", 86, 225, 70, ink, 650);
+      label(
+        "观察三条依次执行的指令，计算每条指令平均占用的时钟周期数。",
+        92,
+        301,
+        33,
+        sub,
+      );
+      for (let i = 0; i <= 12; i++) {
+        const x = 92 + i * 118;
+        block(x, 378, 2, 223, "#c7def12b");
+        label(i + "", x, 650, 27, sub, 500, "center");
+        if (i < 12) {
+          block(x, 381, 59, 3, ink);
+          block(x, 381, 3, 57, ink);
+          block(x + 59, 381, 3, 57, ink);
+          block(x + 59, 435, 59, 3, ink);
+        }
+      }
+      let index = 0;
+      [3, 5, 4].forEach((duration, j) => {
+        const color = colors[j];
+        const x = 92 + index * 118;
+        const w = duration * 118;
+        block(x + 4, 485, w - 8, 107, color + "25", 12);
+        block(x + 4, 484, w - 8, 6, color, 3);
+        label(
+          "指令 " + "ABC"[j] + "    " + duration + " 周期",
+          x + w / 2,
+          553,
+          34,
+          color,
+          650,
+          "center",
+        );
+        index += duration;
+      });
+      block(92, 723, 1416, 1, "#789ac467");
+      label("平均 CPI", 92, 811, 36, colors[0], 650);
+      label("=    总时钟周期数  ÷  指令条数", 290, 811, 36);
+      label("03  /  12", 1504, 811, 29, sub, 500, "right");
+      sample.srcObject?.getTracks().forEach((t) => t.stop());
+      sample.srcObject = canvas.captureStream(1);
+      sample.srcObject.getVideoTracks()[0].requestFrame();
+    }
+    renderSample(16, 9);
+  </script>
+</html>

@@ -1,0 +1,565 @@
+.win .courseNotes {
+  --note-accent: #a36304;
+  --note-margin: clamp(18px, 3.1cqw, 42px);
+  position: relative;
+}
+.dark .win .courseNotes {
+  --note-accent: #ffcc66;
+}
+.courseNotes :is(.noteCreate, .noteSearch, .noteGroup) {
+  flex-shrink: 0;
+  margin-inline: 4px;
+}
+.courseNotes .noteCreate {
+  background: var(--bg);
+  border-radius: 13px;
+  box-shadow: var(--raised);
+  gap: 0;
+  padding: 3px;
+}
+.win .courseNotes .noteCreate .btn {
+  border-radius: 10px;
+  height: 29px;
+}
+.win .courseNotes .noteCreate .flex {
+  flex: 1;
+  font-weight: 550;
+  gap: 8px;
+}
+.courseNotes .noteCreate svg,
+.courseNotes .record svg {
+  color: var(--note-accent);
+}
+.courseNotes .noteCreate .btn + .btn::before {
+  content: "";
+  width: 1px;
+  height: 15px;
+  margin-left: -8px;
+  background: var(--line);
+}
+.courseNotes .noteSearch {
+  margin-top: 9px;
+  background: var(--hover);
+  color: var(--muted);
+  padding-inline: 9px 3px;
+  border-radius: 10px;
+  gap: 5px;
+}
+.courseNotes .noteSearch:focus-within {
+  box-shadow: 0 0 0 2px #1686ff66;
+}
+.win .content .courseNotes .side .noteSearch input:not(.docTitle) {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  margin: 0;
+  color: var(--ink);
+  padding: 0;
+  flex: 1;
+}
+.courseNotes .noteSearch .btn:has(svg:only-child) {
+  padding: 4px;
+}
+.courseNotes .noteGroup {
+  margin-block: 15px 3px;
+  padding-inline: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+}
+.win .content .courseNotes .side .record {
+  gap: 3px;
+  padding: 11px 13px;
+}
+.courseNotes .record b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.courseNotes .record small {
+  opacity: 0.95;
+}
+.courseNotes .noteStamp {
+  margin-top: 2px;
+  font-size: 11px;
+}
+.courseNotes .noteStamp span {
+  font-weight: 500;
+}
+.win .courseNotes .notePage .noteBar > .btn {
+  box-shadow: none;
+  background: transparent;
+  border-radius: 10px;
+  width: 31px;
+}
+.win .courseNotes .notePage .noteBar > .btn:hover {
+  background: var(--hover);
+}
+.win .courseNotes .notePage .noteBar > .noteLearn {
+  width: auto;
+  color: var(--note-accent);
+  font-weight: 550;
+  background: color-mix(in srgb, #ffc444 14%, transparent);
+  border-radius: 15px;
+}
+.courseNotes .noteHeading {
+  padding: 11px calc(var(--note-margin) - 5px) 8px var(--note-margin);
+  gap: 2px;
+}
+.win .content .courseNotes .noteHeading .docTitle {
+  padding: 0;
+  height: 37px;
+  box-shadow: none;
+  caret-color: var(--note-accent);
+}
+.win .courseNotes .noteHeading .btn {
+  color: var(--muted);
+}
+.win .courseNotes .noteHeading .btn[aria-pressed="true"],
+.courseNotes .noteTags .btn {
+  color: var(--note-accent);
+}
+.courseNotes .noteTags {
+  padding: 0 var(--note-margin) 8px;
+  flex-shrink: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 5px;
+}
+.courseNotes .noteTags .btn {
+  height: 23px;
+  font-size: 12px;
+  max-width: 185px;
+  padding-inline: 7px;
+  background: color-mix(in srgb, #f5b42a 13%, transparent);
+}
+.courseNotes .noteTags .btn:has(svg) {
+  color: var(--muted);
+  background: var(--soft);
+}
+.courseNotes .noteTags svg {
+  width: 13px;
+}
+.win .courseNotes .notePage .format {
+  padding: 0 calc(var(--note-margin) - 8px) 6px;
+  gap: 1px;
+  flex: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.win .courseNotes .format .btn {
+  border-radius: 8px;
+}
+.courseNotes .insertPython {
+  font-size: 12px;
+}
+.win .courseNotes .noteBody :is(.write, .read) {
+  padding: 9px var(--note-margin) 42px;
+  line-height: 1.86;
+  tab-size: 4;
+  caret-color: var(--note-accent);
+}
+.win .courseNotes .noteBody .read:only-child,
+.win .courseNotes .noteBody .write[hidden] + .read {
+  border-left: none;
+}
+.courseNotes .noteFind {
+  margin: 2px var(--note-margin) 5px;
+  padding: 2px 4px 2px 9px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--soft);
+  color: var(--muted);
+  gap: 3px;
+  flex: none;
+}
+.courseNotes .noteFind:focus-within {
+  border-color: var(--note-accent);
+}
+.win .content .courseNotes .noteFind input:not(.docTitle) {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  height: 26px;
+  color: var(--ink);
+  background: transparent;
+  padding: 2px 5px;
+  box-shadow: none;
+  border: none;
+}
+.courseNotes .noteFind small {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  margin-inline: 2px;
+}
+.win .courseNotes .noteFind .btn:has(svg:only-child) {
+  width: 25px;
+  height: 25px;
+  min-height: 25px;
+  padding: 3px;
+  border-radius: 7px;
+}
+.courseNotes .noteFind .btn svg {
+  width: 15px;
+}
+.courseNotes .noteFind:focus-within + .noteBody textarea.write {
+  background: var(--find-mark, transparent);
+}
+.courseNotes .noteBody .write::selection {
+  background-color: color-mix(in srgb, #ffbc2e 40%, transparent);
+}
+.courseNotes .markdown > :first-child {
+  margin-top: 0;
+}
+.courseNotes .markdown :is(h1, h2, h3, h4, h5, h6) {
+  line-height: 1.45;
+  font-weight: 620;
+  margin-bottom: 10px;
+}
+.courseNotes .markdown :is(ol, ul) {
+  padding-left: 1.5em;
+}
+.courseNotes .markdown :is(li, p) {
+  margin-bottom: 5px;
+}
+.courseNotes .markdown li::marker {
+  color: var(--note-accent);
+}
+.courseNotes .markdown pre {
+  padding: 12px 15px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  line-height: 1.6;
+  overflow-x: auto;
+}
+.courseNotes .markdown pre code {
+  white-space: pre;
+  font:
+    13px/1.65 Consolas,
+    monospace;
+  padding: 0;
+}
+.courseNotes .markdown blockquote {
+  padding: 9px 14px;
+  margin: 12px 0;
+  border-color: #e8b241;
+  background: color-mix(in srgb, #ffcb4d 10%, transparent);
+  border-radius: 0 8px 8px 0;
+}
+.courseNotes .markdown table {
+  width: 100%;
+  text-align: left;
+}
+.courseNotes .markdown th {
+  background: var(--soft);
+}
+.win .courseNotes .noteFoot {
+  justify-content: space-between;
+  min-height: 38px;
+  padding: 3px var(--note-margin);
+  gap: 8px;
+}
+.win .courseNotes .noteFoot:has(.btn) {
+  justify-content: center;
+  color: var(--note-accent);
+  background: color-mix(in srgb, #ffcb4d 8%, transparent);
+}
+.courseNotes .noteFoot span.line {
+  gap: 4px;
+}
+.win .courseNotes .noteFoot .btn.notePractice {
+  background: color-mix(in srgb, #ffbc2e 18%, transparent);
+  border-radius: 100px;
+  padding-block: 4px;
+  gap: 4px;
+}
+.win .courseNotes .noteFoot .btn.notePractice:hover {
+  background: color-mix(in srgb, #ffbc2e 28%, transparent);
+}
+.courseNotes .noteShade {
+  position: absolute;
+  inset: 0;
+  z-index: 23;
+}
+.courseNotes .noteContext {
+  display: contents;
+}
+.win .courseNotes .notePage .noteBar > .noteCompactFormat,
+.win .courseNotes .notePopover > .noteBoardCompact {
+  display: none;
+}
+
+/* Use the traffic-light row as a toolbar, keeping the editor in view. */
+.win[data-class-pane="notes"] {
+  --cap: 40px;
+}
+.win[data-class-pane="notes"] > .title {
+  position: absolute;
+  inset: 0 0 auto;
+  padding: 0 13px;
+  height: 40px;
+  background: transparent;
+  border: 0;
+}
+.win[data-class-pane="notes"] > .title > :is(.icon, b, small) {
+  display: none;
+}
+.win[data-class-pane="notes"] .courseNotes {
+  --note-margin: 14px;
+}
+.win[data-class-pane="notes"] .courseNotes .notePage .noteBar {
+  min-height: 40px;
+  height: 40px;
+  padding: 4px 9px 4px 87px;
+  flex: none;
+  gap: 4px;
+  border: 0;
+}
+.win[data-class-pane="notes"] .courseNotes .noteBar :is(button, .noteModes) {
+  position: relative;
+  z-index: 3;
+}
+.win[data-class-pane="notes"]
+  .courseNotes
+  .notePage
+  .noteBar
+  > .btn:not(.noteLearn) {
+  width: 28px;
+  min-width: 0;
+  height: 27px;
+  padding: 3px;
+}
+.win[data-class-pane="notes"]
+  .courseNotes
+  .notePage
+  .noteBar
+  > .noteCompactFormat {
+  display: inline-flex;
+  font:
+    600 15px/1 "Segoe UI",
+    sans-serif;
+  letter-spacing: -0.4px;
+}
+.win[data-class-pane="notes"]
+  .courseNotes
+  .notePage
+  .noteBar
+  > .noteCompactFormat[aria-expanded="true"] {
+  background: color-mix(in srgb, #ffbc2e 17%, transparent);
+  color: var(--note-accent);
+}
+.win[data-class-pane="notes"] .courseNotes .notePage .noteBar > .btn.noteBoard {
+  display: none;
+}
+.win[data-class-pane="notes"] .courseNotes .notePopover > .noteBoardCompact {
+  display: flex;
+}
+.win[data-class-pane="notes"] .notePage .noteContext {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+  padding: 0 var(--note-margin) 4px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.win[data-class-pane="notes"] .noteContext .noteHeading {
+  min-width: 0;
+  padding: 0;
+  flex: 1;
+}
+.win[data-class-pane="notes"] .content .noteContext .noteHeading .docTitle {
+  min-width: 0;
+  height: 30px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.win[data-class-pane="notes"] .noteHeading .btn {
+  width: 24px;
+  min-width: 0;
+  height: 24px;
+  padding: 2px;
+}
+.win[data-class-pane="notes"] .noteContext .lecLinks {
+  max-width: 48%;
+  padding: 0;
+  flex-wrap: nowrap;
+  scrollbar-width: none;
+}
+.win[data-class-pane="notes"] .noteContext .lecLinks button {
+  flex: none;
+  min-height: 23px;
+  border-radius: 9px;
+}
+.win[data-class-pane="notes"]
+  .courseNotes:not(.toolsShown)
+  .notePage
+  :is(.noteTags, .format) {
+  display: none;
+}
+.win[data-class-pane="notes"] .notePage .noteTags {
+  order: 2;
+  width: 100%;
+  padding: 0;
+}
+.win[data-class-pane="notes"] .courseNotes .notePage .format {
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.win[data-class-pane="notes"] .notePage .format .btn {
+  padding: 3px;
+  min-height: 25px;
+  height: 25px;
+  min-width: 28px;
+}
+.win[data-class-pane="notes"] .courseNotes .noteFoot {
+  min-height: 26px;
+  font-size: 11px;
+  padding: 2px 12px;
+  gap: 4px;
+}
+.win[data-class-pane="notes"]
+  .courseNotes:is(.toolsShown, :has(.noteFind))
+  .noteFoot:not(:has(.btn)) {
+  display: none;
+}
+.win[data-class-pane="notes"] .noteFoot .btn {
+  min-height: 24px;
+  font-size: 12px;
+  padding: 3px 5px;
+}
+.win[data-class-pane="notes"] .courseNotes .noteBody :is(.write, .read) {
+  line-height: 1.63;
+  padding-block: 7px 18px;
+  font-size: 14px;
+}
+.win[data-class-pane="notes"] .courseNotes .noteFind {
+  margin-block: 3px;
+}
+@container (width < 380px) {
+  .win[data-class-pane="notes"] .courseNotes .notePage .noteBar {
+    gap: 2px;
+    padding-right: 5px;
+    padding-left: 81px;
+  }
+  .win[data-class-pane="notes"] .courseNotes .notePage .noteModes .btn {
+    padding-inline: 5px;
+  }
+}
+.courseNotes .notePopover {
+  position: absolute;
+  top: 48px;
+  right: 12px;
+  z-index: 24;
+  padding: 6px;
+  width: min(245px, 92%);
+  max-height: calc(100% - 62px);
+  overflow-y: auto;
+  border: 1px solid var(--stroke);
+  border-radius: 17px;
+  background: color-mix(in srgb, var(--bg) 87%, transparent);
+  backdrop-filter: blur(34px) saturate(160%);
+  box-shadow:
+    0 10px 36px #0b15272b,
+    var(--raised);
+  font-size: 13px;
+}
+.courseNotes .notePopover > :is(b, small) {
+  display: block;
+  padding: 5px 10px;
+}
+.courseNotes .notePopover > .btn,
+.courseNotes .noteSection,
+.courseNotes .templateChoice {
+  width: 100%;
+  justify-content: flex-start;
+  border-radius: 10px;
+  min-height: 34px;
+  text-align: left;
+  padding: 6px 10px;
+  gap: 10px;
+}
+.courseNotes .notePopover hr {
+  border: none;
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--line);
+}
+.courseNotes :is(.noteSection, .templateChoice):hover {
+  background: var(--hover);
+}
+.courseNotes .templateChoice {
+  font-weight: 550;
+  padding-block: 10px;
+}
+.courseNotes .templateChoice span {
+  white-space: normal;
+}
+.courseNotes .templateChoice small {
+  display: block;
+  font-weight: 400;
+  margin-top: 3px;
+}
+.courseNotes .templateChoice svg {
+  color: var(--note-accent);
+}
+.courseNotes .note-outline {
+  width: min(290px, 92%);
+}
+.courseNotes .note-templates {
+  width: min(272px, 92%);
+  top: 92px;
+  max-height: calc(100% - 102px);
+  left: 13px;
+}
+.courseNotes .note-tags,
+.courseNotes .note-card {
+  width: min(390px, 92%);
+  padding: 17px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-height: 92%;
+}
+.courseNotes .noteShade:has(+ :is(.note-card, .note-tags)) {
+  background: #0b152724;
+}
+.courseNotes .notePopover :is(form, label) {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.courseNotes .notePopover label {
+  gap: 4px;
+  font-size: 12px;
+}
+.courseNotes .notePopover textarea {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
+  font-size: 13px;
+  line-height: 1.65;
+  padding: 7px 10px;
+}
+.courseNotes .notePopover textarea:focus {
+  border-color: var(--blue);
+}
+@container (width < 650px) {
+  .win .courseNotes .noteHeading {
+    padding-block: 5px;
+  }
+  .win .courseNotes .notePage .noteBar {
+    padding-inline: 9px;
+    gap: 4px;
+  }
+  .win .courseNotes .notePage .noteBar > .btn:not(.noteLearn) {
+    width: 28px;
+  }
+  .win .courseNotes .noteFoot {
+    padding-inline: 7px;
+    gap: 0;
+  }
+  .win .courseNotes .format .btn:has(svg:only-child),
+  .win .courseNotes .noteFoot .btn {
+    padding-inline: 6px;
+  }
+}

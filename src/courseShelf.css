@@ -1,0 +1,497 @@
+.win .content .lecHome .lecCatalog .lecField input,
+.win .content .lecHome .lecCatalog .lecFields input {
+  height: 40px;
+  padding-block: 8px;
+  border: 0;
+}
+.win .content .lecWork .dirSearch input {
+  height: 28px;
+  box-shadow: none;
+  border: none;
+}
+.lecHome .lecCatalog {
+  padding: clamp(22px, 4.5cqw, 60px);
+  gap: clamp(20px, 4.2cqw, 56px);
+  grid-template-columns: 1.17fr 1fr;
+}
+.lecHome .lecCatalog .lecHeading {
+  margin-bottom: 19px;
+}
+.lecHome .lecHeading h2 {
+  font-size: 21px;
+}
+.lecHome .lecHeading p,
+.lecHome .lecEmpty p,
+.shelfHelp p {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.lecHome .lecCatalog label {
+  margin-top: 19px;
+}
+.lecHome .shelfModes {
+  display: flex;
+  background: var(--hover);
+  border-radius: 12px;
+  gap: 3px;
+  padding: 3px;
+}
+.lecHome .shelfModes button {
+  flex: 1;
+  font-size: 13px;
+}
+.lecHome .shelfModes [aria-pressed="true"] {
+  background: var(--bg);
+  font-weight: 550;
+  box-shadow: var(--raised);
+}
+.lecHome .lecCatalog textarea.batchLinks {
+  width: 100%;
+  padding: 11px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.7;
+  resize: vertical;
+}
+.lecHome .shelfStatus {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 11px;
+  line-height: 1.6;
+}
+.lecHome .lecJoin {
+  margin-top: 20px;
+  justify-content: flex-end;
+}
+.lecHome .lecJoin button.lecBlue {
+  color: var(--blue);
+  background: none;
+}
+.lecHome .lecJoin button.lecBlue:hover:not(:disabled) {
+  background: var(--tint);
+}
+.lecHome .shelfSubmit,
+.lecPlayer .emptyDir button {
+  background: var(--blue);
+  padding: 9px 17px;
+  color: white;
+  font-weight: 550;
+  font-size: 14px;
+  border-radius: 18px;
+}
+.lecHome .shelfSubmit:hover:not(:disabled),
+.lecPlayer .emptyDir button:hover:not(:disabled) {
+  background: #128dff;
+}
+.lecHome .shelfSet,
+.lecPlayer .lecNav,
+.shelfHelp,
+.lecDifferent,
+.lecDirectory
+  :is(.dirInfo, .dirSearch, .dirPaging, .dirBottom, .dirBottom label) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.shelfSet > .lecRecent {
+  flex: 1;
+  min-width: 0;
+}
+.shelfSet > button:last-child {
+  color: var(--muted);
+  opacity: 0.45;
+}
+.shelfSet > button:last-child:is(:hover, :focus-visible) {
+  opacity: 1;
+  color: var(--lecHot);
+}
+.lecHome .lecRecent .flex {
+  min-width: 0;
+}
+.lecHome .lecRecent > svg {
+  height: 15px;
+  width: 15px;
+  color: var(--blue);
+  flex: none;
+}
+.lecHome .lecRecent small {
+  text-align: left;
+}
+.lecHome .lecEmpty {
+  padding: 44px 8px;
+}
+.shelfHelp {
+  gap: 12px;
+  padding: 18px 6px;
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  align-items: start;
+}
+.shelfHelp b {
+  font-size: 13px;
+  font-weight: 550;
+}
+.shelfHelp p {
+  margin: 6px 0;
+}
+.shelfHelp svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  opacity: 0.6;
+}
+.lecPlayer .lecLogin {
+  color: var(--muted);
+  font-size: 13px;
+}
+.lecDirectory {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.dirInfo {
+  padding: 5px 17px 10px;
+}
+.dirInfo .flex,
+.dirEpisode .flex {
+  min-width: 0;
+}
+.dirInfo b,
+.dirInfo small,
+.dirEpisode b,
+.dirEpisode small {
+  display: block;
+}
+.dirInfo b {
+  font-size: 14px;
+}
+.dirInfo small,
+.dirEpisode small {
+  color: var(--muted);
+  margin-top: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.dirInfo button {
+  color: var(--muted);
+}
+.lecDirectory .dirSearch {
+  padding: 1px 9px 1px 11px;
+  background: var(--soft);
+  border-radius: 10px;
+  margin: 0 15px 10px;
+}
+.lecDirectory .dirSearch:focus-within {
+  box-shadow: 0 0 0 2px var(--blue);
+}
+.dirSearch kbd {
+  color: var(--muted);
+  font-size: 11px;
+  font-family: inherit;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.win .content .lecDirectory .dirSearch input:focus {
+  outline: none;
+  box-shadow: none;
+}
+.lecDirectory button.dirEpisode:focus-visible {
+  outline-offset: -2px;
+}
+.dirSearch svg {
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+}
+.win .content .dirSearch input {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  font-size: 13px;
+  flex: 1;
+  min-width: 0;
+  padding: 6px 4px;
+}
+.lecDirectory .dirSearch button {
+  padding-inline: 5px;
+  color: var(--blue);
+  font-size: 12px;
+}
+.dirEpisodes {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 9px;
+  overscroll-behavior: contain;
+}
+.dirEpisodes h4 {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 12px;
+}
+.lecDirectory button.dirEpisode {
+  width: 100%;
+  text-align: left;
+  justify-content: start;
+  gap: 11px;
+  padding: 10px;
+  white-space: normal;
+  line-height: 1.4;
+}
+.dirEpisode > span {
+  flex: none;
+  width: 27px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.dirEpisode b {
+  font-size: 13px;
+  font-weight: 500;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.dirEpisode svg {
+  width: 15px;
+  height: 15px;
+}
+.lecPlayer .lecDirectory .dirEpisode[aria-current="true"] {
+  color: var(--blue);
+  background: var(--tint);
+}
+.dirEpisode[aria-current="true"] :is(span, small) {
+  color: inherit;
+}
+.dirEpisode[aria-current="true"] b {
+  font-weight: 600;
+}
+.dirPaging {
+  justify-content: center;
+  padding: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.dirBottom {
+  justify-content: space-between;
+  font-size: 12px;
+  border-top: 1px solid var(--line);
+  padding: 6px 15px 6px 9px;
+}
+.dirBottom button[aria-pressed="true"] {
+  color: #17a571;
+}
+.dirBottom label {
+  cursor: pointer;
+}
+.dirFoot {
+  flex: none;
+}
+.win .content .dirBottom input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--blue);
+  margin: 0;
+  appearance: auto;
+}
+.lecDirectory .lecWarn {
+  font-size: 12px;
+  padding: 4px 14px;
+  margin: 0;
+}
+.lecDirectory button {
+  flex: none;
+}
+.lecPlayer .lecTabs > div button {
+  white-space: nowrap;
+  font-size: 13px;
+  padding: 4px 6px;
+}
+.lecPlayer .lecTabs > div button:last-child {
+  flex: 1.2;
+}
+.lecPlayer .lecMedia {
+  position: relative;
+}
+.lecSurface {
+  overflow: hidden;
+}
+.lecDifferent {
+  color: white;
+  font-size: 12px;
+  padding: 7px 10px;
+  background: #292b33;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.lecDifferent button {
+  background: #ffffff22;
+}
+.courseSpin {
+  animation: courseSpin 1s linear infinite;
+}
+@keyframes courseSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@container (width < 1110px) {
+  .lecPlayer .lecLogin span {
+    display: none;
+  }
+}
+@container (width < 960px) {
+  .lecHome .lecCatalog {
+    padding: 22px;
+    gap: 24px;
+  }
+}
+@container (width < 800px) {
+  .lecHome .lecCatalog {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+}
+@container (width < 720px) {
+  .lecTitle .lecLogin span {
+    display: none;
+  }
+  .lecDirectory .dirInfo {
+    padding: 0 12px 5px;
+  }
+  .dirInfo b {
+    font-size: 12px;
+  }
+  .dirInfo small,
+  .dirEpisode small {
+    margin: 0;
+    font-size: 11px;
+  }
+  .lecDirectory .dirSearch {
+    margin: 0 10px 3px;
+  }
+  .lecDirectory button.dirEpisode {
+    padding: 6px;
+  }
+  .lecDirectory .dirBottom {
+    padding-block: 0;
+  }
+  .dirEpisode b {
+    font-size: 12px;
+    -webkit-line-clamp: 1;
+  }
+  .lecPlayer .lecDirectory {
+    position: relative;
+  }
+  .lecDirectory .dirPaging {
+    padding: 0;
+  }
+  .lecHome .lecCatalog label {
+    margin-top: 14px;
+  }
+}
+@container (width < 520px) {
+  .lecPlayer .lecTitle > .lecPart {
+    padding-inline: 5px;
+  }
+  .lecPlayer .lecTitle .lecName {
+    min-width: 15px;
+  }
+  .lecHome .lecCatalog form {
+    padding: 17px;
+  }
+  .lecHome .shelfModes button {
+    padding: 4px 2px;
+    font-size: 12px;
+  }
+}
+
+/* A split lesson can be both narrow and short. Keep the footer on one line
+   and give the remaining space to the visible episodes. */
+.win[data-app="lecture"] {
+  container: lecture-window / size;
+}
+@container lecture-window (height < 375px) or ((height < 657px) and (width < 720px)) {
+  .lecPlayer .lecDirectory .dirInfo {
+    display: none;
+  }
+  .lecPlayer .lecDirectory .dirFoot:has(.dirPaging) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-inline: 6px 12px;
+    border-top: 1px solid var(--line);
+  }
+  .lecDirectory .dirFoot:has(.dirPaging) .dirBottom {
+    display: contents;
+  }
+  .lecDirectory .dirBottom button {
+    order: -1;
+    padding-inline: 5px;
+  }
+  .lecDirectory .dirPaging {
+    gap: 2px;
+    font-size: 11px;
+    padding: 0;
+  }
+  .lecDirectory .dirPaging button {
+    padding-inline: 3px;
+  }
+  .lecDirectory .dirBottom label {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .lecDirectory .dirEpisode .flex {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .lecDirectory .dirEpisode b {
+    flex: 1;
+    min-width: 0;
+    -webkit-line-clamp: 1;
+  }
+  .lecDirectory .dirEpisode small {
+    flex: none;
+    margin: 0;
+    font-size: 11px;
+  }
+  .lecDirectory button.dirEpisode {
+    padding: 6px;
+  }
+  .lecDirectory .dirSearch {
+    margin-bottom: 4px;
+  }
+  .lecPlayer .lecTabs {
+    padding-block: 4px;
+  }
+  .lecDirectory .lecWarn {
+    max-height: 34px;
+    overflow: auto;
+  }
+}
+@container lecture-window (height < 380px) and (width < 720px) {
+  .lecPlayer .lecTabs {
+    padding-block: 1px;
+  }
+  .lecDirectory .dirSearch {
+    margin-block: 0 1px;
+  }
+  .lecDirectory .dirSearch button,
+  .lecPlayer .dirPaging button,
+  .lecPlayer .dirBottom button {
+    min-height: 24px;
+    padding-block: 2px;
+  }
+}

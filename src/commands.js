@@ -1,0 +1,212 @@
+import {
+  S,
+  config,
+  active,
+  windowPatch,
+  results,
+  recentSuggestions,
+  ui,
+  show,
+  task,
+  toast,
+  day,
+  add,
+  create,
+  openFile,
+  overlay,
+} from "./model";
+
+import { parseCourse } from "./videoDirectory";
+function quickActions(word) {
+  const toggle = (key) => {
+    config({ [key]: !S.cfg[key] });
+    ui({ overlay: "" });
+  };
+  const win = S.wins.find((w) => w.id === active());
+  const place = (tile, max = false) => {
+    windowPatch(win.id, { tile, max });
+    ui({ overlay: "" });
+  };
+  const cmds = [
+    ["打开 B 站课程", "lecture", "哔哩哔哩 · bilibili", () => show("lecture")],
+    ["窗口总览", "files", "桌面空间 · Ctrl ↑", () => overlay("overview")],
+    [
+      "新建 Python 笔记本",
+      "notebook",
+      "Jupyter · Ctrl Shift N",
+      () => create("notebook"),
+    ],
+    [
+      "复习卡",
+      "notebook",
+      "学习中心 · 复习今日到期卡片",
+      () => show("notebook", "", { section: "review" }),
+    ],
+    [
+      "设置 AI 模型",
+      "settings",
+      "GLM · DeepSeek · 自定义 API",
+      () => show("settings", "", { page: 1 }),
+    ],
+    ["今日待办", "tasks", "添加与完成任务", () => overlay("agenda")],
+    ["开始专注", "tasks", "计时器", () => overlay("focus")],
+    [
+      "新建对话",
+      "ai",
+      "Nexus AI",
+      () =>
+        show("ai", "", {
+          stamp: Date.now(),
+          draft: "",
+          context: "",
+          refId: "",
+          newChat: crypto.randomUUID(),
+        }),
+    ],
+    ["打开控制中心", "settings", "外观与桌面组件", () => overlay("control")],
+    [
+      S.cfg.dark ? "切换到浅色模式" : "切换到深色模式",
+      "settings",
+      "窗口外观",
+      () => toggle("dark"),
+    ],
+    [
+      S.cfg.hideFiles ? "显示桌面文件" : "隐藏桌面文件",
+      "files",
+      "桌面整理",
+      () => toggle("hideFiles"),
+    ],
+    [
+      "更换壁纸",
+      "settings",
+      "桌面与外观",
+      () => show("settings", "", { page: 0 }),
+    ],
+    [
+      "备份与恢复",
+      "files",
+      "数据与应用",
+      () => show("settings", "", { page: 2 }),
+    ],
+    ["应用启动台", "launch", "所有应用", () => overlay("launch")],
+    ...(win
+      ? [
+          ["平铺到左侧", "files", "当前窗口", () => place("left")],
+          ["平铺到右侧", "files", "当前窗口", () => place("right")],
+          ["最大化", "files", "当前窗口", () => place(null, true)],
+          ["窗口总览", "files", "所有窗口", () => overlay("overview")],
+        ]
+      : []),
+  ];
+  return cmds
+    .filter(([name, id, sub]) => (name + id + sub).toLowerCase().includes(word))
+    .map(([name, id, sub, click]) => ({ name, id, sub, click }));
+}
+// Arithmetic only. The search field never evaluates JavaScript.
+export function calculate(input) {
+  const s = input
+    .replaceAll("×", "*")
+    .replaceAll("÷", "/")
+    .replaceAll("−", "-")
+    .trim();
+  if (s.length > 140 || !/^[\d\s.()+*/-]+$/.test(s) || !/[+*/-]/.test(s))
+    return;
+  const tokens = s.match(/\d+(?:\.\d*)?|\.\d+|[^\s]/g);
+  let at = 0;
+  function atom() {
+    const t = tokens[at++];
+    if (t === "(") {
+      const v = sum();
+      return tokens[at++] === ")" ? v : NaN;
+    }
+    if (t === "-") return -atom();
+    if (t === "+") return atom();
+    return Number(t);
+  }
+  function product() {
+    let v = atom();
+    while (["*", "/"].includes(tokens[at]))
+      v = tokens[at++] === "*" ? v * atom() : v / atom();
+    return v;
+  }
+  function sum() {
+    let v = product();
+    while (["+", "-"].includes(tokens[at]))
+      v = tokens[at++] === "+" ? v + product() : v - product();
+    return v;
+  }
+  const val = sum();
+  if (at === tokens.length && Number.isFinite(val))
+    return String(Number(val.toPrecision(14)));
+}
+export function suggestions(query) {
+  const q = query.trim();
+  if (!q) return recentSuggestions();
+  if (q.startsWith(">")) return quickActions(q.slice(1).trim().toLowerCase());
+  const found = results(q);
+  const top = [];
+  if (parseCourse(q))
+    top.push({
+      name: "添加到 B 站课程",
+      sub: q,
+      id: "lecture",
+      click: () =>
+        show("lecture", "", {
+          parent: "",
+          stamp: Date.now(),
+          prefill: q,
+          suggested: "",
+        }),
+    });
+  const calc = calculate(q);
+  if (calc !== undefined)
+    top.push({
+      name: "= " + calc,
+      id: "tools",
+      sub: "回车复制结果",
+      click: async () => {
+        try {
+          await navigator.clipboard.writeText(calc);
+          ui({ overlay: "" });
+          toast("已复制 " + calc);
+        } catch {
+          toast("复制失败，请手动选取结果");
+        }
+      },
+    });
+  const match = q.match(
+    /^(?:新建|创建|添加)?(任务|待办|笔记|画布|文件夹|日程)[：:\s]+(.+)$/,
+  );
+  if (match) {
+    const [, kind, name] = match,
+      type = { 笔记: "notes", 文件夹: "folder", 画布: "board" }[kind];
+    top.push({
+      name: "新建" + kind,
+      id: type || "tasks",
+      sub: name,
+      click: () => {
+        if (type) openFile(add(type, name));
+        else {
+          task(name);
+          ui({ overlay: "" });
+          toast("已加入今日待办");
+        }
+      },
+    });
+  }
+  if (/^(专注|计时|番茄)/.test(q))
+    top.push({
+      name: "专注计时",
+      id: "tasks",
+      sub: "设置时长",
+      click: () => overlay("focus"),
+    });
+  if (/^https?:\/\//i.test(q))
+    top.push({
+      name: "打开网页",
+      id: "browser",
+      sub: q,
+      click: () => show("browser", "", { url: q, stamp: Date.now() }),
+    });
+  return [...top, ...found.slice(0, 50)];
+}

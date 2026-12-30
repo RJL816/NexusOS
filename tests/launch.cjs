@@ -1,0 +1,87 @@
+const { _electron } = require("playwright-core"),
+  path = require("path"),
+  fs = require("fs");
+module.exports = async function start(test) {
+  const profile = path.resolve(".tests/session-" + Date.now());
+  fs.mkdirSync(profile, { recursive: true });
+  const production = process.argv.includes("--packaged");
+  const app = await _electron.launch({
+    ...(production
+      ? { executablePath: path.resolve("release/win-unpacked/Nexus OS.exe") }
+      : {}),
+    args: [
+      production ? "--user-data-dir=" + profile : ".",
+      "--force-device-scale-factor=" +
+        (process.argv.includes("--hidpi") ? "1.5" : "1"),
+      "--disable-background-timer-throttling",
+      "--disable-renderer-backgrounding",
+      "--disable-backgrounding-occluded-windows",
+    ],
+    env: { ...process.env, NEXUS_TEST_DIR: profile },
+    timeout: 22000,
+  });
+  try {
+    let p = await app.firstWindow();
+    const environment = await app.evaluate(({ app }) => [
+      app.isPackaged,
+      app.getPath("userData").toLowerCase(),
+    ]);
+    require("node:assert/strict").deepEqual(environment, [
+      production,
+      profile.toLowerCase(),
+    ]);
+    if (production) console.log("Testing isolated production application");
+    await app.evaluate(({ BrowserWindow }) => {
+      const w = BrowserWindow.getAllWindows()[0];
+      w.setOpacity(0);
+      w.setSkipTaskbar(true);
+      w.showInactive();
+    });
+    p.on("pageerror", (e) => console.log("ERROR", e.message));
+    p.on("console", (m) => {
+      if (["warning", "error"].includes(m.type()))
+        console.log(m.text().slice(0, 200));
+    });
+    p.setDefaultTimeout(15000);
+    const resize = async (w, h) => {
+      await app.evaluate(
+        ({ BrowserWindow }, [w, h]) =>
+          BrowserWindow.getAllWindows()[0].setSize(w, h),
+        [w, h],
+      );
+      await p.waitForTimeout(330);
+    };
+    const shot = async (name) => {
+      await p.waitForTimeout(350);
+      // CDP screenshots in Electron can scale a guest independently of the
+      // containing view, cutting off the right and bottom of the video.
+      // Capture the actual composited window for all embedded pages instead.
+      if (await p.locator("webview").count()) {
+        const host = await app.browserWindow(p);
+        try {
+          const png = await host.evaluate(async (window) => {
+            const frame = await window.webContents.capturePage();
+            if (frame.isEmpty()) throw Error("No composited frame available");
+            return frame.toPNG().toString("base64");
+          });
+          fs.writeFileSync(
+            ".tests/" + name + ".png",
+            Buffer.from(png, "base64"),
+          );
+        } finally {
+          await host.dispose();
+        }
+        return;
+      }
+      await p.screenshot({
+        scale: "css",
+        path: ".tests/" + name + ".png",
+        timeout: 4000,
+      });
+    };
+    await p.waitForSelector(".dock");
+    await test(p, shot, resize, app);
+  } finally {
+    await app.close();
+  }
+};

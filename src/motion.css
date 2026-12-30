@@ -1,0 +1,121 @@
+.win:not(.front) {
+  backdrop-filter: blur(14px);
+  background: color-mix(in srgb, var(--pane), var(--bg) 56%);
+}
+.overviewBg {
+  position: absolute;
+  inset: 0 0 0 0;
+  z-index: 4;
+  backdrop-filter: blur(15px);
+  background: #09234f66;
+  font-size: 18px;
+  font-weight: 550;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 21px;
+}
+.overview .win {
+  overflow: visible;
+  transition:
+    transform 0.19s ease-out,
+    top 0.19s ease-out,
+    left 0.19s ease-out;
+}
+.overview .win > * {
+  pointer-events: none;
+}
+.overview .win .overviewHit {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: auto;
+  border-radius: inherit;
+}
+.overviewHit:hover {
+  outline: 5px solid #88cbff;
+}
+.overviewHit span {
+  position: absolute;
+  top: calc(100% + 7px * var(--zoom));
+  left: 50%;
+  transform: translateX(-50%) scale(var(--zoom));
+  transform-origin: top center;
+  background: #162747a8;
+  color: white;
+  padding: 4px 11px;
+  font-size: 12px;
+  border-radius: 12px;
+  max-width: calc(80% / var(--zoom));
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.overview .dock {
+  z-index: 1;
+}
+.overview .widgets,
+.overview .clock,
+.overview .shortcuts {
+  visibility: hidden;
+}
+.title .lights button {
+  position: relative;
+}
+.lights button:after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+.side .btn {
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
+}
+@container (width<580px) {
+  .study .pad {
+    padding: 10px;
+  }
+  .study .side {
+    width: 135px;
+  }
+  .study .pad .line {
+    flex-wrap: wrap;
+  }
+  .study .pad td,
+  .study .pad th {
+    padding: 8px 3px;
+  }
+  .content .side {
+    width: 120px;
+    padding: 10px 5px;
+  }
+  .content .side .btn {
+    padding: 0 5px;
+    gap: 4px;
+  }
+  .content .schedule .side {
+    width: 100%;
+  }
+  .bar .btn {
+    padding: 0 6px;
+  }
+  .split > .excerpts {
+    width: 37%;
+  }
+  .bar input.flex {
+    min-width: 100px;
+  }
+}
+@media (max-width: 1260px) and (min-width: 1081px) {
+  .dates button {
+    height: 24px;
+    width: 24px;
+  }
+}
+@media (max-height: 630px) {
+  .widgets {
+    max-height: 100%;
+    overflow: auto;
+    scrollbar-width: none;
+  }
+}

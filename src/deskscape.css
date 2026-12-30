@@ -1,0 +1,562 @@
+.wall4 {
+  background-image: url("/coast.png");
+  background-position: 52% 50%;
+}
+.wall:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    #07142044,
+    transparent 13%,
+    transparent 85%,
+    #08161c22
+  );
+}
+.desktop {
+  --dock: clamp(42px, 4.15vw, 62px);
+  --gap: clamp(18px, 2.05vw, 38px);
+}
+header {
+  padding: 0 15px 0 13px;
+  background: #09243318;
+  backdrop-filter: blur(23px) saturate(1.45);
+  text-shadow: 0 1px 3px #04122368;
+  font-size: 13.5px;
+}
+header .btn {
+  border-radius: 8px;
+  height: 27px;
+  padding: 0 10px;
+}
+header button {
+  font-weight: 500;
+}
+header .logo {
+  font-size: 14.5px;
+  font-weight: 650;
+  gap: 8px;
+}
+header .logo svg {
+  width: 21px;
+}
+.status {
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+.status b {
+  font-weight: 600;
+  margin-left: 6px;
+  font-size: 14px;
+}
+.liveTimer {
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #fff2;
+  padding: 0 9px;
+}
+.shield:focus,
+.win:focus {
+  outline: none;
+}
+.islands {
+  position: absolute;
+  left: var(--gap);
+  top: var(--gap);
+  display: flex;
+  gap: clamp(12px, 1.2vw, 22px);
+  --tile: clamp(156px, min(13vw, 21vh), 190px);
+}
+.islands .glass {
+  position: relative;
+  isolation: isolate;
+  border-radius: 22%;
+  width: var(--tile);
+  height: var(--tile);
+}
+.islands .glass:before {
+  background:
+    linear-gradient(150deg, #ffffff30, transparent 65%),
+    rgb(15 26 32 / calc(0.28 + var(--opacity) * 0.55));
+  box-shadow:
+    0 7px 21px #06112d24,
+    0 2px 3px #13101c12;
+  backdrop-filter: blur(30px) saturate(1.24);
+}
+.islands .glass:after {
+  box-shadow:
+    inset 1px 1.3px 1px #ffffff70,
+    inset -1px -1px 1px #ffffff52,
+    inset 0 0 0 1px #ffffff15,
+    inset 0 0 12px #fff1;
+}
+.dial {
+  color: #101113;
+  padding: calc(var(--tile) * 0.045);
+  transition: transform 0.18s;
+}
+.dial:active {
+  transform: scale(0.95);
+}
+.dial > svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 2px 3px #0012);
+  font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+}
+.calendarTile {
+  padding: calc(var(--tile) * 0.083) calc(var(--tile) * 0.087);
+  container-type: inline-size;
+}
+.calendarTile .month {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.calendarTile .line {
+  height: 19%;
+  padding: 0 2px;
+}
+.calendarTile .month .line > .flex {
+  font-size: 10.6cqw;
+  font-weight: 650;
+  color: #ffb598;
+}
+.calendarTile .btn {
+  padding: 0 !important;
+  width: 18px;
+  height: 20px;
+  opacity: 0;
+}
+.calendarTile .btn svg {
+  width: 14px;
+}
+.calendarTile:hover .btn,
+.calendarTile:focus-within .btn {
+  opacity: 1;
+}
+.calendarTile .dates {
+  flex: 1;
+  gap: 0;
+  margin-top: 2px;
+  grid-auto-rows: 1fr;
+}
+.calendarTile .dates small,
+.calendarTile .dates button {
+  width: 12cqw;
+  height: auto;
+  aspect-ratio: 1;
+  font:
+    520 8cqw/1 "Segoe UI Variable",
+    "Segoe UI",
+    sans-serif;
+  display: grid;
+  place-items: center;
+  letter-spacing: -0.2px;
+}
+.calendarTile .dates small {
+  font-size: 7cqw;
+  opacity: 0.72;
+}
+.calendarTile .dates button.out {
+  opacity: 0.27;
+}
+.calendarTile .dates button.chosen {
+  background: #ff6747;
+  color: white;
+  box-shadow: 0 1px 5px #b84d1a33;
+}
+.calendarTile .dates .chosen:after {
+  display: none;
+}
+.calendarTile .dates button:not(.chosen):hover {
+  background: #fff3;
+}
+.calendarTile .dates:has(button:nth-child(49)) button {
+  font-size: 7.4cqw;
+  width: 10cqw;
+}
+.desktopFiles {
+  position: absolute;
+  right: clamp(10px, 1.2vw, 20px);
+  top: 14px;
+  max-width: calc(100% - 20px);
+  overflow: auto;
+  scrollbar-width: thin;
+  scroll-snap-type: y proximity;
+}
+.deskFile {
+  width: 102px;
+  height: 102px;
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  scroll-snap-align: start;
+}
+.fileFace {
+  width: 78px;
+  height: 74px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  transition:
+    background 0.14s,
+    scale 0.18s;
+}
+.deskFile:hover .fileFace {
+  background: #ffffff14;
+}
+.deskFile.selected .fileFace,
+.dropOver .fileFace {
+  background: #0b1a302e;
+  box-shadow: inset 0 0 0 1px #ffffff59;
+}
+.deskFile.dropOver .fileFace {
+  scale: 1.1;
+  background: #1790ff70;
+}
+.deskFile:active .fileFace {
+  scale: 0.94;
+}
+.fileCaption {
+  max-width: 100%;
+  padding: 1px 6px;
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 550;
+  line-height: 20px;
+  text-shadow:
+    0 1px 2px #0008,
+    0 1px 5px #0006,
+    0 0 10px #0006;
+  border-radius: 5px;
+}
+.selected .fileCaption {
+  background: #0877ed;
+  text-shadow: none;
+}
+.folderArt {
+  height: 52px;
+  width: 64px;
+  position: relative;
+  filter: drop-shadow(0 2px 1.5px #09152638) drop-shadow(0 6px 8px #06182a2b);
+  display: grid;
+  place-items: center;
+  --tone: hsl(var(--h) 90% 57%);
+}
+.folderArt:before,
+.folderArt:after,
+.folderArt i,
+.folderArt span,
+.folderArt b {
+  content: "";
+  position: absolute;
+  inset: 6px 0 0;
+  border-radius: 6px;
+  background: linear-gradient(
+    165deg,
+    hsl(var(--h) 93% 67%),
+    hsl(var(--h) 94% 37%) 35%
+  );
+  box-shadow: inset 0 1px 1px #fffa;
+}
+.folderArt:after {
+  inset: 0 auto auto 0;
+  width: 42%;
+  height: 13px;
+  border-radius: 6px 5px 0 0;
+  transform: skewX(29deg);
+  left: 1.5px;
+  z-index: -1;
+  background: hsl(var(--h) 89% 66%);
+}
+.folderArt span {
+  inset: 10px 3px 0;
+  background: #dcf5ff;
+  border-radius: 3px;
+}
+.folderArt b {
+  inset: 12px 2px 0;
+  background: white;
+  border-radius: 3px;
+}
+.folderArt i {
+  inset: 14px 0 0;
+  background: linear-gradient(
+    175deg,
+    hsl(var(--h) 100% 80%),
+    hsl(var(--h) 96% 67%) 54%,
+    var(--tone)
+  );
+  box-shadow:
+    inset 0 1px 1.5px #fff9,
+    inset 0 -1px 2px #2375b654,
+    0 -1px 1px #1668a531;
+}
+.folderArt svg {
+  position: relative;
+  top: 7px;
+  opacity: 0.6;
+  filter: drop-shadow(0 1px 1px #384c903b);
+}
+.docArt,
+.boardArt,
+.miniImage {
+  position: relative;
+  display: block;
+  width: 45px;
+  height: 58px;
+  border-radius: 5px;
+  background: linear-gradient(#fff, #eff3fa);
+  box-shadow:
+    0 1px 2px #0004,
+    0 5px 12px #00132742;
+  padding: 8px 6px;
+}
+.docArt i,
+.docArt b {
+  display: block;
+  width: 71%;
+  background: #364962;
+  height: 3px;
+  border-radius: 2px;
+  margin-bottom: 4px;
+}
+.docArt b {
+  background: #bbc4ce;
+  height: 1.6px;
+  width: 96%;
+  margin-bottom: 2.6px;
+}
+.docArt b:last-of-type {
+  width: 68%;
+}
+.docArt strong {
+  position: absolute;
+  right: -5px;
+  bottom: 4px;
+  color: white;
+  font: bold 10px/16px "Segoe UI";
+  background: linear-gradient(#48a4fa, #1768d3);
+  border-radius: 4px;
+  padding: 0 4px;
+  box-shadow: 0 1px 2px #12406348;
+}
+.docArt .paper {
+  background: linear-gradient(#ff8060, #eb3a27);
+}
+.boardArt {
+  width: 64px;
+  height: 47px;
+  border-radius: 6px;
+  background:
+    radial-gradient(#8ea2c782 0.8px, transparent 0.9px) 0 0/5px 5px,
+    #fff;
+  transform: rotate(-4deg);
+}
+.boardArt:before {
+  content: "";
+  position: absolute;
+  height: 2px;
+  top: 24px;
+  width: 33px;
+  transform: rotate(16deg);
+  left: 13px;
+  background: #82a1de;
+}
+.boardArt > * {
+  position: absolute;
+  left: 6px;
+  top: 8px;
+  width: 22px;
+  height: 20px;
+  border-radius: 3px;
+  background: linear-gradient(#ffec95, #ffcd59);
+  box-shadow: 0 2px 4px #232d4627;
+}
+.boardArt b {
+  left: 37px;
+  top: 18px;
+  background: linear-gradient(#9ad8ff, #56b7ff);
+}
+.boardArt em {
+  left: 24px;
+  top: 23px;
+  background: linear-gradient(#ffa9bf, #f670a7);
+  transform: rotate(15deg);
+  width: 17px;
+  height: 17px;
+}
+.miniImage {
+  width: auto;
+  height: auto;
+  max-width: 66px;
+  max-height: 58px;
+  padding: 2px;
+}
+.agenda,
+.focusPanel {
+  position: absolute;
+  right: 14px;
+  top: 39px;
+  padding: 18px;
+  width: 320px;
+}
+.agenda h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.agenda .scroll {
+  max-height: 52vh;
+  margin: 10px 0 16px;
+}
+.agenda .check {
+  flex-shrink: 0;
+  color: var(--blue);
+}
+.agenda input {
+  border-radius: 10px;
+  background: var(--milk);
+  height: 34px;
+  padding: 0 10px;
+}
+.focusRing {
+  width: 165px;
+  height: 165px;
+  border-radius: 50%;
+  background: conic-gradient(#ff7743 var(--deg), #838e9b39 var(--deg));
+  margin: 18px auto;
+  display: grid;
+  place-items: center;
+}
+.focusRing span {
+  display: grid;
+  place-items: center;
+  width: 151px;
+  height: 151px;
+  border-radius: 50%;
+  background: var(--bg);
+  font-size: 38px;
+  font-weight: 500;
+  letter-spacing: -2px;
+  font-variant-numeric: tabular-nums;
+}
+.focusPanel .btn.flex {
+  flex: 1;
+  height: 38px;
+}
+.focusPanel small {
+  display: block;
+  text-align: center;
+  margin-top: 13px;
+}
+.presets {
+  justify-content: center;
+  gap: 2px;
+  margin-bottom: 20px;
+}
+.peek {
+  height: min(72vh, 610px);
+  width: min(76vw, 780px);
+  margin: 11vh auto;
+}
+.peekBody {
+  padding: 22px;
+  background: var(--sheet);
+  text-align: center;
+}
+.peekBody pre {
+  margin: 0 auto;
+  font:
+    15px/1.9 "Segoe UI Variable",
+    "Microsoft Yahei",
+    sans-serif;
+  white-space: pre-wrap;
+  word-break: break-word;
+  text-align: left;
+  user-select: text;
+}
+.peekBody button {
+  padding: 9px;
+  width: 100%;
+  border-radius: 10px;
+}
+.peekBody button:hover {
+  background: var(--hover);
+}
+.peekBody video,
+.peekBody img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 10px;
+}
+.dock.glass {
+  bottom: 9px;
+  border-radius: calc(0.46 * var(--dock));
+  padding: 9px 11px 11px;
+  gap: clamp(7px, 0.72vw, 12px);
+}
+.dock.glass:before {
+  background:
+    linear-gradient(108deg, #ffffff59, #fff3),
+    rgb(32 43 56 / calc(var(--opacity) * 0.6));
+  backdrop-filter: blur(28px) saturate(145%);
+}
+.dock.glass:after {
+  box-shadow:
+    inset 1px 1px 1px #ffffffa8,
+    inset -1px -1px 1px #fff7,
+    inset 0 0 6px #fff3;
+}
+.dock button.running:after {
+  bottom: -8px;
+  width: 4px;
+  height: 4px;
+}
+.overview .islands,
+.overview .desktopFiles {
+  visibility: hidden;
+}
+@media (max-width: 1050px) {
+  .islands {
+    --tile: 154px;
+  }
+  .desktopFiles {
+    right: 7px;
+  }
+  .desktop {
+    --dock: 42px;
+  }
+}
+@media (max-width: 810px) {
+  .islands {
+    display: none;
+  }
+  .desktopFiles {
+    right: 10px;
+  }
+  .status {
+    display: block;
+  }
+  header {
+    padding: 0 4px;
+  }
+  .desktop {
+    --dock: 37px;
+  }
+  .dock.glass {
+    overflow: auto;
+  }
+}
+@media (max-width: 500px) {
+  .status,
+  header [aria-label="网络已连接"],
+  header [aria-label="窗口总览"] {
+    display: none;
+  }
+}

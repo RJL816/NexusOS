@@ -1,0 +1,327 @@
+.spacesRail {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 114px;
+  z-index: 65;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 30px;
+  gap: 24px;
+  background: #15182a54;
+  border-bottom: 1px solid #ffffff32;
+  color: white;
+}
+.spaceList {
+  display: flex;
+  align-items: flex-start;
+  gap: 17px;
+  max-width: calc(100% - 230px);
+  padding: 9px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.spaceTab {
+  position: relative;
+  flex: none;
+}
+.spaceMini {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+.miniWall,
+.spacePlus {
+  background-color: #426590;
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 108px;
+  height: 63px;
+  border-radius: 11px;
+  gap: 3px;
+  box-shadow:
+    0 2px 6px #10112550,
+    inset 0 0 0 1px #fff4;
+}
+.spaceMini b {
+  font-size: 12px;
+  font-weight: 500;
+  max-width: 110px;
+  text-shadow: 0 1px 4px #0006;
+}
+.spaceTab.chosen .miniWall,
+.spaceMini:hover .miniWall,
+.spaceTab.dropping .miniWall,
+.spacePlus.dropping {
+  outline-offset: 2px;
+  outline: 2px solid white;
+}
+.spaceTab.chosen .miniWall {
+  outline-color: #65bdff;
+}
+.spaceTab.dropping .miniWall,
+.spacePlus.dropping {
+  outline-width: 4px;
+  outline-color: #66ffe0;
+}
+.miniWall .icon {
+  flex: none;
+  filter: drop-shadow(0 1px 4px #12162680);
+}
+.spaceDelete {
+  position: absolute;
+  top: -7px;
+  left: -8px;
+  background: #eeeeeff5;
+  color: #12121b;
+  box-shadow: 0 2px 4px #0004;
+  border-radius: 20px;
+  height: 18px;
+  width: 18px;
+  opacity: 0;
+}
+.spaceTab:hover .spaceDelete,
+.spaceDelete:focus-visible {
+  opacity: 1;
+}
+.spacePlus {
+  background: #ffffff17;
+  width: 74px;
+  flex: none;
+}
+.spacePlus:hover,
+.spaceOps button:hover:not(:disabled) {
+  background: #ffffff2f;
+}
+.spaceOps {
+  position: absolute;
+  right: 20px;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  flex-wrap: wrap;
+  max-width: 206px;
+  justify-content: end;
+}
+.spaceOps button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #18213635;
+  border-radius: 20px;
+  padding: 7px 9px;
+  font-size: 12px;
+}
+.spaceOps svg {
+  height: 15px;
+  width: 15px;
+}
+.desktop .switcher.surface {
+  width: max-content;
+  min-width: 188px;
+  max-width: calc(100vw - 44px);
+  padding: 13px 15px 11px;
+  color: var(--ink);
+  box-shadow:
+    inset 0 1px 0 #fff4,
+    0 16px 68px #08132546,
+    0 1px 4px #08132525;
+}
+.switcher .line {
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 0;
+}
+.switcher .line button {
+  flex: none;
+  border-radius: 20px;
+}
+.switcher .line button.sel {
+  background: color-mix(in srgb, var(--blue) 15%, var(--hover));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--blue) 60%, transparent);
+}
+.switcher button[data-minimized] .icon {
+  opacity: 0.64;
+}
+.switchCaption {
+  margin: 8px 3px 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  contain: inline-size;
+}
+.switchCaption b {
+  flex: none;
+  white-space: nowrap;
+}
+.switchCaption span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.spaceGrip:focus-visible {
+  outline: none;
+}
+.spaceMini:focus-visible .miniWall,
+.overviewHit:focus-visible {
+  outline: 3px solid #8bcdff;
+  outline-offset: 3px;
+}
+.spaceMini:focus-visible {
+  outline: none;
+}
+.desktop .overviewHit:focus-visible span {
+  background: #006eca;
+}
+.spaceDelete:not(:focus-visible):not(:hover) {
+  pointer-events: none;
+}
+.spaceTab:hover .spaceDelete {
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .desktop.overview .win,
+  .desktop .switcher.surface {
+    animation: none;
+    transition: none;
+  }
+}
+.desktop.overview .overviewBg {
+  padding-top: 130px;
+  font-size: 13px;
+  color: #ffffffe0;
+  background: linear-gradient(#141c2e7d, #15274245);
+  backdrop-filter: blur(20px) saturate(120%);
+}
+.overview .win .overviewHit:active {
+  cursor: grabbing;
+}
+.overview .win .overviewHit span {
+  backdrop-filter: blur(10px);
+  background: #1417239e;
+  box-shadow: 0 3px 14px #0001;
+  border: 1px solid #ffffff24;
+}
+.spaceGrip {
+  position: absolute;
+  width: 10px;
+  top: 35px;
+  bottom: 95px;
+  cursor: col-resize;
+  display: grid;
+  place-items: center;
+}
+.spaceGrip span {
+  width: 4px;
+  height: 46px;
+  border-radius: 4px;
+  box-shadow: 0 1px 6px #0002;
+  background: #ffffffd0;
+}
+.spaceGrip:is(:hover, :focus-visible) span {
+  background: #0089ff;
+  height: 70px;
+}
+@media (min-width: 1021px) {
+  .spaceList:has(.spaceTab:nth-child(6)) {
+    margin-right: 190px;
+  }
+}
+@media (max-width: 1020px) {
+  .spaceOps span {
+    display: none;
+  }
+  .spaceOps {
+    right: 8px;
+  }
+  .spaceList {
+    max-width: calc(100% - 135px);
+    margin-right: 80px;
+  }
+}
+@media (max-height: 680px) {
+  .spacesRail {
+    height: 92px;
+  }
+  .miniWall,
+  .spacePlus {
+    height: 46px;
+  }
+  .desktop.overview .overviewBg {
+    padding-top: 98px;
+  }
+}
+.desktop.overview > .win .overviewHit {
+  cursor: pointer;
+}
+.desktop.overview > header {
+  visibility: hidden;
+}
+.desktop.overview > .win {
+  will-change: transform;
+}
+.desktop.overview > .win > .content {
+  overflow: hidden;
+  border-radius: 0 0 18px 18px;
+}
+@container (width >= 650px) {
+  .desktop.overview > .win > .content {
+    border-radius: 18px;
+  }
+}
+.desktop.overview > .win .resizer {
+  visibility: hidden;
+}
+.desktop header .spaceStatus {
+  max-width: 116px;
+  font-size: 12px;
+  border-radius: 10px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .desktop header .spaceStatus {
+    animation: spaceFlash 0.78s ease-out;
+  }
+}
+@keyframes spaceFlash {
+  0%,
+  30% {
+    background-color: #fff3;
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+.quickPaper {
+  height: 100%;
+  gap: 8px;
+}
+.peekBody .quickPaper > .line {
+  justify-content: center;
+}
+.peekBody .quickPaper > .line button {
+  width: auto;
+  padding: 6px 12px;
+}
+.peekBody .quickPaper .handoutSheet {
+  padding: 4px;
+  text-align: left;
+}
+@media (max-width: 940px) {
+  .desktop header .spaceStatus {
+    max-width: 70px;
+  }
+  .desktop .dock.glass:has(.icon.lecture) {
+    gap: 5px;
+    --dock: 38px;
+  }
+}
+@media (max-width: 840px) {
+  .desktop .dock.glass:has(.icon.lecture) {
+    --dock: 34px;
+  }
+}

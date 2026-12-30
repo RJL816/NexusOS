@@ -1,0 +1,24 @@
+import { createCanvas } from "@napi-rs/canvas";
+import { writeFileSync } from "node:fs";
+import ico from "png-to-ico";
+const c = createCanvas(256, 256),
+  g = c.getContext("2d");
+const bg = g.createLinearGradient(20, 0, 200, 256);
+bg.addColorStop(0, "#63dbff");
+bg.addColorStop(0.5, "#1961ee");
+bg.addColorStop(1, "#5325cc");
+g.fillStyle = bg;
+g.beginPath();
+g.roundRect(0, 0, 256, 256, 61);
+g.fill();
+g.strokeStyle = "white";
+g.lineWidth = 27;
+g.lineCap = "round";
+g.lineJoin = "round";
+g.beginPath();
+g.moveTo(60, 190);
+g.lineTo(60, 66);
+g.lineTo(196, 190);
+g.lineTo(196, 66);
+g.stroke();
+writeFileSync("public/nexus.ico", await ico(c.toBuffer("image/png")));

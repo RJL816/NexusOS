@@ -1,0 +1,347 @@
+.fileBrowser .filePath button {
+  max-width: 44%;
+  color: var(--muted);
+  font-size: 13px;
+}
+.fileBrowser .filePath button:hover {
+  color: var(--blue);
+}
+.fileBrowser .filePath b {
+  font-size: 15px;
+}
+.fileBrowser .fileHead,
+.content .fileBrowser .listFiles .fileRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 142px 80px;
+  align-items: center;
+  gap: 0;
+  padding: 5px 12px;
+  margin: 0 7px;
+}
+.content .fileBrowser .fileHead {
+  flex-shrink: 0;
+  padding: 6px 12px 2px;
+  color: var(--muted);
+}
+.fileHead button {
+  text-align: left;
+  font-size: 12px;
+  padding: 2px 0;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.fileHead button:hover {
+  color: var(--ink);
+}
+.content .fileBrowser .fileRow {
+  position: relative;
+}
+.fileBrowser .listFiles .fileRow button.line {
+  width: 100%;
+  padding-right: 12px;
+}
+.fileBrowser .listFiles .fileRow .ell {
+  display: block;
+}
+.fileBrowser .listFiles .fileRow .where {
+  font-size: 11px;
+  color: var(--muted);
+}
+.fileBrowser .listFiles .fileRow > .actions {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  translate: 0 -50%;
+  gap: 0;
+}
+.fileBrowser .fileRow > .actions .btn {
+  transition:
+    opacity 0.12s,
+    background-color 0.12s;
+}
+.fileBrowser .listFiles .fileRow:not(:hover, :focus-within) .actions .star {
+  order: 2;
+}
+.fileBrowser
+  .listFiles
+  .fileRow:is(:hover, :focus-within)
+  :is(.modified, .kind) {
+  opacity: 0;
+}
+@media (hover: hover) {
+  .content
+    .fileBrowser
+    :is(.gridFiles, .listFiles)
+    .fileRow:not(:hover, :focus-within)
+    > .line.actions
+    .btn:not(.star) {
+    opacity: 0;
+  }
+}
+@media (hover: none) {
+  .fileBrowser .listFiles .fileRow :is(.modified, .kind) {
+    display: none;
+  }
+}
+.moveShade,
+.noteBackdrop {
+  position: absolute;
+  inset: 0;
+  background: #0614272e;
+  display: grid;
+  place-items: center;
+  z-index: 18;
+}
+.moveShade .folderPicker {
+  width: min(410px, 91%);
+  max-height: 85%;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--bg);
+}
+.moveShade .folderPicker .folderChoices.bar {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  overflow-y: auto;
+  flex-wrap: nowrap;
+  padding: 0;
+  gap: 2px;
+  scrollbar-width: thin;
+  border: 0;
+}
+.folderChoices button {
+  flex-shrink: 0;
+  text-align: left;
+  padding: 9px 10px;
+  border-radius: 11px;
+}
+.folderChoices button:hover:enabled {
+  background: var(--tint);
+}
+.folderChoices button b,
+.folderChoices button small {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.folderChoices button b {
+  font-weight: 550;
+}
+.folderChoices button small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.undoStrip {
+  background: var(--tint);
+  padding: 4px 12px;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.undoStrip button:first-of-type {
+  color: var(--blue);
+}
+.content .notebook.folded .side {
+  display: none;
+}
+.content .notebook.narrow:not(.folded) .side {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  top: 49px;
+  height: auto;
+  z-index: 20;
+  width: min(264px, 78%);
+  background: var(--bg);
+  box-shadow: 0 9px 20px #0116332e;
+}
+.content .notebook .side .record {
+  text-align: left;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex-shrink: 0;
+}
+.content .notebook .side .record small {
+  color: var(--muted);
+}
+.content .notebook .noteModes {
+  gap: 2px;
+  background: var(--hover);
+  border-radius: 10px;
+  padding: 2px;
+}
+.content .notebook .noteModes .btn {
+  height: 26px;
+  margin: 0;
+  border-radius: 8px;
+}
+.content .notebook .noteModes .btn.sel {
+  box-shadow: 0 1px 4px #10234125;
+  background: var(--bg);
+}
+.content .notebook input.docTitle:not(:focus) {
+  text-overflow: ellipsis;
+}
+.content .notebook .write,
+.content .notebook .read {
+  line-height: 1.8;
+}
+.content .schedule .dateHeading h2 {
+  margin: 0;
+  line-height: 1.4;
+}
+.content .schedule .dateHeading .btn {
+  color: var(--blue);
+}
+.content .schedule .dayDetail {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 5px 0 12px;
+}
+.schedule .dayProgress {
+  height: 4px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+.schedule .dayProgress div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--blue);
+  transition: width 0.18s;
+}
+.content .schedule .todo {
+  gap: 7px;
+  padding: 7px 0;
+}
+.schedule .todo span {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.schedule .todo .check {
+  flex-shrink: 0;
+}
+.schedule .todo .btn {
+  color: var(--muted);
+}
+.schedule .dayEmpty {
+  display: grid;
+  place-items: center;
+  gap: 9px;
+  font-size: 13px;
+  margin: 32px 0;
+  color: var(--muted);
+}
+.schedule .undoStrip {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg);
+  box-shadow: 0 4px 15px #001a4226;
+  border-radius: 10px;
+  margin: 10px 0;
+}
+.content .prefs .wallpapers {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+@container (width<780px) {
+  .fileBrowser .fileHead,
+  .content .fileBrowser .listFiles .fileRow {
+    grid-template-columns: minmax(0, 1fr) 118px 72px;
+  }
+  .content .notebook .noteBar {
+    flex-wrap: nowrap;
+    padding: 6px 9px;
+    gap: 4px;
+  }
+  .content .notebook input.docTitle {
+    font-size: 20px;
+    padding: 16px 18px 8px;
+  }
+  .content .notebook .format {
+    padding-left: 11px;
+  }
+  .content .notebook .write,
+  .content .notebook .read {
+    padding: 12px 18px;
+  }
+  .content .prefs .wallpapers {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (width<680px) {
+  .fileBrowser .fileHead,
+  .content .fileBrowser .listFiles .fileRow {
+    grid-template-columns: minmax(0, 1fr) 110px;
+  }
+  .fileBrowser .fileHead button:last-child,
+  .fileBrowser .listFiles .kind {
+    display: none;
+  }
+  .content
+    .fileBrowser
+    .listFiles
+    .fileRow:is(:hover, :focus-within)
+    button.line {
+    padding-right: 46px;
+  }
+  .fileBrowser .listFiles .fileRow > .actions .btn:has(svg:only-child) {
+    padding: 0 5px;
+  }
+  .content
+    .fileBrowser
+    .listFiles
+    .fileRow:not(:hover, :focus-within)
+    .actions
+    .star {
+    visibility: hidden;
+  }
+}
+@container (width<555px) {
+  .fileBrowser .fileHead,
+  .content .fileBrowser .listFiles .fileRow {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .fileBrowser .fileHead button:first-child {
+    flex: 1;
+  }
+  .content .fileBrowser .listFiles .fileRow > .actions {
+    position: static;
+    translate: none;
+    flex: 1 0 100%;
+    justify-content: flex-end;
+  }
+  .content
+    .fileBrowser
+    .listFiles
+    .fileRow:is(:hover, :focus-within)
+    button.line {
+    padding-right: 0;
+  }
+  .fileBrowser .fileHead button:not(:first-child) {
+    display: none;
+  }
+  .content
+    .fileBrowser
+    .listFiles
+    .fileRow:not(:hover, :focus-within)
+    > .line.actions
+    .btn {
+    opacity: 0.6;
+    visibility: visible;
+  }
+  .content .prefs .wallpapers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

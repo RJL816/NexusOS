@@ -1,0 +1,17 @@
+node_modules
+.cache
+.electron
+dist
+release
+.tests
+*.log
+.env
+.env.*
+*.pfx
+*.pem
+*.key
+__pycache__/
+*.pyc
+screenshots/
+QA-*.md
+qa/

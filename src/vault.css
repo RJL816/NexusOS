@@ -1,0 +1,82 @@
+.win .modelPane .providerFields {
+  margin-block: 12px;
+}
+.win .modelPane .providerFields label {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 77px minmax(0, 1fr);
+  gap: 6px;
+  padding: 7px 0;
+  font-size: 13px;
+}
+.win .modelPane .vaultAddress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.win .modelPane .vaultAddress label {
+  flex: 1;
+  min-width: 0;
+}
+.win .modelPane .vaultAddress select {
+  width: 91px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.win .modelPane .vault {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 11px;
+  padding: 3px 0 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.modelPane .vaultScope {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--hover);
+  border-radius: 9px;
+}
+.win .modelPane .vault button {
+  padding: 3px 9px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+.win .modelPane .vaultScope button[aria-pressed="true"] {
+  background: var(--bg);
+  box-shadow: var(--raised);
+  color: var(--ink);
+  opacity: 1;
+  font-weight: 550;
+}
+.modelPane .vaultState,
+.win .modelPane .vaultForget {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.win .modelPane .vaultForget {
+  margin-left: auto;
+  color: var(--blue);
+  padding-inline: 6px;
+}
+.win .modelPane .vaultForget:hover,
+.modelPane .vaultState.failed {
+  color: #e65045;
+}
+.win .prefs .modelPane p {
+  line-height: 1.55;
+  margin: 9px 1px 12px;
+}
+@container (width < 520px) {
+  .win .modelPane .providerFields label {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .win .modelPane .vaultAddress select {
+    align-self: flex-end;
+    margin-bottom: 7px;
+  }
+}
