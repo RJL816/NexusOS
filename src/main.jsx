@@ -1,4 +1,21 @@
-import { version as nexusVersion } from "../package.json";
+import { useDrawerFocus } from "./useDrawerFocus";
+import { Dialog, KeyGuide, dismissDialog, FolderColor } from "./ChromeDialogs";
+import { SidebarGrip } from "./SidebarGrip";
+import { DocumentMenu } from "./DocumentMenu";
+import { PlacementGuide } from "./WindowArrange";
+import { Top, Menu, popup, openMenuBar } from "./MenuBar";
+export { popup } from "./MenuBar";
+import {
+  bound,
+  desktop,
+  overview,
+  switchOrder,
+  tile,
+  appScreen,
+  toggleScreen,
+  toggleSidebar,
+  sidebarButton,
+} from "./windowOps";
 import React, { useState as state, useEffect as effect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -7,37 +24,25 @@ import {
   item,
   active,
   currentSpace,
-  patch,
   windowPatch,
   show,
   dockIdentity,
-  showDockApp,
   openFile,
   create,
-  add,
   close,
   reopenDocument,
-  resumeFile,
   trashed,
   ui,
   overlay,
   config,
   boot,
   useOS,
-  ask,
   finish,
-  time,
-  date,
   day,
-  toggle,
-  live,
-  results,
-  remove,
-  rename,
   toast,
 } from "./model";
-import { ingest, pick, download } from "./storage";
-import { I, B, Icon, FIcon, Brand, Month, Todo } from "./ui";
+import { ingest } from "./storage";
+import { B, Icon, openDocuments } from "./ui";
 import { Files, Notes, Tasks, Settings, Preview, Research } from "./library";
 import { Board, Paper } from "./visual";
 import { Studio, Tools, Browser, AI } from "./work";
@@ -54,21 +59,16 @@ import {
   Spaces,
   spaces,
   stepSpace,
-  addSpace,
-  moveTo,
-  switchSpace,
-  saveLayout,
-  restoreLayout,
   SplitHandle,
   dividerX,
   spaceDrag,
 } from "./spaces";
 import { Insight } from "./Insight";
 import { UpdateSignal } from "./UpdatePanel";
-import { Lecture, requestLectureScreen } from "./lecture";
+import { Lecture } from "./lecture";
 import "./fullscreen.css";
-import { ShareStatus, ShareSheet, startShare } from "./ShareSheet";
-import { PythonStatus, SessionList } from "./PythonPanel";
+import { ShareSheet, startShare } from "./ShareSheet";
+import { SessionList } from "./PythonPanel";
 import { pruneSessions, sessionFor, releaseSession } from "./pythonSessions";
 import { installLessonKeys } from "./classSession";
 import { useCourseMemory, saveCourseGeometry } from "./courseMemory";
@@ -79,32 +79,30 @@ import "./learn.css";
 import "./shareSheet.css";
 import "./appIcons.css";
 import "./launcher.css";
-import { suggestions } from "./commands";
+import { Search } from "./Spotlight";
 
 import {
   Agenda,
-  TimerStatus,
   DesktopFiles,
   FocusPanel,
   Islands,
   QuickLook,
-  peek,
   cyclePeek,
   dismissPeek,
 } from "./deskscape";
-import { Lights, Rim, gleam, Controls } from "./glass";
+import { Lights, Controls } from "./glass";
 import { Dock } from "./Dock";
 import { DockStack } from "./DockStack";
-import {
-  collectFile,
-  dockBounds,
-  workspaceHeight,
-  focusDock,
-  focusDockItem,
-  findDockApp,
-  pinToggle,
-} from "./dockState";
-import { launcherIds, pinsFor, canPin } from "./dockMath.mjs";
+import { workspaceHeight, focusDock } from "./dockState";
+import { launcherIds } from "./dockMath.mjs";
+
+import "./chrome.css";
+import "./chromePanels.css";
+import "./systemMenus.css";
+import "./chromeDialogs.css";
+import "./preferences.css";
+import "./dailyApps.css";
+import "./spotlight.css";
 
 const components = {
   files: Files,
@@ -123,35 +121,6 @@ const components = {
   browser: Browser,
   paper: Paper,
 };
-const desktop = () => {
-  const hide = !!active(),
-    restore = S.wins.some((w) => currentSpace(w) && w.wasMin !== undefined);
-  ui({
-    wins: S.wins.map((w) =>
-      !currentSpace(w)
-        ? w
-        : {
-            ...w,
-            min: hide ? true : restore ? !!w.wasMin : false,
-            wasMin: hide ? w.min : undefined,
-          },
-    ),
-    overlay: "",
-  });
-};
-const overview = () => overlay("overview");
-// Z order spans all desktops, but the frontmost app on the current desktop
-// need not be the most recently opened app overall. Keep the two in sync.
-function switchOrder() {
-  const rank = (w) => (currentSpace(w) ? 0 : 2) + (w.min ? 1 : 0);
-  return [...S.wins].reverse().sort((a, b) => rank(a) - rank(b));
-}
-function tile(side) {
-  const w = S.wins.find((w) => w.id === active());
-  if (!w) return;
-  windowPatch(w.id, { tile: side ? "right" : "left", max: false });
-  ui({ overlay: "" });
-}
 function overviewLayout(w, index, width, height) {
   const total = S.wins.filter(currentSpace).length,
     cols = Math.ceil(Math.sqrt(total)),
@@ -176,544 +145,6 @@ function overviewLayout(w, index, width, height) {
     "--zoom": 1 / scale,
   };
 }
-const folder = async () => {
-  const name = await ask("新建文件夹", "未命名文件夹");
-  if (name) add("folder", name);
-};
-// The green light temporarily gives one application the whole screen.
-// Its saved window geometry and the previous F11 desktop mode stay intact.
-function appScreen(id) {
-  if (S.appFull === id) return;
-  ui({ appFull: id });
-  if (!S.shellFull) window.desktop?.("fullscreen", Boolean(id));
-}
-async function toggleScreen() {
-  if (S.appFull) return appScreen(null);
-  if (active() === "lecture" && !S.shellFull && requestLectureScreen()) return;
-  ui({ shellFull: await window.desktop("fullscreen") });
-}
-const menus = {
-  "Nexus OS": [
-    ["设置", () => show("settings")],
-    ["应用启动台", () => overlay("launch")],
-    [
-      "关于 Nexus OS · " + nexusVersion,
-      () => show("settings", "", { page: 3 }),
-    ],
-    ...(window.desktop
-      ? [
-          ["最小化 Nexus", () => window.desktop("min")],
-          ["最大化或还原", () => window.desktop("max")],
-          [
-            "当前应用全屏",
-            () => active() && appScreen(S.appFull ? null : active()),
-          ],
-          ["桌面全屏", toggleScreen, "F11"],
-          ["退出 Nexus OS", () => window.desktop("close"), "Alt F4"],
-        ]
-      : []),
-  ],
-  文件: [
-    ["新建笔记", () => create("notes"), "Ctrl N"],
-    [
-      "添加 B 站课程",
-      () =>
-        show("lecture", "", {
-          stamp: Date.now(),
-          prefill: "",
-          suggested: "",
-          parent: "",
-        }),
-    ],
-    ["新建 Python 笔记本", () => create("notebook"), "Ctrl Shift N"],
-    ["新建文件夹", folder],
-    ["重新打开刚关闭的文档", reopenDocument, "Ctrl Shift T"],
-    ["分享与关联", () => startShare(), "Ctrl Shift L"],
-    ["新建画布", () => create("board")],
-    ["导入文件", () => pick((f) => ingest(f))],
-  ],
-  查看: [
-    ["全局搜索", () => overlay("search"), "Ctrl K"],
-    ["显示桌面", desktop],
-    ["切换桌面组件", () => config({ widgets: !S.cfg.widgets })],
-    ["显示或隐藏桌面文件", () => config({ hideFiles: !S.cfg.hideFiles })],
-    ["切换时钟", () => config({ clock: !S.cfg.clock })],
-    ["程序坞设置…", () => show("settings", "", { page: 0, dockPanel: true })],
-    [
-      "切换程序坞自动隐藏",
-      () => config({ dockAutoHide: !S.cfg.dockAutoHide }),
-      "Ctrl Alt D",
-    ],
-  ],
-  窗口: [
-    ["窗口总览", overview, "Ctrl ↑"],
-    ["新建桌面", () => addSpace(true)],
-    ["记住桌面布局", saveLayout],
-    ["恢复桌面布局", restoreLayout],
-    [
-      "切换到上个窗口",
-      () => {
-        const prev = switchOrder().find((w) => w.id !== active());
-        if (prev) show(prev.id);
-        else toast("没有其他窗口");
-      },
-      "Ctrl Tab",
-    ],
-    ["平铺到左侧", () => tile(0)],
-    ["平铺到右侧", () => tile(1)],
-    ["最小化当前窗口", () => windowPatch(active(), { min: true })],
-    ["关闭当前窗口", () => close(active())],
-    ["显示桌面", desktop],
-  ],
-  帮助: [
-    [
-      "使用指南",
-      () =>
-        item("hello") && !item("hello").deleted
-          ? openFile("hello")
-          : show("settings", "", { page: 3 }),
-    ],
-    ["询问 Nexus AI", () => show("ai"), "Ctrl J"],
-  ],
-  desktop: [
-    ["新建文件夹", folder],
-    ["新建笔记", () => create("notes")],
-    ["新建画布", () => create("board")],
-    ["导入文件", () => pick((f) => ingest(f))],
-    ["立即搜索", () => overlay("search"), "Ctrl K"],
-    ["整理图标", () => config({ places: {} })],
-    ["显示或隐藏文件", () => config({ hideFiles: !S.cfg.hideFiles })],
-    ["个性化桌面", () => show("settings", "", { page: 0 })],
-  ],
-  control: [
-    ["深浅模式", () => config({ dark: !S.cfg.dark })],
-    ["切换桌面组件", () => config({ widgets: !S.cfg.widgets })],
-    ["更换壁纸", () => show("settings", "", { page: 0 })],
-    ["系统设置", () => show("settings")],
-  ],
-};
-const bound = (x, min, max) => Math.max(min, Math.min(max, x));
-export function popup(name, e, top = false, file) {
-  const r = e.currentTarget.getBoundingClientRect();
-  ui({
-    overlay: S.overlay === name && top ? "" : name,
-    px: bound(top ? r.left : e.clientX, 5, innerWidth - 223),
-    py: top ? 37 : bound(e.clientY, 37, innerHeight - 295),
-    target: file,
-  });
-}
-const dockMenuSymbols = {
-  显示收藏: "Star",
-  隐藏收藏: "StarOff",
-  打开全部收藏: "FolderOpen",
-  最小化: "Minus",
-  还原窗口: "Square",
-  关闭窗口: "X",
-  新建: "Plus",
-  打开桌面: "Monitor",
-  全部文件: "Folder",
-  移到当前桌面: "PanelsTopLeft",
-  从程序坞移除: "Minus",
-  保留在程序坞: "Plus",
-  恢复默认排列: "RotateCcw",
-  自动调整大小: "ArrowUpDown",
-  开启放大: "ZoomIn",
-  关闭放大: "ZoomOut",
-  开启自动隐藏: "PanelBottomClose",
-  关闭自动隐藏: "PanelBottomOpen",
-};
-function Menu() {
-  const topNames = Object.keys(menus).slice(0, 5);
-  const topIndex = topNames.indexOf(S.overlay);
-  effect(() => {
-    const buttons = [
-      ...document.querySelectorAll("header .logo, header .menub"),
-    ];
-    const switchTop = (idx) => {
-      const button = buttons[idx];
-      if (button && S.overlay !== topNames[idx])
-        popup(topNames[idx], { currentTarget: button }, true);
-    };
-    let hoverTimer;
-    const cancelSwitch = () => clearTimeout(hoverTimer);
-    const move = (e) => {
-      cancelSwitch();
-      if (topIndex < 0 || e.pointerType !== "mouse" || e.buttons) return;
-      const idx = buttons.indexOf(
-        e.target.closest("header .logo, header .menub"),
-      );
-      if (idx !== -1 && idx !== topIndex)
-        hoverTimer = setTimeout(() => switchTop(idx), 85);
-    };
-    const navigate = (e) => {
-      if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
-      if (S.overlay === "dockmenu" && e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        const id = S.dockTarget;
-        ui({ overlay: "" });
-        if (S.dockKeyboard)
-          requestAnimationFrame(() => {
-            focusDockItem(
-              id === "divider"
-                ? document.querySelector(".dockSizer")
-                : findDockApp(id),
-            );
-          });
-        return;
-      }
-      const idx = topNames.indexOf(S.overlay);
-      if (idx >= 0 && ["ArrowLeft", "ArrowRight"].includes(e.key)) {
-        e.preventDefault();
-        switchTop(
-          (idx + (e.key === "ArrowRight" ? 1 : -1) + topNames.length) %
-            topNames.length,
-        );
-        return;
-      }
-      if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) return;
-      const entries = [
-        ...document.querySelectorAll(".menu button:not(:disabled)"),
-      ];
-      if (!entries.length) return;
-      e.preventDefault();
-      const pos = entries.indexOf(document.activeElement);
-      let next = (pos + 1) % entries.length;
-      if (e.key === "ArrowUp") next = pos <= 0 ? entries.length - 1 : pos - 1;
-      if (e.key === "Home") next = 0;
-      if (e.key === "End") next = entries.length - 1;
-      entries[next].focus({ preventScroll: true });
-      entries[next].scrollIntoView({ block: "nearest" });
-    };
-    if (S.overlay === "dockmenu" && S.dockKeyboard)
-      document
-        .querySelector(".dockActions button")
-        ?.focus({ preventScroll: true });
-    document.addEventListener("pointermove", move);
-    document.addEventListener("pointerdown", cancelSwitch);
-    document.addEventListener("keydown", navigate);
-    return () => {
-      cancelSwitch();
-      document.removeEventListener("pointermove", move);
-      document.removeEventListener("pointerdown", cancelSwitch);
-      document.removeEventListener("keydown", navigate);
-    };
-  }, [topIndex, S.dockTarget, S.dockKeyboard]);
-  const i = item(S.target),
-    items =
-      S.overlay === "file" && i
-        ? [
-            ["打开", () => openFile(i.id)],
-            ["快速查看", () => peek(i), "Space"],
-            ["重命名", () => rename(i)],
-            ...(i.type === "folder"
-              ? [
-                  [
-                    "更换文件夹颜色",
-                    () => ui({ overlay: "color", target: i.id }),
-                  ],
-                ]
-              : [
-                  ["分享与关联", () => startShare("", i.id)],
-                  ["导出", () => download(i)],
-                ]),
-            ...(!i.star || !S.cfg.dockFavorites
-              ? [
-                  [
-                    i.star ? "在程序坞显示收藏" : "收藏到程序坞",
-                    () => collectFile(i),
-                  ],
-                ]
-              : [["取消收藏", () => patch(i.id, { star: false })]]),
-            ["移到回收站", () => remove(i)],
-          ]
-        : [...(menus[S.overlay] || [])];
-  if (S.overlay === "dockmenu") {
-    const id = S.dockTarget,
-      w = S.wins.find((v) => dockIdentity(v) === id);
-    if (id === "favorites") {
-      items.push(
-        ["打开全部收藏", () => show("files", "fav")],
-        [
-          "隐藏收藏",
-          () => config({ dockFavorites: false }),
-          null,
-          { group: true },
-        ],
-      );
-    } else if (id === "divider") {
-      items.push(
-        [
-          S.cfg.dockAutoHide ? "关闭自动隐藏" : "开启自动隐藏",
-          () => config({ dockAutoHide: !S.cfg.dockAutoHide }),
-          "Ctrl Alt D",
-        ],
-        [
-          S.cfg.still ? "开启放大" : "关闭放大",
-          () => config({ still: !S.cfg.still }),
-        ],
-        ["自动调整大小", () => config({ dockSize: null })],
-        [
-          S.cfg.dockFavorites ? "隐藏收藏" : "显示收藏",
-          () => config({ dockFavorites: !S.cfg.dockFavorites }),
-        ],
-        [
-          "程序坞设置…",
-          () => show("settings", "", { page: 0, dockPanel: true }),
-          null,
-          { group: true },
-        ],
-        ["恢复默认排列", () => config({ dockPins: null })],
-      );
-    } else {
-      items.push([
-        apps[id][0],
-        () => showDockApp(id),
-        null,
-        { hero: id, document: item(w?.file)?.name },
-      ]);
-      if (w) {
-        if (!currentSpace(w))
-          items.push([
-            "移到当前桌面",
-            () => {
-              moveTo(w.id, S.space);
-              show(w.id);
-            },
-          ]);
-        items.push(
-          [
-            w.min ? "还原窗口" : "最小化",
-            () => (w.min ? showDockApp(id) : windowPatch(w.id, { min: true })),
-          ],
-          ["关闭窗口", () => close(w.id)],
-        );
-      }
-      if (["notes", "research", "board", "studio", "notebook"].includes(id))
-        items.push(["新建", () => create(id)]);
-      if (canPin(id))
-        items.push([
-          pinsFor(S.cfg).includes(id) ? "从程序坞移除" : "保留在程序坞",
-          () => pinToggle(id),
-          null,
-          { group: true },
-        ]);
-      const recent = S.trail
-        .map((t) => item(t.id))
-        .filter((f) => f && f.type === id && !trashed(f))
-        .slice(0, 4);
-      if (recent.length)
-        recent.forEach((f, n) =>
-          items.push([
-            f.name,
-            () => resumeFile(f.id),
-            null,
-            { first: n === 0, file: f },
-          ]),
-        );
-      if (id === "files")
-        items.push(
-          ["打开桌面", () => show("files", "")],
-          ["全部文件", () => show("files", "all")],
-        );
-      if (id === "launch")
-        items.push([
-          "程序坞设置…",
-          () => show("settings", "", { page: 0, dockPanel: true }),
-          null,
-          { group: true },
-        ]);
-    }
-  }
-  if (S.overlay === "窗口") {
-    for (const d of spaces())
-      if (d.id !== S.space) {
-        items.push(["前往" + d.name, () => switchSpace(d.id)]);
-        const id = active();
-        if (id)
-          items.push([
-            "移到" + d.name,
-            () => {
-              moveTo(id, d.id);
-              switchSpace(d.id);
-            },
-          ]);
-      }
-    for (const w of S.wins)
-      items.push([apps[dockIdentity(w)][0], () => show(w.id)]);
-  }
-  const anchor = S.overlay === "dockmenu" && dockBounds(S.dockTarget);
-  const dockTop = anchor?.top;
-  return (
-    <div
-      className={"menu surface" + (dockTop ? " dockActions" : "")}
-      role={dockTop ? "menu" : undefined}
-      aria-label={dockTop ? "程序坞操作" : undefined}
-      style={
-        dockTop
-          ? {
-              left: bound(anchor.x - 115, 7, innerWidth - 237),
-              bottom: innerHeight - dockTop + 8,
-              maxHeight: dockTop - 44,
-            }
-          : { left: S.px, top: S.py, maxHeight: innerHeight - S.py - 6 }
-      }
-    >
-      {items.map(([name, fn, hot, entry], index) => (
-        <React.Fragment key={name + index}>
-          {entry?.group && <div className="dockMenuLine" role="separator" />}
-          {entry?.first && <div className="recentHead">最近打开</div>}
-          <button
-            role={dockTop ? "menuitem" : undefined}
-            className={
-              entry?.file
-                ? "recentMenu"
-                : entry?.hero
-                  ? "appMenuTitle"
-                  : undefined
-            }
-            title={entry?.file ? name : undefined}
-            key={name + index}
-            onClick={() => {
-              ui({ overlay: "" });
-              fn();
-            }}
-          >
-            {entry?.hero ? (
-              <>
-                <Icon id={entry.hero} size={31} />
-                <span className="flex ell">
-                  {name}
-                  {entry.document && (
-                    <small className="ell">{entry.document}</small>
-                  )}
-                </span>
-              </>
-            ) : entry?.file ? (
-              <>
-                <FIcon i={entry.file} size={18} />
-                <span className="flex ell">{name}</span>
-              </>
-            ) : dockTop ? (
-              <>
-                <I n={dockMenuSymbols[name] || "Settings"} size={15} />
-                <span className="flex">{name}</span>
-                {hot && <small>{hot}</small>}
-              </>
-            ) : (
-              <>
-                {name}
-                <small>{hot}</small>
-              </>
-            )}
-          </button>
-        </React.Fragment>
-      ))}
-    </div>
-  );
-}
-function Top({ now }) {
-  const current = S.wins.find((w) => w.id === active());
-  const appTitle =
-    current?.id === "paper" && item(current.file)?.format === "pptx"
-      ? "课件阅读"
-      : apps[current?.id]?.[0];
-  const [online, setOnline] = state(navigator.onLine);
-  effect(() => {
-    const fn = () => setOnline(navigator.onLine);
-    window.addEventListener("online", fn);
-    window.addEventListener("offline", fn);
-    return () => {
-      window.removeEventListener("online", fn);
-      window.removeEventListener("offline", fn);
-    };
-  }, []);
-  return (
-    <header>
-      {Object.keys(menus)
-        .slice(0, 5)
-        .map((m, i) => (
-          <button
-            className={i ? "menub" : "logo line"}
-            aria-expanded={S.overlay === m}
-            aria-haspopup="menu"
-            key={m}
-            onClick={(e) => popup(m, e, true)}
-          >
-            {!i && <Brand />}
-            {!i && active() ? (active() === "files" ? "访达" : appTitle) : m}
-          </button>
-        ))}
-      <ShareStatus win={current} />
-      <div className="flex drag" />
-      {spaces().length > 1 && (
-        <button
-          key={S.space}
-          title="切换桌面"
-          aria-live="polite"
-          className="spaceStatus ell"
-          onClick={overview}
-        >
-          {spaces().find((d) => d.id === S.space)?.name}
-        </button>
-      )}
-      <PythonStatus />
-      <TimerStatus />
-      <B n="PanelsTopLeft" t="窗口总览" fn={overview} />
-      <B n="Search" t="全局搜索" fn={() => overlay("search")} />
-      <B
-        n={online ? "Wifi" : "WifiOff"}
-        t={online ? "网络已连接" : "离线"}
-        fn={(e) => popup("control", e, true)}
-      />
-      <button
-        className="controlToggle"
-        title="控制中心"
-        aria-label="控制中心"
-        onClick={() => overlay("control")}
-      >
-        <svg width="21" height="19" viewBox="0 0 22 20" fill="currentColor">
-          <path
-            fillRule="evenodd"
-            d="M5 2h12a3.5 3.5 0 0 1 0 7H5a3.5 3.5 0 0 1 0-7M5 3.5a2 2 0 1 0 .01 4A2 2 0 0 0 5 3.5M5 11h12a3.5 3.5 0 0 1 0 7H5a3.5 3.5 0 0 1 0-7m12 1.5a2 2 0 1 0 .01 4A2 2 0 0 0 17 12.5"
-          />
-        </svg>
-      </button>
-      <button
-        className="status"
-        title="今日待办"
-        onClick={() => overlay("agenda")}
-      >
-        {date(now)} 周{"日一二三四五六"[now.getDay()]} <b>{time(now)}</b>
-      </button>
-    </header>
-  );
-}
-function FolderColor() {
-  const i = item(S.target);
-  return (
-    <section className="surface dialog">
-      <h3>{i?.name}</h3>
-      <div className="line hues">
-        {[202, 258, 316, 355, 29, 48, 156, 179].map((h, k) => (
-          <button
-            key={h}
-            title={
-              ["蓝色", "紫色", "粉色", "红色", "橙色", "黄色", "绿色", "青色"][
-                k
-              ]
-            }
-            style={{ background: "hsl(" + h + " 82% 61%)" }}
-            onClick={() => {
-              patch(i.id, { hue: h });
-              ui({ overlay: "" });
-            }}
-          />
-        ))}
-      </div>
-    </section>
-  );
-}
 const Home = React.memo(function Home({ now }) {
   return (
     <main
@@ -729,175 +160,6 @@ const Home = React.memo(function Home({ now }) {
 });
 function Launcher() {
   return <AppShelf ids={launcherIds} />;
-}
-const locationIcons = {
-  notes: ["NotebookPen", "#cc7816"],
-  writing: ["Pencil", "#2881ed"],
-  latex: ["Braces", "#147eaf"],
-  home: ["CalendarCheck", "#da6d30"],
-  graph: ["Blend", "#9a68da"],
-  raw: ["Database", "#2d939d"],
-  evidence: ["Quote", "#8b66c7"],
-  papers: ["BookOpen", "#4073de"],
-  meeting: ["AppWindow", "#e07a22"],
-  weekly: ["CalendarDays", "#dc585c"],
-  assistant: ["Sparkles", "#9660db"],
-  marks: ["GraduationCap", "#d4507e"],
-};
-function LocationIcon({ tab }) {
-  const [icon, color] = locationIcons[tab] || ["FileText", "#397de1"];
-  return (
-    <i className="locationGlyph" style={{ "--hue": color }}>
-      <I n={icon} size={18} />
-    </i>
-  );
-}
-function Matched({ text, word }) {
-  const at = text.toLowerCase().indexOf(word.toLowerCase());
-  return at < 0 ? (
-    text
-  ) : (
-    <>
-      {text.slice(0, at)}
-      <mark>{text.slice(at, at + word.length)}</mark>
-      {text.slice(at + word.length)}
-    </>
-  );
-}
-function Search() {
-  const [q, set] = state(S.query);
-  const matches = React.useMemo(() => {
-    const entries = suggestions(q);
-    if (q && !q.trim().startsWith(">"))
-      entries.push({
-        name: "询问 Nexus AI",
-        id: "ai",
-        sub: q,
-        click: () =>
-          show("ai", "", {
-            draft: q,
-            stamp: Date.now(),
-            context: "",
-            refId: "",
-          }),
-      });
-    return entries;
-  }, [q, S.items, S.tasks, S.bookmarks]);
-  const [index, select] = state(() =>
-    S.searchSelection
-      ? Math.max(
-          0,
-          matches.findIndex((m) => m.file === S.searchSelection),
-        )
-      : 0,
-  );
-  effect(
-    () =>
-      document
-        .querySelector(".result.sel")
-        ?.scrollIntoView({ block: "nearest" }),
-    [index],
-  );
-  return (
-    <div className="search surface">
-      <div className="line">
-        <I n="Search" size={24} />
-        <input
-          autoFocus
-          className="flex"
-          aria-label="全局搜索"
-          placeholder="搜索文件、文献、实验和课程，或输入算式"
-          value={q}
-          onChange={(e) => {
-            set(e.target.value);
-            select(0);
-          }}
-          onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing) return;
-            if (e.key === " " && e.ctrlKey && matches[index]?.file) {
-              e.preventDefault();
-              peek(item(matches[index].file), {
-                query: q,
-                files: matches.filter((m) => m.file).map((m) => m.file),
-              });
-              return;
-            }
-            if (e.key === "Enter") {
-              e.preventDefault();
-              matches[index]?.click();
-            }
-            if (
-              matches.length &&
-              (e.key === "ArrowDown" || e.key === "ArrowUp")
-            ) {
-              e.preventDefault();
-              select(
-                (index + (e.key === "ArrowDown" ? 1 : -1) + matches.length) %
-                  matches.length,
-              );
-            }
-          }}
-        />
-        <kbd>Esc</kbd>
-      </div>
-      <div className="scroll">
-        {!matches.length && <div className="noAction">没有匹配的快捷操作</div>}
-        {matches.map((m, k) => (
-          <button
-            key={k}
-            className={
-              "result line " +
-              (index === k ? "sel" : "") +
-              (m.excerpt ? " locationHit" : "")
-            }
-            onClick={m.click}
-          >
-            {m.excerpt ? (
-              <LocationIcon tab={m.tab} />
-            ) : m.file && item(m.file) ? (
-              <FIcon i={item(m.file)} size={30} />
-            ) : (
-              <Icon id={m.id} size={30} />
-            )}
-            {m.excerpt ? (
-              <div className="where flex">
-                <div className="line">
-                  <b className="ell">{m.name}</b>
-                  <small className="ell">{m.sub}</small>
-                </div>
-                <span className="ell">
-                  <Matched text={m.excerpt} word={q.trim()} />
-                </span>
-              </div>
-            ) : (
-              <>
-                <b className="ell">{m.name}</b>
-                <small className="ell flex">{m.sub}</small>
-              </>
-            )}
-            <I n="CornerDownLeft" size={14} />
-          </button>
-        ))}
-      </div>
-      <div className="searchHint">
-        <span>
-          <kbd>↑ ↓</kbd> 选择
-        </span>
-        <span>
-          <kbd>Enter</kbd> 打开
-        </span>
-        {matches[index]?.file && (
-          <span>
-            <kbd>Ctrl Space</kbd> 预览
-          </span>
-        )}
-        <span className="flex" />
-        <span>
-          输入 <kbd>&gt;</kbd> 查看快捷操作
-        </span>
-      </div>
-    </div>
-  );
 }
 export function drag(e, fn, finishDrag) {
   if (e.button !== 0) return;
@@ -917,8 +179,15 @@ export function drag(e, fn, finishDrag) {
     pending = ev;
     if (!raf) raf = requestAnimationFrame(flush);
   }
+  function onKey(e) {
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    stop(e);
+  }
   function stop(ev) {
     cancelAnimationFrame(raf);
+    window.removeEventListener("keydown", onKey, true);
     if (ev.type === "pointerup") flush();
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", stop);
@@ -929,6 +198,7 @@ export function drag(e, fn, finishDrag) {
     saveCourseGeometry();
   }
   document.body.classList.add("moving");
+  window.addEventListener("keydown", onKey, true);
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", stop);
   window.addEventListener("pointercancel", stop);
@@ -995,6 +265,27 @@ function Window({ w, index, layout, deskHeight }) {
     if (peer && !peer.quickReview && ["notes", "notebook"].includes(peer.id))
       documentProps.pairedFile = peer.file;
   }
+  const compact =
+    ["settings", "tasks", "tools"].includes(id) && (max ? W : width) < 590;
+  const noSide = compact ? !w.compactSidebar : w.noSidebar;
+  const frame = useRef(null);
+  useDrawerFocus(
+    frame,
+    compact && !noSide,
+    ":scope > .content > .split > .side",
+    ":scope > .content > .split > .side + .flex",
+  );
+  const setSide = (open) =>
+    windowPatch(id, compact ? { compactSidebar: open } : { noSidebar: !open });
+  const rollbackFrame = () =>
+    windowPatch(id, {
+      x: frameX,
+      y: frameY,
+      w: frameW,
+      h: frameH,
+      tile: w.tile,
+      max: w.max,
+    });
   function moveWindow(e) {
     if (expanded) return;
     if (e.target.closest("button")) return;
@@ -1046,6 +337,7 @@ function Window({ w, index, layout, deskHeight }) {
         });
       },
       (commit) => {
+        if (!commit && moving) rollbackFrame();
         if (snap && commit)
           change({ max: snap === "max", tile: snap === "max" ? null : snap });
         preview("");
@@ -1056,13 +348,15 @@ function Window({ w, index, layout, deskHeight }) {
     zoom = () => (expanded ? appScreen(null) : change({ max: !max }));
   return (
     <article
+      ref={frame}
       className={"win surface " + (active() === id ? "front" : "")}
       data-app={id}
       data-expanded={expanded || undefined}
       data-class-pane={inClass ? id : undefined}
       data-drop-target={S.classDrop === id || undefined}
       tabIndex={-1}
-      data-sidebar={w.noSidebar ? "hidden" : "open"}
+      data-sidebar={noSide ? "hidden" : "open"}
+      data-compact-sidebar={compact || undefined}
       data-layout={split ? w.tile : max ? "max" : "free"}
       style={{
         zIndex: 5 + index,
@@ -1112,15 +406,20 @@ function Window({ w, index, layout, deskHeight }) {
           zoom={(e) => (e.altKey ? zoom() : appScreen(expanded ? null : id))}
           close={() => close(id)}
         />
-        {["files", "settings", "tools"].includes(id) && (
+        {["files", "settings", "tools", "tasks"].includes(id) && (
           <B
             c="sidebarSwitch"
+            onPointerDown={(e) => {
+              if (e.button === 0) e.preventDefault();
+            }}
+            data-toggle-sidebar=""
+            aria-expanded={!noSide}
             n="PanelLeft"
-            t={w.noSidebar ? "显示边栏" : "隐藏边栏"}
-            fn={() => change({ noSidebar: !w.noSidebar })}
+            t={noSide ? "显示边栏" : "隐藏边栏"}
+            fn={() => setSide(!!noSide)}
           />
         )}
-        {!expanded && <Arrange w={w} onChange={change} />}
+        {!expanded && <Arrange w={w} />}
         <Icon id={id} size={21} />
         <b>{apps[id][0]}</b>
         <small className="ell flex">{item(w.file)?.name}</small>
@@ -1143,7 +442,27 @@ function Window({ w, index, layout, deskHeight }) {
             today={day()}
           />
         </Catch>
+        {compact && !noSide && (
+          <button
+            className="sideShade"
+            tabIndex={-1}
+            aria-label="收起浮动边栏"
+            onClick={() => setSide(false)}
+          />
+        )}
       </div>
+      <SidebarGrip
+        id={id}
+        key={
+          ["research", "paper"].includes(id)
+            ? id + "-" + (w.file || "")
+            : id === "notebook"
+              ? w.file && !w.quickReview
+                ? "editor"
+                : "hub"
+              : id
+        }
+      />
       {!max &&
         !pane &&
         ["n", "s", "w", "e", "nw", "ne", "sw", "se"].map((dir) => (
@@ -1152,73 +471,56 @@ function Window({ w, index, layout, deskHeight }) {
             className={dir === "se" ? "resizer" : "winEdge"}
             data-edge={dir}
             onPointerDown={(e) =>
-              drag(e, (a, b) => {
-                const minW = Math.min(width, 370),
-                  minH = Math.min(height, 320);
-                const l = dir.includes("w")
-                    ? bound(x + a, 0, x + width - minW)
-                    : x,
-                  r = dir.includes("e")
-                    ? bound(x + width + a, x + minW, W)
-                    : x + width,
-                  t = dir.includes("n")
-                    ? bound(y + b, 0, y + height - minH)
-                    : y,
-                  bottom = dir.includes("s")
-                    ? bound(y + height + b, y + minH, H)
-                    : y + height;
-                change({ tile: null, x: l, y: t, w: r - l, h: bottom - t });
-              })
+              drag(
+                e,
+                (a, b) => {
+                  const minW = Math.min(width, 370),
+                    minH = Math.min(height, 320);
+                  const l = dir.includes("w")
+                      ? bound(x + a, 0, x + width - minW)
+                      : x,
+                    r = dir.includes("e")
+                      ? bound(x + width + a, x + minW, W)
+                      : x + width,
+                    t = dir.includes("n")
+                      ? bound(y + b, 0, y + height - minH)
+                      : y,
+                    bottom = dir.includes("s")
+                      ? bound(y + height + b, y + minH, H)
+                      : y + height;
+                  change({ tile: null, x: l, y: t, w: r - l, h: bottom - t });
+                },
+                (commit) => {
+                  if (!commit) rollbackFrame();
+                },
+              )
             }
           />
         ))}
     </article>
   );
 }
-function Dialog() {
-  const d = S.dialog;
-  return (
-    <form
-      className="dialog surface"
-      onSubmit={(e) => {
-        e.preventDefault();
-        finish(
-          d.defaultValue === null ? true : e.target.elements.value.value.trim(),
-        );
-      }}
-    >
-      <Icon
-        id={
-          d.title.includes("文件夹")
-            ? "folder"
-            : d.title.includes("删除") || d.title.includes("回收")
-              ? "bin"
-              : active() || "files"
-        }
-        size={48}
-      />
-      <h3>{d.title}</h3>
-      {d.info && <p>{d.info}</p>}
-      {d.defaultValue !== null && (
-        <input
-          name="value"
-          autoFocus
-          onFocus={(e) => e.target.select()}
-          defaultValue={d.defaultValue}
-          required
-        />
-      )}
-      <div className="line">
-        <div className="flex" />
-        <B fn={() => finish(null)}>取消</B>
-        <button className="btn primary">确定</button>
-      </div>
-    </form>
-  );
-}
 // Keep the mounted DOM stable. Moving a webview or iframe in the document reloads it.
 const renderOrder = Object.keys(components);
-function useWindowFocus(o, dialog, wins) {
+// Native webviews keep pointer events inside their guest. Only a focused,
+// visible guest on the current desktop should activate its host window.
+function guestOwner(guest) {
+  if (
+    !guest?.matches?.("webview") ||
+    !guest.getClientRects().length ||
+    guest.closest("[inert], [data-start-hidden]") ||
+    S.overlay ||
+    S.dialog ||
+    S.switcher ||
+    document.querySelector("dialog[open],.pwStage")
+  )
+    return;
+  const id = guest.closest(".win")?.dataset.app;
+  if (!id || (S.appFull && S.appFull !== id)) return;
+  if (S.wins.some((w) => w.id === id && !w.min && currentSpace(w))) return id;
+}
+function useWindowFocus(o, dialog) {
+  const nativeClick = useRef(null);
   const last = useRef(new Map()),
     front = active(),
     cover = !!(o || dialog);
@@ -1233,6 +535,11 @@ function useWindowFocus(o, dialog, wins) {
     return () => document.removeEventListener("focusin", save);
   }, []);
   React.useLayoutEffect(() => {
+    const guest = nativeClick.current;
+    nativeClick.current = null;
+    // Restoring the address bar here would steal the caret just placed in
+    // a webpage. Chromium can still report the previously focused guest.
+    if (guest && guestOwner(guest) === front) return;
     if (cover) {
       if (!document.activeElement.closest(".shield"))
         document
@@ -1267,7 +574,7 @@ function useWindowFocus(o, dialog, wins) {
     const focus =
       front === "ai"
         ? el.querySelector(
-            ".chatDrafts input, .chatHistory input, .composer textarea",
+            '.chatDrafts input, .chatHistory input, .chatSources input, .chatPreview [tabindex="0"], .composer textarea',
           )
         : saved?.isConnected && el.contains(saved)
           ? saved
@@ -1281,6 +588,7 @@ function useWindowFocus(o, dialog, wins) {
       (pane || el).focus({ preventScroll: true });
     }
   }, [front, cover, o, dialog]);
+  return nativeClick;
 }
 function Switcher() {
   const { ids, pos } = S.switcher;
@@ -1375,7 +683,7 @@ function Desktop() {
     if (S.appFull && (active() !== S.appFull || o === "overview"))
       appScreen(null);
   }, [S.appFull, active(), o]);
-  useWindowFocus(o, dialog, wins);
+  const nativeClick = useWindowFocus(o, dialog);
   effect(installLessonKeys, []);
   effect(() => {
     if (!window.onScreenCommand) return;
@@ -1383,32 +691,47 @@ function Desktop() {
     return window.onScreenCommand((command, guestId) => {
       // A presentation manages its own screen session and exit shortcut.
       if (document.querySelector(".pwStage")) return;
-      if (
-        command === "share" &&
-        !S.overlay &&
-        !S.dialog &&
-        !S.switcher &&
-        !document.querySelector("dialog[open]")
-      ) {
-        const guest = [...document.querySelectorAll(".win webview")].find(
-          (el) => {
-            try {
-              return el.getWebContentsId() === guestId;
-            } catch {
-              return false;
-            }
-          },
-        );
-        const id = guest?.closest(".win")?.dataset.app;
-        if (!["lecture", "browser", "insight"].includes(id)) return;
-        if (active() !== id) show(id);
+      if (command === "toggle") return toggleScreen();
+      const guest = [...document.querySelectorAll(".win webview")].find(
+        (el) => {
+          try {
+            return el.getWebContentsId() === guestId;
+          } catch {
+            return false;
+          }
+        },
+      );
+      const id = guestOwner(guest);
+      if (!id) return;
+      if (command === "guest-activate") {
+        if (active() !== id) {
+          nativeClick.current = guest;
+          show(id);
+        }
+        return;
+      }
+      if (active() !== id) {
+        if (document.activeElement !== guest && command !== "share") return;
+        show(id);
+      }
+      if (command === "share") {
         return requestAnimationFrame(() => {
-          if (active() === id && !S.overlay && !S.dialog) startShare();
+          if (active() === id && guestOwner(guest) === id) startShare();
         });
       }
-      if (command === "toggle") toggleScreen();
-      if (command === "escape" && S.appFull && !S.overlay && !S.dialog)
-        appScreen(null);
+      // The guest may own an inner layer such as Find. Let that layer
+      // consume Escape before the workspace exits application full screen.
+      if (
+        id === "browser" &&
+        !guest.dispatchEvent(
+          new CustomEvent("nexus-browser-key", {
+            cancelable: true,
+            detail: command,
+          }),
+        )
+      )
+        return;
+      if (command === "escape" && S.appFull === id) appScreen(null);
     });
   }, []);
   const [now, tick] = state(new Date());
@@ -1569,7 +892,7 @@ function Desktop() {
             ...scope.querySelectorAll(
               S.overlay === "overview"
                 ? ".overviewHit,.spacesRail button:not(:disabled)"
-                : "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)",
+                : "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), .guideResults",
             ),
           ].filter((n) => n.offsetWidth);
           e.preventDefault();
@@ -1584,6 +907,17 @@ function Desktop() {
         }
       }
 
+      if (
+        e.key === "Escape" &&
+        !e.defaultPrevented &&
+        !S.dialog &&
+        !S.overlay &&
+        document.querySelector(".win.front .sideShade")
+      ) {
+        e.preventDefault();
+        toggleSidebar();
+        return;
+      }
       if (
         e.key === "Escape" &&
         S.appFull &&
@@ -1607,6 +941,27 @@ function Desktop() {
         return;
       }
       if (!e.ctrlKey) return;
+      if (!S.overlay && !e.altKey && !e.defaultPrevented) {
+        if (!e.shiftKey && e.code === "F2" && !S.appFull) {
+          e.preventDefault();
+          if (!e.repeat) openMenuBar();
+          return;
+        }
+        if (e.shiftKey && e.code === "Slash") {
+          e.preventDefault();
+          if (!e.repeat) overlay("keyGuide");
+          return;
+        }
+        if (e.shiftKey && e.code === "KeyS" && sidebarButton()) {
+          e.preventDefault();
+          if (!e.repeat) toggleSidebar();
+          return;
+        }
+        if (!e.shiftKey && e.code === "KeyO" && openDocuments()) {
+          e.preventDefault();
+          return;
+        }
+      }
       if (
         !S.overlay &&
         !S.appFull &&
@@ -1698,7 +1053,7 @@ function Desktop() {
         (o === "overview" ? "overview" : "")
       }
       style={{
-        "--opacity": (100 - (cfg.glass ?? 62)) / 100,
+        "--opacity": (100 - (S.glassPreview ?? cfg.glass ?? 62)) / 100,
         "--desk-lower": innerHeight - deskHeight - 35 + "px",
       }}
       onDragOver={(e) => e.preventDefault()}
@@ -1732,6 +1087,7 @@ function Desktop() {
           <Switcher />
         )}
       <Top now={now} />
+      <PlacementGuide />
       <Home
         trail={S.trail}
         now={now}
@@ -1786,23 +1142,27 @@ function Desktop() {
               ? "blur"
               : o === "share"
                 ? "dim shareShield"
-                : o === "search" || dialog
+                : o === "search" || o === "keyGuide" || o === "color" || dialog
                   ? "dim"
-                  : ["peek", "color"].includes(o)
+                  : o === "peek"
                     ? ""
                     : "nonmodal")
           }
           onPointerDown={(e) => {
-            if (e.target === e.currentTarget)
+            if (e.target === e.currentTarget) {
+              e.preventDefault();
               dialog
-                ? finish(null)
+                ? dismissDialog()
                 : o === "peek"
                   ? dismissPeek()
                   : ui({ overlay: "" });
+            }
           }}
         >
           {dialog ? (
-            <Dialog />
+            <Dialog key={S.dialog.title} />
+          ) : o === "keyGuide" ? (
+            <KeyGuide />
           ) : o === "launch" ? (
             <Launcher />
           ) : o === "dockstack" ? (
@@ -1821,10 +1181,12 @@ function Desktop() {
             <Agenda />
           ) : o === "peek" ? (
             <QuickLook />
+          ) : o === "documents" ? (
+            <DocumentMenu />
           ) : o === "color" ? (
             <FolderColor />
           ) : (
-            <Menu />
+            <Menu key={o} />
           )}
         </div>
       )}

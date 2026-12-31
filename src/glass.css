@@ -173,9 +173,6 @@ header button {
   background: #29cc45;
   color: #15491a;
 }
-.win:not(.front) .lights:not(:hover) button {
-  background: #8992a688;
-}
 .lights:not(:hover) svg {
   visibility: hidden;
 }

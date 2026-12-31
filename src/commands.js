@@ -12,7 +12,6 @@ import {
   show,
   task,
   toast,
-  day,
   add,
   create,
   openFile,
@@ -134,6 +133,12 @@ function quickActions(word) {
       "files",
       "Dock · 星标文件",
       () => toggle("dockFavorites"),
+    ],
+    [
+      "键盘快捷键",
+      "settings",
+      "帮助 · Ctrl Shift /",
+      () => overlay("keyGuide"),
     ],
     ["应用启动台", "launch", "所有应用", () => overlay("launch")],
     ...(project

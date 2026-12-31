@@ -1,3 +1,4 @@
+import { plainStudyKey, stepButtons } from "./studyNavigation";
 import React, {
   useState,
   useEffect,
@@ -48,6 +49,7 @@ import {
   openLessonReview,
 } from "./learning";
 import StudyReview, { StudyRows } from "./StudyReview";
+import "./studyChrome.css";
 import {
   ArrowUpRight,
   CirclePlay,
@@ -91,8 +93,12 @@ const LazyBook = React.lazy(() =>
 
 export function Learning({ w, i }) {
   const id = i?.type === "notebook" ? i.id : "";
+  // Keep a filtered list only for this trip into a notebook. Closing the
+  // window or switching books discards it, without persisting search text.
+  const [returnTo, rememberList] = useState(null);
   useEffect(() => {
     if (id) rememberStudy(id);
+    rememberList((view) => (id && view?.book === id ? view : null));
   }, [id]);
   return (
     <>
@@ -104,11 +110,24 @@ export function Learning({ w, i }) {
           <React.Suspense
             fallback={<div className="learnBlank">正在打开笔记本…</div>}
           >
-            <LazyBook key={id} book={i} />
+            <LazyBook
+              key={id}
+              book={i}
+              compact={!!w.classPane || w.w < 650}
+              returnSection={
+                returnTo?.book === id ? returnTo.parent : undefined
+              }
+            />
           </React.Suspense>
         </div>
       )}
-      {(!id || w.quickReview) && <Courses w={w} />}
+      {(!id || w.quickReview) && (
+        <Courses
+          w={w}
+          initial={!id && returnTo?.parent === w.section ? returnTo : null}
+          rememberList={rememberList}
+        />
+      )}
     </>
   );
 }
@@ -353,20 +372,25 @@ function ContinueLesson({ video }) {
     </div>
   );
 }
-function Courses({ w }) {
-  const [search, find] = useState(""),
-    [filter, limit] = useState(""),
+function Courses({ w, initial, rememberList }) {
+  const [search, find] = useState(initial?.search || ""),
+    [filter, limit] = useState(initial?.filter || ""),
     [nav, setNav] = useState(false),
-    [byName, sort] = useState(false),
+    [byName, sort] = useState(!!initial?.byName),
     [drop, hover] = useState(null),
     [pending, remember] = useState(null),
     [all, setAll] = useState(false);
   const query = useDeferredValue(search.trim().toLowerCase());
-  const searchBox = useRef(null),
+  const resumeResult = useRef(initial?.book),
+    searchBox = useRef(null),
+    rail = useRef(null),
+    railButton = useRef(null),
     scroll = useRef(null);
   const { courses, files, owners, byCourse } = useMemo(studyIndex, [S.items]);
   const review = w.section === "review",
-    compact = w.w < 650;
+    compact = w.w < 650,
+    drawer = compact && nav,
+    railOpen = compact ? nav : !w.noSidebar;
   const course = courses.find(
     (c) => c.id === (review ? w.reviewCourse : w.section),
   );
@@ -499,6 +523,14 @@ function Courses({ w }) {
     () => findResults(query),
     [ordered, pendingLessons, query, selected, byName, sequence],
   );
+  const openResult = React.useCallback(
+    (f) => {
+      if (f.type === "notebook" && (search.trim() || selected || byName))
+        rememberList({ book: f.id, parent, search, filter: selected, byName });
+      openLesson(f);
+    },
+    [search, selected, byName, parent, rememberList],
+  );
   const focusAfterSearch = useRef(null);
   React.useLayoutEffect(() => {
     const target = focusAfterSearch.current;
@@ -516,7 +548,7 @@ function Courses({ w }) {
     if (focus) {
       if (now !== query) focusAfterSearch.current = now;
       else scroll.current?.querySelector(".learnFile")?.focus();
-    } else openLesson(top);
+    } else openResult(top);
   };
   const reset = () => {
     find("");
@@ -525,7 +557,22 @@ function Courses({ w }) {
     setAll(false);
     if (scroll.current) scroll.current.scrollTop = 0;
   };
+  const focusRailButton = () =>
+    requestAnimationFrame(() => {
+      if (active() === "notebook" && !S.overlay && !S.dialog)
+        railButton.current?.focus({ preventScroll: true });
+    });
+  const closeDrawer = () => {
+    setNav(false);
+    focusRailButton();
+  };
+  const toggleRail = () => {
+    if (!compact) return windowPatch("notebook", { noSidebar: !w.noSidebar });
+    if (drawer) closeDrawer();
+    else setNav(true);
+  };
   const go = (section, reviewCourse = "") => {
+    if (drawer) focusRailButton();
     reset();
     windowPatch("notebook", { section, reviewCourse, expandRecap: null });
   };
@@ -535,8 +582,15 @@ function Courses({ w }) {
   useEffect(() => {
     if (!compact) setNav(false);
   }, [compact]);
-  useEffect(() => {
-    if (!nav) return;
+  React.useLayoutEffect(() => {
+    if (!drawer) return;
+    const current = rail.current?.querySelector(".learnNav.selected");
+    current?.focus();
+    const outside = (e) => {
+      if (e.target.closest(".studyRailShield")) return closeDrawer();
+      if (!rail.current?.contains(e.target) && !S.dialog && !S.overlay)
+        setNav(false);
+    };
     const dismiss = (e) => {
       if (
         e.key === "Escape" &&
@@ -544,14 +598,47 @@ function Courses({ w }) {
         active() === "notebook" &&
         !S.dialog &&
         !S.overlay
-      )
-        setNav(false);
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeDrawer();
+      }
     };
-    window.addEventListener("keydown", dismiss);
-    return () => window.removeEventListener("keydown", dismiss);
-  }, [nav]);
+    window.addEventListener("keydown", dismiss, true);
+    window.addEventListener("pointerdown", outside, true);
+    return () => {
+      window.removeEventListener("keydown", dismiss, true);
+      window.removeEventListener("pointerdown", outside, true);
+    };
+  }, [drawer]);
+  const railKeys = (e) => {
+    if (!plainStudyKey(e)) return;
+    if (e.key === "Tab" && drawer) {
+      const buttons = [...rail.current.querySelectorAll("button:enabled")];
+      if (e.target === (e.shiftKey ? buttons[0] : buttons.at(-1))) {
+        e.preventDefault();
+        (e.shiftKey ? buttons.at(-1) : buttons[0])?.focus();
+      }
+      return;
+    }
+    if (e.target.matches(".learnNav"))
+      stepButtons(e, "vertical", { selector: ".learnNav:not(.sampleLink)" });
+  };
   useEffect(() => {
-    if (scroll.current) scroll.current.scrollTop = 0;
+    if (!scroll.current) return;
+    const resume = resumeResult.current;
+    resumeResult.current = null;
+    if (resume && active() === "notebook" && !S.dialog && !S.overlay) {
+      const row = [...scroll.current.querySelectorAll(".learnFile")].find(
+        (el) => el.dataset.study === resume,
+      );
+      if (row) {
+        row.focus({ preventScroll: true });
+        row.scrollIntoView({ block: "nearest" });
+        return;
+      }
+    }
+    scroll.current.scrollTop = 0;
   }, [query, selected, byName]);
   useEffect(() => {
     function focusSearch(e) {
@@ -560,15 +647,25 @@ function Courses({ w }) {
         S.dialog ||
         S.overlay ||
         !e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        e.shiftKey ||
+        e.isComposing ||
         e.key.toLowerCase() !== "f"
       )
         return;
       e.preventDefault();
-      setNav(false);
-      // The input is always mounted. A delayed focus can steal the next
-      // space/enter key back from a result selected with the arrow keys.
-      searchBox.current?.focus();
-      searchBox.current?.select();
+      const focus = () => {
+        if (active() !== "notebook" || S.dialog || S.overlay) return;
+        searchBox.current?.focus();
+        searchBox.current?.select();
+      };
+      // Only the overlaid drawer makes the search input inert. Everywhere
+      // else focus synchronously so rapid Down / Enter stays on the result.
+      if (searchBox.current?.closest("[inert]")) {
+        setNav(false);
+        requestAnimationFrame(focus);
+      } else focus();
     }
     window.addEventListener("keydown", focusSearch);
     return () => window.removeEventListener("keydown", focusSearch);
@@ -686,18 +783,35 @@ function Courses({ w }) {
   return (
     <div
       className={
-        "learnHub" + (compact ? " small" : "") + (nav ? " navOpen" : "")
+        "learnHub" +
+        (compact ? " small" : "") +
+        (drawer ? " navOpen" : "") +
+        (!compact && w.noSidebar ? " railClosed" : "")
       }
     >
-      <aside>
-        {compact && (
-          <button className="studyBack" onClick={() => setNav(false)}>
+      {drawer && <div className="studyRailShield" aria-hidden="true" />}
+      <aside
+        id="study-courses"
+        ref={rail}
+        role="navigation"
+        aria-label="课程导航"
+        hidden={!railOpen}
+        onKeyDown={railKeys}
+      >
+        {drawer && (
+          <button
+            className="studyBack"
+            data-toggle-sidebar=""
+            aria-expanded={true}
+            onClick={closeDrawer}
+          >
             <PanelLeft />
             返回学习中心
           </button>
         )}
         <button
           className={"learnNav" + (!course && !review ? " selected" : "")}
+          aria-current={!course && !review ? "page" : undefined}
           onClick={() => go("")}
         >
           <Clock3 />
@@ -705,6 +819,7 @@ function Courses({ w }) {
         </button>
         <button
           className={"learnNav" + (review ? " selected" : "")}
+          aria-current={review ? "page" : undefined}
           onClick={() => go("review")}
         >
           <Layers />
@@ -726,6 +841,9 @@ function Courses({ w }) {
                   (drop === f.id ? " isDrop" : "")
                 }
                 title={f.name}
+                aria-current={
+                  course?.id === f.id && !review ? "page" : undefined
+                }
                 onClick={() => go(f.id)}
               >
                 <Folder />
@@ -753,13 +871,21 @@ function Courses({ w }) {
           </button>
         )}
       </aside>
-      <section {...(!review ? dragTo(parent) : {})}>
+      <section inert={drawer} {...(!review ? dragTo(parent) : {})}>
         <div className="learnHeader" data-lesson-id={reviewTarget}>
-          {compact && (
-            <button title="课程列表" onClick={() => setNav(!nav)}>
-              <PanelLeft />
-            </button>
-          )}
+          <button
+            ref={railButton}
+            className="learnRailButton"
+            data-toggle-sidebar=""
+            title="课程列表"
+            aria-label={railOpen ? "隐藏课程列表" : "显示课程列表"}
+            aria-controls="study-courses"
+            aria-keyshortcuts="Control+Shift+S"
+            aria-expanded={railOpen}
+            onClick={toggleRail}
+          >
+            <PanelLeft />
+          </button>
           {w.quickReview && w.file && (
             <button
               className="returnPractice"
@@ -807,15 +933,25 @@ function Courses({ w }) {
               value={search}
               title="搜索名称或正文 (Ctrl + F)"
               placeholder={review ? "搜索卡片" : "搜索资料"}
+              aria-label={review ? "搜索卡片" : "搜索资料"}
+              aria-keyshortcuts="Control+F"
               onChange={(e) => find(e.target.value)}
               onKeyDown={(e) => {
+                if (
+                  e.nativeEvent.isComposing ||
+                  e.ctrlKey ||
+                  e.altKey ||
+                  e.metaKey
+                )
+                  return;
                 if (e.key === "Escape") {
+                  e.preventDefault();
+                  e.stopPropagation();
                   find("");
                   e.currentTarget.blur();
                 } else if (
                   (e.key === "Enter" || e.key === "ArrowDown") &&
-                  !review &&
-                  !e.nativeEvent.isComposing
+                  !review
                 ) {
                   e.preventDefault();
                   chooseResult(e.key === "ArrowDown");
@@ -824,7 +960,13 @@ function Courses({ w }) {
             />
             {!search && <kbd>Ctrl F</kbd>}
             {search && (
-              <button title="清空搜索" onClick={() => find("")}>
+              <button
+                title="清空搜索"
+                onClick={() => {
+                  find("");
+                  searchBox.current?.focus();
+                }}
+              >
                 <X />
               </button>
             )}
@@ -1026,7 +1168,13 @@ function Courses({ w }) {
               </div>
               {!!totalFiles && (
                 <div className="studyFilters">
-                  <div role="group" aria-label="资料类型">
+                  <div
+                    role="group"
+                    aria-label="资料类型"
+                    onKeyDown={(event) =>
+                      stepButtons(event, "horizontal", { activate: true })
+                    }
+                  >
                     {[
                       ["", "全部"],
                       ...Object.entries(kinds).filter(([key]) =>
@@ -1036,6 +1184,7 @@ function Courses({ w }) {
                       <button
                         key={key}
                         aria-pressed={key === selected}
+                        tabIndex={key === selected ? 0 : -1}
                         onClick={() => limit(key)}
                       >
                         {label}
@@ -1112,12 +1261,16 @@ function Courses({ w }) {
               ) : (
                 <StudyRows
                   rows={results}
+                  resumeId={initial?.book}
                   key={[selected, query, byName, parent].join("-")}
                 >
                   {(f) => (
                     <StudyFile
                       key={f.id}
                       f={f}
+                      openResult={
+                        f.type === "notebook" ? openResult : openLesson
+                      }
                       course={parent}
                       owner={item(f.parent)?.name}
                     />
@@ -1137,7 +1290,12 @@ function Courses({ w }) {
     </div>
   );
 }
-const StudyFile = React.memo(function StudyFile({ f, course, owner }) {
+const StudyFile = React.memo(function StudyFile({
+  f,
+  course,
+  owner,
+  openResult,
+}) {
   if (f.catalog)
     return (
       <div className="learnRow">
@@ -1187,13 +1345,13 @@ const StudyFile = React.memo(function StudyFile({ f, course, owner }) {
         className="learnFile"
         data-study={f.id}
         onKeyDown={(e) => {
-          if (e.key === " ") {
+          if (e.key === " " && plainStudyKey(e)) {
             e.preventDefault();
             e.stopPropagation();
             preview();
           }
         }}
-        onClick={() => openLesson(f)}
+        onClick={() => openResult(f)}
         title={f.name}
       >
         <span className={"studyGlyph " + type}>
@@ -1223,68 +1381,55 @@ const StudyFile = React.memo(function StudyFile({ f, course, owner }) {
   );
 });
 function GraphArt() {
+  // The same seven observations as the introductory notebook.
+  const minutes = [25, 40, 30, 55, 50, 70, 65];
+  const points = minutes.map((value, i) => [16 + i * 38, 96 - value]);
+  const path = "M" + points.map((p) => p.join(" ")).join(" L");
   return (
     <svg
-      aria-hidden="true"
       className="graphArt"
-      viewBox="0 0 300 180"
+      viewBox="0 0 260 121"
       fill="none"
+      aria-hidden="true"
     >
       <defs>
-        <linearGradient id="plotFog" x2="0" y2="1">
-          <stop stopColor="#7dfde3" stopOpacity=".55" />
-          <stop offset="1" stopColor="#86fbd6" stopOpacity="0" />
+        <linearGradient id="study-curve" x2="0" y2="1">
+          <stop stopColor="currentColor" stopOpacity=".19" />
+          <stop offset="1" stopColor="currentColor" stopOpacity="0" />
         </linearGradient>
       </defs>
-      <g transform="translate(12,25) rotate(-9 123 74)">
-        <rect
-          x="28"
-          y="-8"
-          width="216"
-          height="133"
-          rx="18"
-          fill="#e0ffff"
-          fillOpacity=".14"
-          stroke="#caffff"
-          strokeOpacity=".38"
-        />
-      </g>
-      <g transform="translate(15,21) rotate(6 136 70)">
-        <rect
-          x="28"
-          y="2"
-          width="228"
-          height="134"
-          rx="18"
-          fill="#063c56"
-          fillOpacity=".4"
-          stroke="#b7ffff"
-          strokeOpacity=".7"
-        />
-        {[31, 59, 87, 115].map((y) => (
-          <path
-            key={y}
-            d={"M46 " + y + "h190"}
-            stroke="#deffff"
-            opacity=".2"
-            strokeDasharray="4 5"
+      {[16, 36, 56, 76, 96].map((y) => (
+        <path key={y} d={"M16 " + y + "h228"} stroke="var(--line)" />
+      ))}
+      <path d={path + "V96H16Z"} fill="url(#study-curve)" />
+      <path
+        d={path}
+        stroke="currentColor"
+        strokeWidth="2.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {points.map(([x, y], i) => (
+        <g key={x}>
+          <circle
+            cx={x}
+            cy={y}
+            r="3.8"
+            fill="var(--sheet)"
+            stroke="currentColor"
+            strokeWidth="2.5"
           />
-        ))}
-        <path
-          d="M46 105L77 81L108 93L139 52L170 62L201 28L232 39V118H46Z"
-          fill="url(#plotFog)"
-        />
-        <path
-          d="M46 105L77 81L108 93L139 52L170 62L201 28L232 39"
-          stroke="#98ffe3"
-          strokeWidth="3.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        {[105, 81, 93, 52, 62, 28, 39].map((y, j) => (
-          <circle key={j} cx={46 + j * 31} cy={y} r="4.4" fill="white" />
-        ))}
-      </g>
+          <text
+            x={x}
+            y="114"
+            textAnchor="middle"
+            fontSize="11"
+            fill="var(--muted)"
+          >
+            {"一二三四五六日"[i]}
+          </text>
+        </g>
+      ))}
     </svg>
   );
 }

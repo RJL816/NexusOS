@@ -1,0 +1,343 @@
+/* Files integrates navigation, creation, import and the location search
+   into one title row. Adapt to the space left by a resized sidebar. */
+.win .fileBrowser .side .placeHeader,
+.win .fileBrowser .side .foldersToggle {
+  color: var(--chrome-muted, var(--muted));
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: left;
+  margin: 0 8px 3px;
+  padding: 2px;
+  opacity: 1;
+  min-height: 22px;
+}
+.win .fileBrowser .side .foldersToggle {
+  margin-top: 15px;
+  cursor: pointer;
+}
+.fileBrowser .foldersToggle svg {
+  transition: transform 0.15s;
+}
+.fileBrowser .foldersToggle[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+.fileBrowser .side .foldersToggle:hover {
+  color: var(--chrome-text, var(--ink));
+}
+.win .fileBrowser .filesTop.bar {
+  container: fileTools / inline-size;
+  /* An inline-size container creates a stacking context. Keep the title bar
+     draggable through empty space while letting its controls receive input. */
+  position: relative;
+  z-index: 3;
+  pointer-events: none;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--chrome-line, var(--line));
+}
+.win .fileBrowser .filesTop :is(button, input, .fileQuery) {
+  pointer-events: auto;
+}
+.win .fileBrowser .filesTop .fileNav,
+.win .fileBrowser .filesTop .filesActions.bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  flex: none;
+  gap: 1px;
+  padding: 0;
+  border: 0;
+  min-height: 0;
+}
+.win .fileBrowser .filesTop .btn,
+.win .fileBrowser .filesTop .filesActions.bar .btn {
+  font-size: 0;
+  gap: 0;
+  height: 29px;
+  min-height: 29px;
+  width: 29px;
+  display: inline-flex;
+  justify-content: center;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  box-shadow: none;
+  border: 0;
+  border-radius: 8px;
+  color: var(--chrome-text, var(--ink));
+  background: transparent;
+}
+.win .fileBrowser .filesTop .btn:disabled {
+  opacity: 0.34;
+}
+.win .fileBrowser .filesTop .btn:enabled:hover,
+.win .fileBrowser .fileRow .btn:enabled:hover {
+  background: var(--chrome-hover, var(--hover));
+}
+.fileBrowser .filesTop .fileDivider {
+  width: 1px;
+  height: 16px;
+  margin-inline: 5px;
+  background: var(--chrome-line, var(--line));
+}
+.win .fileBrowser .filesTop .filePath {
+  min-width: 44px;
+  padding: 0;
+}
+.win .fileBrowser .filesTop .filePath b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.win .fileBrowser .filesTop .fileQuery {
+  cursor: text;
+  width: clamp(146px, 29%, 224px);
+  height: 29px;
+  gap: 4px;
+  color: var(--chrome-muted, var(--muted));
+  border-radius: 9px;
+  background: var(--chrome-field, var(--hover));
+  box-shadow: inset 0 0 0 0.5px var(--chrome-line, var(--line));
+  padding-inline: 9px 3px;
+  transition:
+    box-shadow 0.14s,
+    background-color 0.14s;
+}
+.win .fileBrowser .filesTop .fileQuery:focus-within {
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--blue) 52%, transparent);
+  background: var(--sheet);
+}
+.win .content .fileBrowser .filesTop .fileQuery .find {
+  border: 0;
+  height: 27px;
+  min-width: 0;
+  width: auto;
+  padding: 0;
+  font-size: 12.5px;
+  flex: 1;
+  color: var(--chrome-text, var(--ink));
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+}
+.win .fileBrowser .filesTop .fileQuery .btn {
+  color: var(--chrome-muted, var(--muted));
+  width: 23px;
+  height: 23px;
+  min-height: 23px;
+  border-radius: 6px;
+}
+.fileBrowser .fileQuery .btn svg {
+  width: 14px;
+}
+.win .fileBrowser .fileQuery .fileFilter[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--blue);
+}
+.win .fileBrowser .fileRefine {
+  background: color-mix(
+    in srgb,
+    var(--chrome-field, var(--soft)) 56%,
+    transparent
+  );
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--chrome-line, var(--line));
+  flex: none;
+  gap: 9px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.fileBrowser .fileScopes {
+  gap: 1px;
+}
+.fileBrowser .fileRefine .fileScopes button {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 9px;
+  line-height: 1.3;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+.fileBrowser .fileScopes button:hover {
+  background: var(--chrome-hover, var(--hover));
+}
+.fileBrowser .fileScopes button[aria-pressed="true"] {
+  background: var(--chrome-selected, var(--tint));
+  color: var(--blue);
+}
+.win .content .fileBrowser .fileRefine select {
+  height: 26px;
+  line-height: 1.3;
+  min-height: 0;
+  font-size: 12px;
+  padding: 1px 4px 1px 7px;
+  border-radius: 7px;
+  white-space: normal;
+  max-width: 117px;
+}
+.fileBrowser .fileRefine .fileReset,
+.fileBrowser .fileWiden {
+  font-size: 12px;
+  color: var(--blue);
+}
+.fileBrowser .filesTop .fileNav svg {
+  stroke-width: 2;
+}
+.win .fileBrowser .fileStatus {
+  color: var(--chrome-muted, var(--muted));
+  padding-inline: 14px;
+  justify-content: center;
+  font-size: 12px;
+  gap: 8px;
+  min-height: 29px;
+}
+.fileBrowser .fileStatus .fileCrumbs,
+.fileBrowser .fileStatus .fileCrumbs .line {
+  min-width: 0;
+  gap: 3px;
+}
+.fileBrowser .fileCrumbs button {
+  min-width: 0;
+  line-height: 22px;
+  padding: 0 2px;
+  font-size: inherit;
+  color: inherit;
+}
+.fileBrowser .fileCrumbs button:hover {
+  color: var(--blue);
+}
+.win .fileBrowser .fileHead {
+  padding-block: 3px;
+  color: var(--chrome-muted, var(--muted));
+}
+.win .fileBrowser .fileHead button {
+  min-height: 23px;
+}
+.win .fileBrowser .fileRow .btn:has(svg:only-child) {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+  border-radius: 7px;
+  padding: 0;
+}
+.fileBrowser .fileRow .btn svg {
+  width: 15px;
+  height: 15px;
+}
+.win .fileBrowser .gridFiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 192px), 1fr));
+}
+.win .fileBrowser .gridFiles .fileRow .actions {
+  justify-content: center;
+  gap: 0;
+  flex-basis: auto;
+}
+.win .fileBrowser .gridFiles .fileRow {
+  padding: 14px 5px 8px;
+  min-width: 0;
+}
+.win .content .fileBrowser .fileRow:has(button[data-file]:focus) {
+  background: var(--chrome-selected, var(--tint));
+}
+.win .content .fileBrowser .fileRow button[data-file]:focus-visible {
+  outline: none;
+}
+.win .content .fileBrowser .fileRow:has(button[data-file]:focus-visible) {
+  box-shadow: inset 0 0 0 1.5px var(--chrome-focus, #007aff66);
+}
+.win .fileBrowser .fileRow .fileExcerpt {
+  color: var(--chrome-muted, var(--muted));
+  font-size: 12px;
+  margin-block: 2px;
+  font-weight: 400;
+}
+.win .fileBrowser .listFiles .fileRow .fileDisclosure {
+  display: none;
+}
+.win .fileBrowser .listFiles .fileRow .fileDisclosure[aria-expanded="true"] {
+  background: var(--chrome-selected, var(--tint));
+  color: var(--chrome-active, var(--blue));
+}
+@container (width < 555px) {
+  .win .fileBrowser .listFiles .fileRow .fileDisclosure {
+    display: inline-flex;
+    justify-content: center;
+    min-width: 26px;
+    flex: none;
+  }
+  .win
+    .content
+    .fileBrowser
+    .listFiles
+    .fileRow:has(.fileDisclosure):not([data-expanded])
+    > .actions {
+    display: none;
+  }
+  .win .content .fileBrowser .listFiles .fileRow button[data-file] {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-right: 4px;
+  }
+  .win .content .fileBrowser .listFiles .fileRow > :is(.kind, .modified) {
+    display: none;
+  }
+  .win .content .fileBrowser .listFiles .fileRow > .line.actions {
+    justify-content: space-between;
+    padding-top: 4px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fileBrowser .fileRow {
+    transition: background-color 0.115s ease;
+  }
+}
+.win :is(.fileRow, .courseNotes .record) mark {
+  background: color-mix(in srgb, #ffc445 40%, transparent);
+  border-radius: 2px;
+  color: inherit;
+}
+@container fileTools (width >= 640px) {
+  .win .fileBrowser .filesTop .filesActions.bar .fileImport {
+    font-size: 13px;
+    padding-inline: 7px;
+    width: auto;
+    gap: 5px;
+  }
+}
+@container fileTools (width < 478px) {
+  .win .fileBrowser .filesTop .filesActions.bar {
+    order: 2;
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+  .win .fileBrowser .filesTop .filesActions.bar .fileDivider:last-of-type {
+    margin-left: auto;
+    visibility: hidden;
+  }
+  .win .fileBrowser .filesTop .fileQuery {
+    width: clamp(116px, 40%, 176px);
+  }
+  .win .fileBrowser .filesTop .filePath {
+    min-width: 34px;
+  }
+}
+@container fileTools (width < 290px) {
+  .win .fileBrowser .filesTop .fileNav .btn {
+    width: 24px;
+  }
+  .win .fileBrowser .filesTop .filePath b {
+    font-size: 13px;
+  }
+  .win .fileBrowser .filesTop .fileQuery {
+    width: 112px;
+  }
+  .win .fileBrowser .filesTop .fileQuery > svg {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fileBrowser .foldersToggle svg,
+  .win .fileBrowser .filesTop .fileQuery {
+    transition: none;
+  }
+}

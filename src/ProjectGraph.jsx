@@ -28,11 +28,11 @@ import {
   Download,
   ZoomIn,
   ZoomOut,
-  Scan,
   RotateCcw,
 } from "lucide-react";
 import {
   S,
+  active,
   patch,
   item,
   uid,
@@ -198,6 +198,7 @@ function MapView({ graph, current, adjacent, visit, page, turn }) {
   const [view, move] = useState({ x: 0, y: 0, z: 1 });
   const [hot, hover] = useState("");
   const map = useRef(null);
+  const drag = useRef(null);
   const [wide, expand] = useState(false);
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => {
@@ -258,12 +259,31 @@ function MapView({ graph, current, adjacent, visit, page, turn }) {
       ref={map}
       className={second.size ? "kgMap kgWide" : "kgMap"}
       onPointerDown={(e) => {
-        if (e.button !== 0 || e.target.closest("button")) return;
+        if (e.button !== 0 || !e.isPrimary || e.target.closest("button"))
+          return;
+        drag.current = {
+          id: e.pointerId,
+          x: e.clientX - view.x,
+          y: e.clientY - view.y,
+        };
         e.currentTarget.setPointerCapture(e.pointerId);
       }}
       onPointerMove={(e) => {
-        if (e.currentTarget.hasPointerCapture(e.pointerId))
-          move((v) => ({ ...v, x: v.x + e.movementX, y: v.y + e.movementY }));
+        const start = drag.current;
+        if (
+          start?.id !== e.pointerId ||
+          !e.currentTarget.hasPointerCapture(e.pointerId)
+        )
+          return;
+        const x = e.clientX - start.x,
+          y = e.clientY - start.y;
+        move((v) => ({ ...v, x, y }));
+      }}
+      onLostPointerCapture={() => {
+        drag.current = null;
+      }}
+      onDoubleClick={(e) => {
+        if (!e.target.closest("button")) move({ x: 0, y: 0, z: 1 });
       }}
     >
       <div
@@ -354,10 +374,10 @@ function MapView({ graph, current, adjacent, visit, page, turn }) {
         </button>
         <button
           aria-label="复位图谱"
-          title="复位图谱"
+          title="复位图谱，或双击画布空白处"
           onClick={() => move({ x: 0, y: 0, z: 1 })}
         >
-          <Scan size={15} />
+          <span>{Math.round(view.z * 100)}%</span>
         </button>
         <button
           aria-label="放大图谱"
@@ -412,15 +432,60 @@ function Picker({ discuss, graph, current, linking, tracing, select, close }) {
           .toLowerCase()
           .includes(text.trim().toLowerCase())),
   );
+  const query = useRef(null);
+  function keys(e) {
+    if (
+      e.nativeEvent.isComposing ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.shiftKey
+    )
+      return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (target) trace("");
+      else close();
+      return;
+    }
+    if (target) return;
+    const field = e.target === query.current;
+    const row = e.target.closest(".kgRow");
+    if (
+      (!field && !row) ||
+      !["ArrowDown", "ArrowUp", "Home", "End", "Enter"].includes(e.key)
+    )
+      return;
+    if (field && (e.key === "Home" || e.key === "End")) return;
+    if (e.key === "Enter") {
+      if (field && text.trim() && matches.length) {
+        e.preventDefault();
+        // Only an explicit choice may create a link.
+        const first = e.currentTarget.querySelector(".kgRow");
+        if (linking) first?.focus();
+        else first?.click();
+      }
+      return;
+    }
+    e.preventDefault();
+    const rows = [...e.currentTarget.querySelectorAll(".kgRow")];
+    const currentRow = rows.indexOf(row);
+    const index =
+      e.key === "Home"
+        ? 0
+        : e.key === "End" || (field && e.key === "ArrowUp")
+          ? rows.length - 1
+          : currentRow + (e.key === "ArrowDown" ? 1 : -1);
+    if (index < 0) query.current?.focus();
+    else rows[index]?.focus();
+  }
   return (
     <aside
-      className="kgRail"
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.stopPropagation();
-          close();
-        }
-      }}
+      className="kgRail kgPicker"
+      id="graph-inspector"
+      onKeyDown={keys}
+      aria-label="选择图谱节点"
     >
       <div className="kgActions">
         <strong className="flex">
@@ -512,16 +577,25 @@ function Picker({ discuss, graph, current, linking, tracing, select, close }) {
           <div className="kgFilter">
             <input
               autoFocus
+              ref={query}
               type="search"
-              placeholder="搜索名称与内容"
+              placeholder="名称或内容"
               aria-label="搜索图谱"
               value={text}
-              onChange={(e) => edit(e.target.value)}
+              onChange={(e) => {
+                edit(e.target.value);
+                more(40);
+                e.target.closest(".kgRail").scrollTop = 0;
+              }}
             />
             <select
               aria-label="节点类型"
               value={kind}
-              onChange={(e) => filter(e.target.value)}
+              onChange={(e) => {
+                filter(e.target.value);
+                more(40);
+                e.target.closest(".kgRail").scrollTop = 0;
+              }}
             >
               <option value="">全部</option>
               {[...new Set(all.map((n) => n.kind))].map((k) => (
@@ -531,10 +605,11 @@ function Picker({ discuss, graph, current, linking, tracing, select, close }) {
               ))}
             </select>
           </div>
-          <div className="kgCount">
+          <div className="kgCount" role="status">
             {matches.length
               ? "找到 " + matches.length + " 个节点"
               : "没有匹配的节点"}
+            {!!matches.length && <span>↑ ↓ 选择　↵ 确认</span>}
           </div>
           {matches.slice(0, limit).map((n) => (
             <button
@@ -577,8 +652,63 @@ export function ProjectGraph({ project: i, set, anchor, onCite, inspect }) {
         : ["project"],
     ),
     [mode, change] = useState(""),
+    [compact, setCompact] = useState(false),
+    [wide, setWide] = useState(true),
     [details, showDetails] = useState(!!inspect),
     [page, turn] = useState(0);
+  const host = useRef(null);
+  const inspector = useRef(null);
+  const visible = !!mode || (compact ? details : wide);
+  useEffect(() => {
+    const el = host.current;
+    const observer = new ResizeObserver(([entry]) => {
+      setCompact(entry.contentRect.width < 790);
+    });
+    observer.observe(el);
+    function find(e) {
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        (!e.ctrlKey && !e.metaKey) ||
+        e.altKey ||
+        e.shiftKey ||
+        e.key.toLowerCase() !== "f" ||
+        active() !== "research" ||
+        S.dialog ||
+        S.overlay ||
+        S.switcher ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      e.preventDefault();
+      const input = el.querySelector(".kgFilter input");
+      if (input) input.select();
+      else change("search");
+    }
+    window.addEventListener("keydown", find);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("keydown", find);
+    };
+  }, []);
+  function focusInspector(selector) {
+    requestAnimationFrame(() => {
+      if (active() !== "research" || S.dialog || S.overlay) return;
+      const focus = host.current?.querySelector(selector);
+      if (focus?.offsetHeight) focus.focus({ preventScroll: true });
+      else inspector.current?.focus();
+    });
+  }
+  function closePicker() {
+    change("");
+    focusInspector('[data-inspector="' + mode + '"]');
+  }
+  function toggleDetails() {
+    change("");
+    if (compact) showDetails(!visible);
+    else setWide(!visible);
+    inspector.current?.focus();
+  }
   const current = nodes.get(stack.at(-1)) || nodes.get("project");
   const links = neighbours.get(current.id);
   const adjacent = [...links.keys()].sort(
@@ -617,11 +747,21 @@ export function ProjectGraph({ project: i, set, anchor, onCite, inspect }) {
   }
   function visit(id) {
     if (id === current.id) {
+      if (mode === "search") {
+        change("");
+        showDetails(true);
+        setWide(true);
+        return;
+      }
       change("");
+      if (!compact) return setWide(true);
       return showDetails(!details);
     }
     navigate([...stack.slice(-60), id]);
-    if (mode === "search") showDetails(true);
+    if (mode === "search") {
+      showDetails(true);
+      setWide(true);
+    }
   }
   async function question(edit = false) {
     const name = await ask(
@@ -655,6 +795,7 @@ export function ProjectGraph({ project: i, set, anchor, onCite, inspect }) {
     });
     visit(id);
     showDetails(true);
+    setWide(true);
   }
   async function remove() {
     if (
@@ -674,12 +815,16 @@ export function ProjectGraph({ project: i, set, anchor, onCite, inspect }) {
     navigate(["project"]);
   }
   function choose(to, label) {
-    if (mode !== "link") return visit(to);
+    if (mode !== "link") {
+      visit(to);
+      if (mode === "search") focusInspector(".kgRail h3");
+      return;
+    }
     const from = current.id;
     if (saved.some((e) => e.from === from && e.to === to && e.label === label))
       return toast("这条关联已存在");
     patch(i.id, { graphLinks: [...saved, { id: uid(), from, to, label }] });
-    change("");
+    closePicker();
     turn(0);
   }
   function download() {
@@ -701,7 +846,23 @@ export function ProjectGraph({ project: i, set, anchor, onCite, inspect }) {
   const start =
     Math.min(page, Math.max(0, Math.ceil(adjacent.length / 8) - 1)) * 8;
   return (
-    <div className={details || mode ? "kg kgInspect" : "kg"}>
+    <div
+      ref={host}
+      className={visible ? "kg kgInspect" : "kg"}
+      onKeyDown={(e) => {
+        if (
+          e.key === "Escape" &&
+          visible &&
+          !e.nativeEvent.isComposing &&
+          (mode || compact)
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (mode) closePicker();
+          else toggleDetails();
+        }
+      }}
+    >
       <div className="kgHead">
         <div className="flex">
           <h2>知识图谱</h2>
@@ -732,26 +893,33 @@ export function ProjectGraph({ project: i, set, anchor, onCite, inspect }) {
           <Download size={16} />
         </button>
         <button
+          data-inspector="search"
           aria-label="搜索图谱节点"
-          title="搜索全部节点"
+          title="搜索全部节点  Ctrl + F"
+          aria-keyshortcuts="Control+F"
           aria-pressed={mode === "search"}
           onClick={() => change(mode === "search" ? "" : "search")}
         >
           <Search size={16} />
           <span>查找</span>
         </button>
-        <button className="kgPrimary" onClick={() => question()}>
+        <button
+          className="kgPrimary"
+          aria-label="新建问题"
+          title="新建问题"
+          onClick={() => question()}
+        >
           <Plus size={16} />
-          新建问题
+          <span>新建问题</span>
         </button>
         <button
+          ref={inspector}
           className="kgInfo"
           aria-label="节点详情"
-          aria-pressed={details}
-          onClick={() => {
-            change("");
-            showDetails(!details);
-          }}
+          aria-controls="graph-inspector"
+          aria-expanded={visible}
+          title={visible ? "收起节点面板" : "显示节点详情"}
+          onClick={toggleDetails}
         >
           <PanelRight size={17} />
         </button>
@@ -770,17 +938,22 @@ export function ProjectGraph({ project: i, set, anchor, onCite, inspect }) {
             linking={mode === "link"}
             tracing={mode === "trace"}
             select={choose}
-            close={() => change("")}
+            close={closePicker}
           />
         ) : (
-          <aside className="kgRail" key={current.id + "-" + start}>
+          <aside
+            className="kgRail"
+            id="graph-inspector"
+            key={current.id + "-" + start}
+            aria-label="当前节点信息"
+          >
             <div className="kgActions">
               <Glyph n={current} />
               <strong className="flex">{kinds[current.kind][0]}</strong>
               <button
-                className="kgInfo"
+                className="kgCloseInfo"
                 aria-label="收起节点详情"
-                onClick={() => showDetails(false)}
+                onClick={toggleDetails}
               >
                 <X size={15} />
               </button>
@@ -795,7 +968,7 @@ export function ProjectGraph({ project: i, set, anchor, onCite, inspect }) {
                 </>
               )}
             </div>
-            <h3>{current.name}</h3>
+            <h3 tabIndex={-1}>{current.name}</h3>
             {current.text && <p>{current.text}</p>}
             <div className="kgActions">
               {action && (
@@ -842,13 +1015,13 @@ export function ProjectGraph({ project: i, set, anchor, onCite, inspect }) {
                 围绕节点提问
               </button>
               {nodes.size > 1 && (
-                <button onClick={() => change("link")}>
+                <button data-inspector="link" onClick={() => change("link")}>
                   <Link2 size={15} />
                   关联节点
                 </button>
               )}
               {current.id !== "project" && nodes.size > 2 && (
-                <button onClick={() => change("trace")}>
+                <button data-inspector="trace" onClick={() => change("trace")}>
                   <Route size={15} />
                   查找路径
                 </button>
@@ -910,12 +1083,14 @@ export function ProjectGraph({ project: i, set, anchor, onCite, inspect }) {
                 </button>
               </div>
             )}
-            <div className="kgTip">
-              {current.kind === "project"
-                ? "从一个研究问题开始，关联论文、证据和实验。"
-                : "选择相邻节点，查看它的来源和关联。"}
-              紫色连线表示手动关联。
-            </div>
+            {!adjacent.length && (
+              <div className="kgTip">
+                {current.kind === "project"
+                  ? "从一个研究问题开始，关联论文、证据和实验。"
+                  : "可关联论文、证据和实验。"}
+              </div>
+            )}
+            {saved.length > 0 && <div className="kgTip kgLegend">手动关联</div>}
           </aside>
         )}
       </div>

@@ -2,8 +2,12 @@ const { _electron } = require("playwright-core"),
   path = require("path"),
   fs = require("fs");
 module.exports = async function start(test) {
-  const profile = path.resolve(".tests/session-" + Date.now());
-  fs.mkdirSync(profile, { recursive: true });
+  // Multiple suites can launch in the same millisecond. Never reuse another
+  // process's profile or Electron's single-instance lock.
+  const root = path.resolve(".tests");
+  fs.mkdirSync(root, { recursive: true });
+  const profile = path.join(root, "session-" + Date.now() + process.pid);
+  fs.mkdirSync(profile);
   const production = process.argv.includes("--packaged");
   const app = await _electron.launch({
     ...(production
@@ -83,7 +87,20 @@ module.exports = async function start(test) {
         timeout: 4000,
       });
     };
-    await p.waitForSelector(".dock");
+    try {
+      await p.waitForSelector(".dock");
+    } catch (error) {
+      const status = await p
+        .evaluate(() => ({
+          ready: document.readyState,
+          splash: !!document.querySelector("#startup"),
+          shell: !!document.querySelector(".desktop"),
+          dock: !!document.querySelector(".dock"),
+        }))
+        .catch(() => null);
+      console.error("Workspace startup failed", status);
+      throw error;
+    }
     await test(p, shot, resize, app);
   } finally {
     await app.close();

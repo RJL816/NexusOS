@@ -25,15 +25,20 @@
   z-index: 78;
   width: 324px;
   color: var(--ink);
-  background: color-mix(in srgb, var(--sheet) 83%, transparent);
-  backdrop-filter: blur(38px) saturate(155%);
-  box-shadow:
-    inset 0 1px 1px #fff5,
+  background: var(
+    --chrome-lens,
+    color-mix(in srgb, var(--sheet) 83%, transparent)
+  );
+  backdrop-filter: blur(30px) saturate(145%);
+  box-shadow: var(
+    --chrome-float,
     0 0 0 0.5px #0002,
     0 14px 50px #0003,
-    0 4px 12px #17285412;
-  border-radius: 20px;
+    0 4px 12px #17285412
+  );
+  border-radius: 17px;
   padding: 12px;
+  overscroll-behavior: contain;
   max-height: calc(100dvh - 54px);
   overflow: auto;
   font-size: 13px;
@@ -56,15 +61,15 @@
   margin-bottom: 6px;
   background: var(--hover);
 }
-.classAuto[aria-pressed="true"] {
-  color: var(--blue);
-  background: var(--tint);
+.classPopover .classAuto[aria-pressed="true"] {
+  color: var(--chrome-active, var(--blue));
+  background: var(--chrome-selected, var(--tint));
 }
 .classAuto .classChecked {
   margin-left: auto;
 }
 .classPopover button:hover:not(:disabled) {
-  background: var(--hover);
+  background: var(--chrome-hover, var(--hover));
 }
 .classPopover button:focus-visible {
   outline: 2px solid var(--blue);
@@ -112,11 +117,11 @@
   color: var(--muted);
 }
 .classPresets button[aria-pressed="true"] {
-  background: var(--tint);
-  color: var(--blue);
+  background: var(--chrome-selected, var(--tint));
+  color: var(--chrome-active, var(--blue));
 }
 .classPresets button[aria-pressed="true"] svg {
-  color: var(--blue);
+  color: inherit;
 }
 .classOrder {
   margin: 10px 3px 8px;
@@ -136,7 +141,7 @@
   width: 58px;
 }
 .classOrder button[aria-pressed="true"] {
-  background: var(--sheet);
+  background: var(--chrome-fill, var(--sheet));
   box-shadow: 0 1px 4px #0002;
 }
 .classPopover > button svg {

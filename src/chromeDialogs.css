@@ -1,0 +1,363 @@
+.shield:has(> :is(.systemDialog, .shortcutGuide)) {
+  display: grid;
+  place-items: center;
+  padding: 16px 0 max(5vh, 16px);
+  background: #090f1f30;
+  backdrop-filter: blur(1.4px);
+}
+.shield .surface:is(.systemDialog, .shortcutGuide) {
+  width: min(340px, 93vw);
+  max-height: 86vh;
+  margin: 0;
+  padding: 23px 20px 19px;
+  color: var(--chrome-text);
+  border: 0;
+  background: color-mix(in srgb, var(--chrome-panel) 77%, var(--chrome-lens));
+  box-shadow:
+    var(--chrome-float),
+    0 20px 48px #080e2121;
+  border-radius: 24px;
+  backdrop-filter: blur(40px) saturate(152%);
+  animation: dialogEnter 0.16s var(--chrome-ease);
+}
+@keyframes dialogEnter {
+  from {
+    transform: scale(0.963) translateY(-4px);
+    opacity: 0.44;
+  }
+}
+.shield .dialog.systemDialog {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 15px;
+}
+.systemDialog .dialogMessage {
+  min-height: 0;
+  max-height: calc(86vh - 162px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.systemDialog .dialogMessage > :first-child {
+  margin: 0 auto 1px;
+}
+.systemDialog .dialogMessage h3 {
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 660;
+  margin: 11px 0 0;
+}
+.systemDialog .dialogMessage p {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--chrome-muted);
+  margin: 6px 0 0;
+  white-space: pre-line;
+  user-select: text;
+}
+.shield .dialog.systemDialog > input {
+  flex: none;
+  outline: none;
+  border-radius: 8px;
+  background: var(--chrome-fill);
+  padding: 6px 9px;
+  height: 31px;
+  box-shadow: inset 0 0 0 1px var(--chrome-line);
+  font-size: 13.5px;
+}
+.shield .dialog.systemDialog > input:focus {
+  box-shadow:
+    0 0 0 3px var(--chrome-focus),
+    inset 0 0 0 0.8px var(--chrome-active);
+}
+.shield .systemDialog .line {
+  margin: 1px 0 0;
+  gap: 9px;
+}
+.shield .dialog.systemDialog .line .btn {
+  margin: 0;
+  height: 34px;
+  border-radius: 10px;
+  font-weight: 550;
+  font-size: 13.5px;
+  background: var(--chrome-hover);
+  box-shadow:
+    var(--chrome-rule),
+    inset 0 1px 0.5px var(--chrome-lit);
+  transition: background-color 0.14s;
+}
+.shield .dialog.systemDialog .line .btn:not(.primary):hover {
+  background: color-mix(in srgb, var(--chrome-text) 14%, transparent);
+}
+.shield .dialog.systemDialog .line .btn:focus-visible {
+  outline: 3px solid var(--chrome-focus);
+  outline-offset: 1px;
+}
+.shield .systemDialog .line .btn.primary {
+  background: linear-gradient(#ffffff1c, transparent 85%), #0075ef;
+  color: #fff;
+  box-shadow:
+    inset 0 0.7px #fff5,
+    inset 0 0 0 0.72px #00295420,
+    0 1px 2px #00284d0c;
+}
+.shield .systemDialog .line .btn.primary.destructive {
+  background-color: #dc332e;
+}
+.shield .systemDialog .line .btn.primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.shield .systemDialog .line .btn.primary:disabled {
+  opacity: 0.44;
+}
+.shield .surface.shortcutGuide {
+  width: min(540px, 94vw);
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+.shortcutGuide .guideHeading {
+  padding: 17px 17px 12px 22px;
+}
+.shortcutGuide .guideHeading h2 {
+  font-size: 17px;
+  margin: 0;
+  font-weight: 665;
+}
+.guideHeading .btn {
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--chrome-hover);
+  box-shadow: none;
+}
+.guideHeading .btn:hover {
+  color: var(--chrome-active);
+}
+.shortcutGuide .guideQuery {
+  height: 33px;
+  flex: none;
+  gap: 7px;
+  padding: 0 10px;
+  margin: 0 21px 11px;
+  border-radius: 10px;
+  color: var(--chrome-muted);
+  background: var(--chrome-field);
+}
+.guideQuery:focus-within {
+  box-shadow: 0 0 0 2.5px var(--chrome-focus);
+}
+.guideQuery input {
+  outline: 0;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+  width: 100%;
+  font-size: 13.5px;
+}
+.shortcutGuide .guideResults {
+  height: clamp(128px, 55vh, 480px);
+  padding: 0 19px 19px;
+  overscroll-behavior: contain;
+}
+.guideResults:focus-visible {
+  outline: 0;
+}
+.guideResults h3 {
+  font-size: 12px;
+  margin: 9px 4px 6px;
+  color: var(--muted);
+  font-weight: 580;
+}
+.guideResults dl {
+  margin: 0 0 15px;
+  background: var(--chrome-fill);
+  padding: 0 12px;
+  box-shadow: var(--chrome-rule);
+  border-radius: 12px;
+}
+.guideResults dl > div {
+  min-height: 35px;
+  padding-block: 4px;
+}
+.guideResults dl > div + div {
+  border-top: 1px solid var(--chrome-line);
+}
+.guideResults dt {
+  font-size: 13px;
+}
+.guideResults dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--chrome-muted);
+}
+.guideResults kbd {
+  min-width: 21px;
+  padding: 1px 5px;
+  box-shadow:
+    0 1px 0 var(--chrome-line),
+    var(--chrome-rule);
+  font:
+    500 12px/17px "Segoe UI",
+    sans-serif;
+  border-radius: 5px;
+  background: var(--chrome-field);
+  text-align: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shield .surface:is(.systemDialog, .shortcutGuide) {
+    animation: none;
+  }
+}
+
+.shield .folderPalette .hues {
+  margin: 4px 2px;
+  gap: 6px;
+  justify-content: space-evenly;
+}
+.shield .folderPalette .hues button {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow:
+    inset 0 0 0 0.8px #0001,
+    inset 0 1px 1px #fff6;
+  color: white;
+}
+.shield
+  .folderPalette
+  .hues
+  button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  outline: 2px solid var(--swatch);
+  outline-offset: 2px;
+}
+.shield .folderPalette .hues button:focus-visible {
+  outline-color: var(--chrome-text);
+}
+.shield .folderPalette .restoreHue {
+  align-self: center;
+  font-size: 12.5px;
+  color: var(--chrome-active);
+  padding: 4px 9px;
+  border-radius: 7px;
+}
+.shield .folderPalette .restoreHue:hover {
+  background: var(--chrome-hover);
+}
+.shield :is(.agenda, .focusPanel, .controls).surface {
+  top: 38px;
+  right: 9px;
+  max-height: calc(100vh - 50px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  box-shadow: var(--chrome-float);
+  border: none;
+  background: var(--chrome-lens);
+  backdrop-filter: blur(36px) saturate(152%);
+  border-radius: 22px;
+  transform-origin: top right;
+}
+.shield .surface.agenda,
+.shield .surface.focusPanel {
+  width: 329px;
+  padding: 17px;
+}
+.shield .agenda .scroll {
+  max-height: min(45vh, 345px);
+}
+.shield .agenda form input {
+  padding: 0 10px;
+  font-size: 13px;
+  border-radius: 9px;
+  background: var(--chrome-field);
+  box-shadow: var(--chrome-rule);
+}
+.shield .agenda form input:focus {
+  box-shadow: 0 0 0 2px var(--chrome-focus);
+  background: var(--chrome-fill);
+}
+.shield .controls .toggles button,
+.shield .controls .controlrow {
+  border-radius: 15px;
+  min-height: 55px;
+  padding: 10px;
+  gap: 9px;
+  background: color-mix(in srgb, var(--chrome-fill) 73%, transparent);
+  box-shadow:
+    inset 0 1px 0.5px var(--chrome-lit),
+    0 0 0 0.6px var(--chrome-line),
+    0 1px 2px #00000009;
+}
+.shield .controls .controlHead .btn {
+  border-radius: 9px;
+  padding: 0;
+  box-shadow: none;
+  background: var(--chrome-hover);
+}
+.shield .controls .toggles button:hover {
+  background: var(--chrome-fill);
+}
+.shield .controls .toggles button span {
+  height: 32px;
+  width: 32px;
+}
+.shield .controls .toggles button.enabled:nth-child(3) span {
+  background: #0b86eb;
+}
+.shield .controls .controlrow {
+  padding: 12px;
+}
+.shield .controls .clarityTrack:focus-within {
+  border-radius: 19px;
+  outline: 2.5px solid var(--chrome-focus);
+  outline-offset: 1px;
+}
+.shield .controls .clarityTrack input[type="range"] {
+  outline: 0;
+}
+.shield .controls .host .btn {
+  height: 27px;
+  font-size: 12.5px;
+  box-shadow: none;
+  border-radius: 8px;
+}
+.shield .controls .quickRow {
+  margin-top: 13px;
+}
+.shield .surface.peek {
+  color: var(--chrome-text);
+  background: var(--chrome-lens);
+  box-shadow: var(--chrome-float);
+  backdrop-filter: blur(36px) saturate(130%);
+  border: none;
+  border-radius: 19px;
+}
+.shield .peek .bar .btn:not(.primary) {
+  box-shadow: none;
+  color: var(--muted);
+  background: none;
+  padding: 0 8px;
+  height: 29px;
+  border-radius: 8px;
+}
+.shield .peek .bar .btn:not(.primary):hover:not(:disabled) {
+  background: var(--chrome-hover);
+}
+.shield .peek .bar .btn.primary {
+  height: 29px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.shield .peek .bar {
+  min-height: 48px;
+  padding: 8px 13px;
+  border-color: var(--chrome-line);
+}

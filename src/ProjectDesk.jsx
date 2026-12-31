@@ -6,6 +6,7 @@ import { useState, useEffect, useLayoutEffect, useRef, useMemo } from "react";
 import {
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   ArrowUpRight,
   Download,
   NotebookPen,
@@ -219,6 +220,28 @@ function scoped(i, focus) {
 }
 const sourceKey = (s) =>
   JSON.stringify([s.node, s.name, s.text, s.source, s.paper?.key, s.page]);
+
+function SourceExcerpt({ text = "", index, cited }) {
+  const [expanded, expand] = useState(false);
+  const long =
+    typeof text === "string" &&
+    (text.length > 92 || text.trim().split("\n").length > 2);
+  if (!long || cited) return <div className="sourceExcerpt">{text}</div>;
+  return (
+    <div className="sourceExcerpt" data-expanded={expanded}>
+      <span>{text}</span>
+      <button
+        aria-label={(expanded ? "收起" : "展开") + "资料片段 " + index}
+        aria-expanded={expanded}
+        onClick={() => expand(!expanded)}
+      >
+        {expanded ? "收起" : "展开片段"}
+        <ChevronDown size={12} />
+      </button>
+    </div>
+  );
+}
+
 function reveal(i, id) {
   windowPatch("research", {
     projectTab: "graph",
@@ -760,7 +783,12 @@ export function ResearchAssistant({
               <button onClick={() => reveal(i, s.node)}>图谱定位</button>
             )}
           </div>
-          <div>{s.text}</div>
+          <SourceExcerpt
+            key={sourceKey(s)}
+            text={s.text}
+            index={j + 1}
+            cited={saved && citation === j + 1}
+          />
         </section>
       ))}
       {!saved && !pinned && !focus && matches.length > more && (

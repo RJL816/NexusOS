@@ -1,0 +1,342 @@
+/* Shared materials. The frame borrows the wallpaper, the workspace stays opaque. */
+.desktop {
+  --chrome-text: #202126;
+  --chrome-muted: #62656e;
+  --chrome-active: #0668d6;
+  --chrome-line: #2326311c;
+  --chrome-hover: #42485713;
+  --chrome-selected: #007aff1e;
+  --chrome-field: #4952610d;
+  --chrome-panel: #f5f6f8;
+  --chrome-radius: 9px;
+  --chrome-control: 30px;
+  --chrome-lens: rgb(248 248 251 / calc(0.78 + var(--opacity) * 0.19));
+  --chrome-lit: #ffffffdc;
+  --chrome-rim: #1920342b;
+  --chrome-fill: #fff;
+  --chrome-focus: #007aff59;
+  --chrome-side: linear-gradient(128deg, #ffffff42, #ffffff04 68%);
+  --chrome-rule: inset 0 0 0 0.65px var(--chrome-line);
+  --chrome-float:
+    inset 0 1px 0.5px var(--chrome-lit), 0 0 0 0.65px var(--chrome-rim),
+    0 12px 36px #08112722, 0 2px 6px #080e171b;
+  --chrome-ease: cubic-bezier(0.2, 0.76, 0.24, 1);
+}
+.desktop.dark {
+  --chrome-text: #f2f3f5;
+  --chrome-muted: #b7bac3;
+  --chrome-active: #70b6ff;
+  --chrome-line: #ffffff20;
+  --chrome-hover: #ffffff16;
+  --chrome-selected: #228bff3f;
+  --chrome-field: #ffffff0e;
+  --chrome-panel: #222326;
+  --chrome-lens: rgb(43 44 49 / calc(0.75 + var(--opacity) * 0.2));
+  --chrome-lit: #ffffff33;
+  --chrome-rim: #07081080;
+  --chrome-fill: #303135;
+  --chrome-focus: #419dff73;
+  --chrome-side: linear-gradient(128deg, #ffffff0a, #ffffff01 65%);
+  --chrome-float:
+    inset 0 1px 0.5px var(--chrome-lit), 0 0 0 0.65px #0008, 0 12px 36px #0004,
+    0 2px 5px #0003;
+}
+.desktop {
+  --muted: var(--chrome-muted);
+  --ink: var(--chrome-text);
+  --line: var(--chrome-line);
+}
+.desktop
+  :where(.shield, .win)
+  :where(button, a, select, [tabindex="0"]):focus-visible {
+  outline: 2px solid var(--chrome-focus);
+  outline-offset: 1px;
+}
+.desktop :where(.win, .shield) :where(button:not(:disabled)):active {
+  transition-duration: 55ms;
+}
+.win.surface:not([data-expanded]) {
+  border-radius: 21px;
+  border-color: color-mix(in srgb, var(--chrome-lit) 68%, transparent);
+  box-shadow:
+    0 0 0 0.64px var(--chrome-rim),
+    0 5px 17px #0b142522,
+    0 2px 3px #1214280d;
+  background: color-mix(in srgb, var(--pane) 65%, var(--chrome-panel));
+  backdrop-filter: blur(20px) saturate(115%);
+}
+.win.surface.front:not([data-expanded]) {
+  background: var(--pane);
+  box-shadow:
+    inset 0 1px 0.4px var(--chrome-lit),
+    0 0 0 0.7px var(--chrome-rim),
+    0 3px 10px #05081926,
+    0 22px 58px #0b102344;
+  backdrop-filter: blur(42px) saturate(135%);
+}
+.desktop.dark .win.front:not([data-expanded]) {
+  box-shadow:
+    inset 0 1px 0.5px #ffffff1f,
+    0 0 0 0.7px #0008,
+    0 4px 16px #0003,
+    0 26px 65px #0006;
+}
+.desktop:not([data-shell-full])
+  .win.surface[data-layout="max"]:not([data-expanded]),
+.win.surface:is(
+    [data-layout="left"],
+    [data-layout="right"],
+    [data-class-pane]
+  ):not([data-expanded]) {
+  border-radius: 15px;
+}
+.win:not(.front, .overview .win) > .title:not(:hover) {
+  color: var(--chrome-muted);
+}
+.win > .title {
+  color: var(--chrome-text);
+  font-weight: 500;
+}
+.win > .title small {
+  font-size: 12.5px;
+  opacity: 1;
+  color: var(--chrome-muted);
+}
+.win > .title .lights {
+  gap: 0;
+  margin-left: -4px;
+  margin-right: 4px;
+  align-items: center;
+}
+.win > .title .lights button {
+  width: 20.5px;
+  height: 26px;
+  box-shadow: none;
+  position: relative;
+  background: transparent;
+  flex: none;
+  border-radius: 6px;
+  isolation: isolate;
+}
+.win > .title .lights button:before {
+  content: "";
+  width: 12.5px;
+  height: 12.5px;
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  border-radius: 50%;
+  z-index: -1;
+  background: var(--lamp);
+  box-shadow:
+    inset 0 0 0 0.64px #250f0828,
+    inset 0 0.8px #fff2;
+}
+.win .lights button:first-child {
+  --lamp: #ff5f57;
+}
+.win .lights button:nth-child(2) {
+  --lamp: #ffbd2e;
+}
+.win .lights button:nth-child(3) {
+  --lamp: #28c840;
+}
+.win:not(.front) .lights:not(:hover, :focus-within) button:before {
+  background: #898d974e;
+  box-shadow: inset 0 0 0 0.5px #0001;
+}
+.win > .title .lights button:active:before {
+  filter: brightness(0.82);
+}
+.win > .title .lights button svg {
+  width: 10px;
+  height: 10px;
+}
+.win > .title .lights:focus-within button:focus-visible svg,
+.win > .title .lights button[aria-expanded="true"] svg {
+  opacity: 1;
+  visibility: visible;
+}
+.win > .title .sidebarSwitch {
+  width: 31px;
+  height: 29px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--chrome-muted);
+  padding: 0;
+  box-shadow: none;
+}
+.win > .title .sidebarSwitch:hover {
+  background: var(--chrome-hover);
+  color: var(--ink);
+}
+.win .content > .split > .side:not(.narrow .side) {
+  background: var(--chrome-side);
+  box-shadow: inset -1px 0 var(--chrome-line);
+}
+.win .content > .split > .side + :is(.flex, .empty) {
+  box-shadow: none;
+}
+.win .content > .split > .side > .btn {
+  height: 33px;
+  min-height: 30px;
+  border-radius: 8px;
+  font-weight: 480;
+  letter-spacing: 0;
+}
+.win .content > .split > .side > .btn:not(.primary, .sel):hover {
+  background: var(--chrome-hover);
+}
+.win .side > button.btn.sel:not(.primary) {
+  font-weight: 560;
+}
+.win:not(.front) .side > button.btn.sel:not(.primary) {
+  color: var(--ink);
+  background: var(--hover);
+}
+.win.front .side > button.btn.sel:not(.primary) {
+  color: white;
+  background: var(--blue);
+  box-shadow: inset 0 0.7px #ffffff30;
+}
+.win .content > .split > .side h5 {
+  color: var(--muted);
+  opacity: 1;
+  font-weight: 590;
+  letter-spacing: 0.01em;
+}
+.win .bar .btn:not(.primary, .sel, .on) {
+  border-radius: var(--chrome-radius);
+}
+.win .content > .col > .bar:first-child > .btn:not(.primary, .sel, .on) {
+  background: transparent;
+  box-shadow: none;
+  color: var(--chrome-text);
+}
+.win
+  .content
+  > .col
+  > .bar:first-child
+  > .btn:not(.primary, .sel, .on):hover:not(:disabled) {
+  background: var(--chrome-hover);
+}
+.win .content > .col > .bar:first-child > .btn:disabled {
+  opacity: 0.34;
+}
+.win .bar .btn:not(.primary) svg {
+  stroke-width: 1.8;
+}
+.win
+  .content
+  .bar
+  select.docPick:is([data-document-picker], [data-reference-picker]) {
+  height: 30px;
+  min-width: 65px;
+  padding: 0 25px 0 10px;
+  box-shadow: none;
+  border-radius: 9px;
+  background-color: var(--chrome-field);
+  appearance: none;
+  background-position: calc(100% - 9px) 50%;
+  background-repeat: no-repeat;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 10 14'%3E%3Cpath fill='none' stroke='%23818a95' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.55' d='M2 5l3-3 3 3M2 9l3 3 3-3'/%3E%3C/svg%3E");
+  text-overflow: ellipsis;
+  color: var(--ink);
+  font-weight: 590;
+}
+.win
+  .content
+  .bar
+  select.docPick:is([data-document-picker], [data-reference-picker]):hover {
+  background-color: var(--chrome-hover);
+}
+.win
+  .content
+  .bar
+  select.docPick:is(
+    [data-document-picker],
+    [data-reference-picker]
+  ):focus-visible {
+  box-shadow: 0 0 0 3px var(--chrome-focus);
+}
+@container (width >= 650px) {
+  .win[data-app="files"] > .content > .split > .side {
+    width: var(--pane-width, clamp(188px, 23%, 235px));
+  }
+  .win[data-app="settings"] > .content > .split > .side {
+    width: var(--pane-width, clamp(185px, 25%, 224px));
+  }
+  .win[data-app="tools"] > .content > .split > .side {
+    width: var(--pane-width, clamp(178px, 21%, 230px));
+  }
+  .win[data-app="tasks"] > .content > .split > .side {
+    width: var(--pane-width, clamp(236px, 32%, 261px));
+  }
+  .win[data-app="notes"]
+    > .content
+    > .split.notebook:not(.narrow)
+    > .side.wide {
+    width: var(--pane-width, clamp(212px, 25%, 296px));
+  }
+  .win[data-app="notebook"] > .content .learnHub:not(.small) > aside {
+    width: var(--pane-width, clamp(189px, 21cqw, 246px));
+  }
+}
+.sidebarGrip {
+  display: block;
+  position: absolute;
+  z-index: 4;
+  transform: translateX(-50%);
+  width: 9px;
+  outline: none;
+  cursor: col-resize;
+  touch-action: none;
+}
+.sidebarGrip[hidden] {
+  display: none;
+}
+.sidebarGrip:after {
+  content: "";
+  position: absolute;
+  inset: 4px 3px;
+  border-radius: 3px;
+  background: var(--blue);
+  opacity: 0;
+  transition: opacity 0.13s ease;
+}
+.sidebarGrip:hover:after {
+  opacity: 0.38;
+  transition-delay: 0.12s;
+}
+.win .sidebarGrip[data-drag]:after,
+.win .sidebarGrip:focus-visible:after {
+  opacity: 0.9;
+  transition-delay: 0s;
+}
+.win .sidebarGrip:focus-visible {
+  outline: none;
+}
+body.resizingSidebar * {
+  cursor: col-resize !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .desktop
+    :is(
+      .win,
+      .shield,
+      .title,
+      .bar,
+      .menu,
+      .docMenu,
+      .side,
+      .dialog,
+      .guidePane,
+      .arrangePanel,
+      .search,
+      .lights
+    ),
+  .desktop :is(.win, .shield, .desktopMenu) button {
+    animation-duration: 1ms !important;
+    transition-duration: 0s !important;
+  }
+}

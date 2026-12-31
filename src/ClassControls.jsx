@@ -1,4 +1,5 @@
-import React, { useRef, useState, useEffect } from "react";
+import { focusStep, plainStudyKey, stepKey } from "./studyNavigation";
+import { useRef, useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import {
   Columns3,
@@ -93,23 +94,16 @@ export function ClassControl({ enabled, enter, exit }) {
         close();
     }
     function keys(e) {
+      if (!plainStudyKey(e) || !panel.current) return;
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
         close();
         anchor.current?.focus();
+        return;
       }
-      if (
-        e.key === "Tab" ||
-        ["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp"].includes(e.key)
-      ) {
-        const buttons = [
-          ...panel.current.querySelectorAll("button:not(:disabled)"),
-        ];
-        const delta =
-          e.shiftKey || ["ArrowLeft", "ArrowUp"].includes(e.key) ? -1 : 1;
-        const i = buttons.indexOf(document.activeElement);
-        buttons[(i + delta + buttons.length) % buttons.length]?.focus();
+      const step = stepKey(e, "both", true);
+      if (step && focusStep(panel.current, step)) {
         e.preventDefault();
         e.stopPropagation();
       }
@@ -134,11 +128,14 @@ export function ClassControl({ enabled, enter, exit }) {
     const box = anchor.current.getBoundingClientRect();
     set({
       left: Math.max(10, Math.min(box.right - 324, innerWidth - 336)),
-      top: Math.min(box.bottom + 6, innerHeight - 414),
+      top: Math.max(40, Math.min(box.bottom + 6, innerHeight - 414)),
     });
     if (!e.detail)
       requestAnimationFrame(() =>
-        panel.current?.querySelector("button[aria-pressed=true]")?.focus(),
+        (
+          panel.current?.querySelector("button[aria-pressed=true]:enabled") ||
+          panel.current?.querySelector(".classAuto")
+        )?.focus(),
       );
   }
   const action =
@@ -156,7 +153,21 @@ export function ClassControl({ enabled, enter, exit }) {
         title={enabled ? "调整三窗布局" : "三窗课堂 · Alt + 5"}
         aria-label={enabled ? "调整三窗布局" : "三窗课堂"}
         aria-keyshortcuts="Alt+5"
+        aria-haspopup={enabled ? "dialog" : undefined}
+        aria-controls={pos ? "study-class-layout" : undefined}
         aria-expanded={!!pos}
+        onKeyDown={(e) => {
+          if (
+            !enabled ||
+            pos ||
+            !plainStudyKey(e) ||
+            !["ArrowUp", "ArrowDown"].includes(e.key)
+          )
+            return;
+          e.preventDefault();
+          e.stopPropagation();
+          toggle(e);
+        }}
         onClick={toggle}
         ref={anchor}
       >
@@ -167,6 +178,7 @@ export function ClassControl({ enabled, enter, exit }) {
         createPortal(
           <div
             className="classPopover"
+            id="study-class-layout"
             role="dialog"
             aria-label="三窗布局"
             ref={panel}

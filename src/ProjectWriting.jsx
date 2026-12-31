@@ -1,4 +1,10 @@
-import { useState, useRef, useEffect } from "react";
+import {
+  useState,
+  useRef,
+  useEffect,
+  useDeferredValue,
+  useLayoutEffect,
+} from "react";
 import {
   results,
   resultSlides,
@@ -30,6 +36,7 @@ import {
 } from "lucide-react";
 import {
   S,
+  config,
   ask,
   patch,
   item,
@@ -234,10 +241,106 @@ export function ProjectWriting({ project, report, rows, mode, destination }) {
     </div>
   );
 }
+function PaperDivider({ host }) {
+  const [vertical, stack] = useState(false);
+  const initial = Number.isFinite(S.cfg.manuscriptSplit)
+    ? Math.min(70, Math.max(30, S.cfg.manuscriptSplit))
+    : 50;
+  const [percent, move] = useState(initial);
+  const gesture = useRef(null);
+  function set(value, persist = false) {
+    const pct = Math.min(70, Math.max(30, Math.round(value)));
+    host.current?.style.setProperty("--pw-share", pct + "%");
+    move(pct);
+    if (persist && initial !== pct) config({ manuscriptSplit: pct });
+  }
+  useLayoutEffect(() => {
+    const el = host.current;
+    el.style.setProperty("--pw-share", initial + "%");
+    const observer = new ResizeObserver(([entry]) =>
+      stack(entry.contentRect.width < 540),
+    );
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      el.style.removeProperty("--pw-share");
+    };
+  }, [host, initial]);
+  return (
+    <div
+      className="pwDivider"
+      role="separator"
+      tabIndex={0}
+      aria-label="调整草稿和预览比例"
+      aria-orientation={vertical ? "horizontal" : "vertical"}
+      aria-valuemin={30}
+      aria-valuemax={70}
+      aria-valuenow={percent}
+      title="拖动调整比例，双击恢复等分"
+      onDoubleClick={() => set(50, true)}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && gesture.current) {
+          gesture.current = null;
+          set(initial);
+        } else {
+          if (e.ctrlKey || e.altKey || e.metaKey) return;
+          const next = {
+            ArrowLeft: percent - 2,
+            ArrowRight: percent + 2,
+            ArrowUp: percent - 2,
+            ArrowDown: percent + 2,
+            Home: 30,
+            End: 70,
+            Enter: 50,
+          }[e.key];
+          if (!Number.isFinite(next)) return;
+          set(next, true);
+        }
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+      onPointerDown={(e) => {
+        if (e.button || !e.isPrimary) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        gesture.current = {
+          id: e.pointerId,
+          rect: host.current.getBoundingClientRect(),
+          pct: percent,
+        };
+      }}
+      onPointerMove={(e) => {
+        const drag = gesture.current;
+        if (drag?.id !== e.pointerId) return;
+        const box = drag.rect;
+        const ratio = vertical
+          ? (e.clientY - box.top) / box.height
+          : (e.clientX - box.left) / box.width;
+        drag.pct = ratio * 100;
+        set(drag.pct);
+      }}
+      onPointerUp={(e) => {
+        if (gesture.current?.id !== e.pointerId) return;
+        set(gesture.current.pct, true);
+        gesture.current = null;
+      }}
+      onLostPointerCapture={() => {
+        if (!gesture.current) return;
+        gesture.current = null;
+        set(initial);
+      }}
+    />
+  );
+}
+
 function Writer({ p, report, rows }) {
   const draft = p.manuscript ?? outline(p, rows);
   const [view, change] = useState("编辑");
   const editor = useRef(null);
+  const paper = useRef(null);
+  const preview = useRef(null);
+  const split = view === "分栏";
+  const editing = view !== "预览";
+  const rendered = useDeferredValue(split ? draft : null);
   const [selected, highlight] = useState(false);
   function captureSelection() {
     const t = editor.current;
@@ -306,7 +409,28 @@ function Writer({ p, report, rows }) {
         : "已定位汇报中的相同选段",
     );
   }
-  useEditorPosition(editor, p.id, "manuscript", view === "编辑");
+  useEditorPosition(editor, p.id, "manuscript", editing);
+  // Follow the source only while editing. The reader may scroll the rendered
+  // paper independently to check a reference without moving the caret.
+  useLayoutEffect(() => {
+    if (!split) return;
+    const source = editor.current,
+      output = preview.current;
+    function follow() {
+      const range = source.scrollHeight - source.clientHeight;
+      output.scrollTop =
+        range > 0
+          ? (source.scrollTop / range) *
+            (output.scrollHeight - output.clientHeight)
+          : 0;
+    }
+    source.addEventListener("scroll", follow, { passive: true });
+    const frame = requestAnimationFrame(follow);
+    return () => {
+      cancelAnimationFrame(frame);
+      source.removeEventListener("scroll", follow);
+    };
+  }, [split]);
   function save(v) {
     patch(p.id, { manuscript: v });
   }
@@ -364,18 +488,23 @@ function Writer({ p, report, rows }) {
   }
   return (
     <>
-      <div className="pwTools">
+      <div className="pwTools pwManuscriptTools">
         <div className="pwSegment">
-          {["编辑", "预览"].map((s) => (
-            <button key={s} aria-pressed={view === s} onClick={() => change(s)}>
+          {["编辑", "分栏", "预览"].map((s) => (
+            <button
+              key={s}
+              aria-pressed={view === s}
+              title={s === "分栏" ? "同时编辑和预览论文" : undefined}
+              onClick={() => change(s)}
+            >
               {s}
             </button>
           ))}
         </div>
-        {view === "编辑" && (
-          <label className="pwInsert">
+        {editing && (
+          <label className="pwInsert" title="插入项目资料">
             <Plus size={14} />
-            插入资料
+            <span>插入资料</span>
             <ChevronDown size={13} />
             <select
               aria-label="插入项目资料"
@@ -405,32 +534,41 @@ function Writer({ p, report, rows }) {
         </button>
         <button
           className="pwPrimary"
+          aria-label="导出 Markdown"
+          title="导出 Markdown"
           onClick={() =>
             saveAs(draft, p.name + " · 论文草稿.md", "text/markdown")
           }
         >
           <Download size={14} />
-          导出 Markdown
+          <span>导出 Markdown</span>
         </button>
       </div>
-      <div className="pwPaper">
-        {view === "编辑" ? (
-          <textarea
-            ref={editor}
-            data-spot="manuscript"
-            aria-label="论文草稿"
-            value={draft}
-            onChange={(e) => save(e.target.value)}
-            spellCheck={false}
-          />
-        ) : (
-          <div className="pwPreview">
-            <Markdown text={draft} notes math />
+      <div className="pwPaper" ref={paper} data-split={split || undefined}>
+        <textarea
+          ref={editor}
+          hidden={!editing}
+          data-spot="manuscript"
+          aria-label="论文草稿"
+          value={draft}
+          onChange={(e) => save(e.target.value)}
+          spellCheck={false}
+        />
+        {split && <PaperDivider host={paper} />}
+        {view !== "编辑" && (
+          <div
+            className="pwPreview"
+            ref={preview}
+            aria-label="论文预览"
+            role="region"
+            tabIndex={0}
+          >
+            <Markdown text={split ? (rendered ?? draft) : draft} notes math />
           </div>
         )}
       </div>
       <div className="pwStatus">
-        {view === "编辑" && (
+        {editing && (
           <button
             className="pwSendSelection"
             disabled={!selected}
@@ -451,7 +589,9 @@ function Writer({ p, report, rows }) {
         <span className="flex" />
         <ProjectSync project={p} rows={rows} source={0} />
         {p.manuscript === undefined ? (
-          "由项目自动整理，编辑后保存独立草稿"
+          <span title="由项目自动整理，编辑后保存独立草稿">
+            项目提纲<span className="pwHint">，编辑后保存独立草稿</span>
+          </span>
         ) : (
           <>
             <Check size={13} />
@@ -668,10 +808,14 @@ function Meeting({ p, rows, destination }) {
   }
   return (
     <>
-      <div className="pwTools">
-        <button onClick={reset} title="按稿件和最新实验数据重新生成">
+      <div className="pwTools pwMeetingTools">
+        <button
+          aria-label="重新生成"
+          onClick={reset}
+          title="按稿件和最新实验数据重新生成"
+        >
           <RefreshCcw size={14} />
-          重新生成
+          <span>重新生成</span>
         </button>
         <span className="flex" />
         <Versions
@@ -680,9 +824,9 @@ function Meeting({ p, rows, destination }) {
           value={slides}
           onRestored={() => go(0)}
         />
-        <button onClick={download}>
+        <button onClick={download} title="导出离线 HTML" aria-label="离线 HTML">
           <Download size={14} />
-          离线 HTML
+          <span>离线 HTML</span>
         </button>
         <button className="pwPrimary" onClick={() => play(true)}>
           <Play size={14} />

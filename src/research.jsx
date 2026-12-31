@@ -7,7 +7,7 @@ import { ProjectGraph } from "./ProjectGraph.jsx";
 import { ResearchAssistant, Weekly } from "./ProjectDesk";
 import { Latex } from "./Latex";
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, PanelLeft } from "lucide-react";
 import { active } from "./model";
 import { scrollEditorTo } from "./noteTools";
 import { projectSections, sectionOf } from "./workTrail";
@@ -25,6 +25,7 @@ import { windowPatch } from "./model";
 import Papa from "papaparse";
 import {
   S,
+  config,
   create,
   openProjectFile,
   add,
@@ -40,6 +41,7 @@ import {
 import { B, Empty, SelectDoc, Actions, toBoard, original } from "./ui";
 import { pick, saveAs } from "./storage";
 import { summary } from "./runSummary";
+import "./researchChrome.css";
 function ProjectHistory({ w }) {
   const tab = sectionOf(w.projectTab);
   const [trail, record] = useState(() => ({ list: [tab], at: 0 }));
@@ -105,12 +107,33 @@ function ProjectHistory({ w }) {
   );
 }
 export function Research({ w, i }) {
+  const sidebar = S.cfg.researchSidebar !== false;
+  const sidebarLabel = sidebar ? "隐藏项目侧边栏" : "显示项目侧边栏";
   return (
-    <div className="col full">
+    <div className="col full researchWindow">
       <div className="bar">
+        {i && (
+          <button
+            type="button"
+            data-toggle-sidebar=""
+            className="btn projectToggle"
+            aria-controls="project-nav"
+            aria-expanded={sidebar}
+            aria-label={sidebarLabel}
+            aria-keyshortcuts="Control+Shift+S"
+            title={sidebarLabel + "  Ctrl + Shift + S"}
+            onClick={() => config({ researchSidebar: !sidebar })}
+          >
+            <PanelLeft size={17} />
+          </button>
+        )}
         {i && <ProjectHistory key={i.id} w={w} />}
         <SelectDoc w={w} />
-        <strong className="projectTitle">科研项目</strong>
+        {i && !sidebar && (
+          <strong className="projectTitle">
+            {projectSections[sectionOf(w.projectTab)]}
+          </strong>
+        )}
         <div className="flex" />
         {window.desktop && (
           <B
@@ -122,7 +145,7 @@ export function Research({ w, i }) {
         {i && <Actions i={i} />}
       </div>
       {i ? (
-        <Study key={i.id} i={i} w={w} />
+        <Study key={i.id} i={i} w={w} sidebar={sidebar} />
       ) : (
         <Empty
           id="research"
@@ -187,7 +210,7 @@ function useDestination(target) {
   return ref;
 }
 const empty = [];
-function Study({ i, w }) {
+function Study({ i, w, sidebar }) {
   const tab = Math.max(
       0,
       tabs.findIndex((t) => t[0] === w.projectTab),
@@ -387,7 +410,7 @@ function Study({ i, w }) {
   }
   return (
     <div className="flex split projectSpace">
-      <ProjectNav i={i} tab={tab} set={set} />
+      <ProjectNav i={i} tab={tab} set={set} visible={sidebar} />
       <div
         className="projectBody"
         ref={body}

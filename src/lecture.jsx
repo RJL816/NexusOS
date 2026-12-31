@@ -1,3 +1,9 @@
+import {
+  focusStep,
+  plainStudyKey,
+  stepButtons,
+  stepKey,
+} from "./studyNavigation";
 import React, { useEffect, useLayoutEffect, useState, useRef } from "react";
 import {
   S,
@@ -878,20 +884,28 @@ function Player({ w, i, wide, expand }) {
       if (!more.current?.contains(event.target)) close();
     };
     const escape = (event) => {
-      if (event.key === "Escape") {
+      if (
+        event.key === "Escape" &&
+        !event.isComposing &&
+        active() === "lecture" &&
+        !S.dialog &&
+        !S.overlay
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
         close();
-        more.current?.querySelector("button")?.focus();
+        more.current?.querySelector("button")?.focus({ preventScroll: true });
       }
     };
     window.addEventListener("pointerdown", outside, true);
     window.addEventListener("focusin", outside);
     window.addEventListener("blur", close);
-    window.addEventListener("keydown", escape);
+    window.addEventListener("keydown", escape, true);
     return () => {
       window.removeEventListener("pointerdown", outside, true);
       window.removeEventListener("focusin", outside);
       window.removeEventListener("blur", close);
-      window.removeEventListener("keydown", escape);
+      window.removeEventListener("keydown", escape, true);
     };
   }, [menu]);
   const original = !!S.cfg.biliOriginal;
@@ -1486,29 +1500,17 @@ function Player({ w, i, wide, expand }) {
           className="lecMore"
           ref={more}
           onKeyDown={(e) => {
-            if (
-              e.altKey ||
-              e.metaKey ||
-              e.ctrlKey ||
-              !["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)
-            )
-              return;
+            if (!plainStudyKey(e)) return;
+            const step =
+              !menu && ["Enter", " "].includes(e.key)
+                ? "Home"
+                : stepKey(e, "vertical");
+            if (!step) return;
             e.preventDefault();
-            const key = e.key;
+            e.stopPropagation();
             const move = () => {
-              const buttons = [
-                ...(more.current?.querySelectorAll(".lecMenu button") || []),
-              ];
-              const i = buttons.indexOf(document.activeElement);
-              const next =
-                key === "Home"
-                  ? 0
-                  : key === "End"
-                    ? buttons.length - 1
-                    : key === "ArrowDown"
-                      ? (i + 1) % buttons.length
-                      : (i <= 0 ? buttons.length : i) - 1;
-              buttons[next]?.focus();
+              if (active() === "lecture" && !S.overlay && !S.dialog)
+                focusStep(more.current, step, ".lecMenu button:enabled");
             };
             if (menu) move();
             else {
@@ -1520,6 +1522,7 @@ function Player({ w, i, wide, expand }) {
           <button
             title="更多视频操作"
             aria-label="更多视频操作"
+            aria-controls={menu ? "lecture-actions" : undefined}
             aria-expanded={menu}
             onClick={() => setMenu(!menu)}
           >
@@ -1528,6 +1531,9 @@ function Player({ w, i, wide, expand }) {
           {menu && (
             <div
               className="lecMenu"
+              id="lecture-actions"
+              role="group"
+              aria-label="视频操作"
               style={{ maxHeight: w.h - 72 }}
               onClick={(e) => {
                 if (e.target.closest("button")) setMenu(false);
@@ -1742,7 +1748,11 @@ function Player({ w, i, wide, expand }) {
           >
             {sideOpen && (
               <div className="lecTabs">
-                <div>
+                <div
+                  role="group"
+                  aria-label="课程侧栏"
+                  onKeyDown={(e) => stepButtons(e, "horizontal")}
+                >
                   <button
                     aria-pressed={mode === "directory"}
                     onClick={() => select("directory")}

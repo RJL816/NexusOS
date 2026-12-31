@@ -85,11 +85,56 @@ require("./launch.cjs")(async (p, shot, resize, app) => {
       "\n\n## 课堂练习\nCPU 周期与运行时间\nprint(6 * 7)",
     );
     await q(".nbPython .ok").waitFor();
-    await q(".nbCell.python .cm-content").first().click();
-    await p.keyboard.insertText("print(6 * 7)");
+    const cell = q(".nbCell.python .cm-content").first();
+    const viewport = q(".nbScroll").first();
+    const replace = async (source) => {
+      await cell.click();
+      await key("Control+a");
+      await p.keyboard.insertText(source);
+    };
+    const lines = "# 一边听课，一边练习\n".repeat(13);
+    await replace(lines + "print(6 * 7)");
     await key("Control+Enter");
     await q(".dialog .primary").click();
     await q(".nbOut pre").getByText("42").waitFor();
+    await p.waitForFunction(() => {
+      const out = document.querySelector(".nbOut pre").getBoundingClientRect();
+      const area = document.querySelector(".nbScroll").getBoundingClientRect();
+      return out.top >= area.top - 1 && out.bottom <= area.bottom + 1;
+    });
+    const slow = lines + "import time\ntime.sleep(.8)\n";
+    await replace(slow + "print(43)");
+    await key("Control+Enter");
+    await q(".nbCell.running").waitFor();
+    await viewport.evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    await q(".nbOut pre").getByText("43").waitFor();
+    await p.waitForTimeout(110);
+    assert.equal(
+      await viewport.evaluate((el) => el.scrollTop),
+      0,
+      "manual scroll during execution must win",
+    );
+    await replace(slow + "print(44)");
+    await key("Control+Enter");
+    await q(".nbCell.running").waitFor();
+    await edit.click();
+    const at = await viewport.evaluate((el) => el.scrollTop);
+    await q(".nbOut pre").getByText("44").waitFor();
+    await p.waitForTimeout(110);
+    assert.equal(
+      await viewport.evaluate((el) => el.scrollTop),
+      at,
+      "background output must not move the page",
+    );
+    assert.ok(await edit.evaluate((el) => document.activeElement === el));
+    await replace("print(6 * 7)");
+    await key("Control+Enter");
+    await q(".nbOut pre").getByText("42").waitFor();
+    console.log(
+      "PASS reveal active cell result, respect manual scroll and background notes",
+    );
     for (const [w, h] of [
       [1190, 857],
       [921, 759],

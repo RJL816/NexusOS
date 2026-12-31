@@ -1,0 +1,272 @@
+.desktop .win .title:has(.arrangePanel) {
+  z-index: 15;
+  pointer-events: none;
+}
+.desktop .title:has(.arrangePanel) :is(.lights, .btn, .arrangePanel) {
+  pointer-events: auto;
+}
+.desktop .win .arrangePanel {
+  top: 45px;
+  left: 10px;
+  border: 0;
+  border-radius: 17px;
+  width: 257px;
+  padding: 7px;
+  overflow: visible;
+  background: var(--chrome-lens);
+  box-shadow: var(--chrome-float);
+  backdrop-filter: saturate(142%) blur(28px);
+  transform-origin: 45px top;
+  animation: materialOpen 0.14s var(--chrome-ease);
+}
+.desktop .win .arrangePanel > .arrangeHeading {
+  margin: 0;
+  padding: 1px 6px 3px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 26px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 530;
+}
+.desktop .win .arrangePanel .arrangeHeading button {
+  padding: 3px 6px;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--chrome-active);
+  font-size: 11.5px;
+}
+.desktop .arrangePanel > .arrangePicks {
+  gap: 2px;
+  margin: 0;
+}
+.win .arrangePanel .arrangePicks button {
+  display: grid;
+  place-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 57px;
+  padding: 6px 0 4px;
+  font-size: 11.5px;
+}
+.win .arrangePicks .placementShape {
+  display: block;
+  height: 24px;
+  width: 35px;
+  position: relative;
+  box-shadow: inset 0 0 0 1.25px
+    color-mix(in srgb, var(--chrome-muted) 65%, transparent);
+  border-radius: 5px;
+}
+.placementShape:after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 2px;
+  background: var(--blue);
+  opacity: 0.82;
+}
+.placementShape[data-key="left"]:after,
+.placementShape[data-key$="w"]:after {
+  right: 18px;
+}
+.placementShape[data-key="right"]:after,
+.placementShape[data-key$="e"]:after {
+  left: 18px;
+}
+.placementShape[data-key^="n"]:after {
+  bottom: 13px;
+}
+.placementShape[data-key^="s"]:after {
+  top: 13px;
+}
+.placementShape[data-key="center"]:after {
+  inset: 6px 8px;
+}
+.win .arrangePicks button[aria-pressed="true"] {
+  background: var(--chrome-selected);
+  color: var(--chrome-active);
+}
+.win .arrangePanel .arrangeBoth {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  width: 100%;
+  padding: 7px 8px;
+  margin-top: 6px;
+  font-size: 12.5px;
+  position: relative;
+}
+.win .arrangePanel .arrangeBoth:before {
+  content: "";
+  position: absolute;
+  height: 1px;
+  top: -4px;
+  left: 8px;
+  right: 8px;
+  background: var(--chrome-line);
+}
+.win .arrangePanel :is(.arrangeBoth, .arrangePicks button):hover,
+.win
+  .arrangePanel:not(:has(button:hover))
+  :is(.arrangeBoth, .arrangePicks button):focus-visible {
+  color: white;
+  background: var(--blue);
+  outline: none;
+}
+.arrangePanel:not(:has(button:hover))
+  .arrangePicks
+  button:focus-visible
+  .placementShape,
+.arrangePicks button:hover .placementShape {
+  box-shadow: inset 0 0 0 1.2px #fffb;
+}
+.arrangePanel:not(:has(button:hover))
+  .arrangePicks
+  button:focus-visible
+  .placementShape:after,
+.arrangePicks button:hover .placementShape:after {
+  background: white;
+  opacity: 1;
+}
+.placementGuide {
+  position: absolute;
+  inset: 0;
+  z-index: 32;
+  pointer-events: none;
+}
+.placementGuide .guidePane {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  outline: 2px solid #258bffbf;
+  outline-offset: -4px;
+  border-radius: 17px;
+  box-shadow:
+    inset 0 0 0 2px #fff9,
+    inset 0 0 56px #4394ff2a;
+  background: #258aff08;
+  animation: previewLayout 0.14s ease-out;
+}
+.guidePane > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--chrome-lens);
+  box-shadow: var(--chrome-float);
+  border-radius: 13px;
+  padding: 6px 11px 6px 7px;
+}
+@keyframes previewLayout {
+  from {
+    opacity: 0.1;
+    scale: 0.98;
+  }
+}
+@keyframes materialOpen {
+  from {
+    opacity: 0;
+    scale: 0.96;
+    translate: 0 -3px;
+  }
+}
+/* Switch documents without remounting the underlying app. */
+.shield .docMenu {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  border: none;
+  border-radius: 17px;
+  overflow: hidden;
+  background: var(--chrome-lens);
+  backdrop-filter: blur(36px) saturate(148%);
+  box-shadow: var(--chrome-float);
+  animation: materialOpen 0.14s var(--chrome-ease);
+  transform-origin: 20px top;
+}
+.docMenu .pickSearch {
+  padding: 12px 15px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--chrome-line);
+  gap: 9px;
+}
+.docMenu .pickSearch input {
+  flex: 1;
+  outline: 0;
+  font-size: 14px;
+  color: var(--ink);
+  padding: 0;
+}
+.docMenu .pickSearch input::placeholder {
+  color: var(--muted);
+}
+.docMenu .pickSearch button {
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  height: 18px;
+  width: 18px;
+  background: var(--hover);
+}
+.docMenu .pickSearch kbd {
+  font: inherit;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--muted);
+}
+.pickOptions {
+  padding: 5px;
+  overscroll-behavior: contain;
+}
+.pickOption {
+  border-radius: 9px;
+  padding: 3px 10px 3px 7px;
+  gap: 10px;
+  cursor: default;
+  height: 45px;
+  position: relative;
+}
+.pickOption[aria-selected="true"] {
+  background: var(--blue);
+  color: #fff;
+}
+.pickOption small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  opacity: 1;
+}
+.pickOption[aria-selected="true"] small {
+  color: #ffffffdc;
+}
+.noPick {
+  text-align: center;
+  padding: 16px 10px;
+  color: var(--muted);
+}
+.pickNew {
+  padding: 5px 14px 5px 6px;
+  border-top: 1px solid var(--chrome-line);
+}
+.pickNew button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  height: 30px;
+  padding: 0 8px;
+  color: var(--chrome-active);
+  border-radius: 8px;
+}
+.pickNew button:hover {
+  background: var(--chrome-hover);
+}
+.pickNew small {
+  color: var(--muted);
+  opacity: 1;
+}

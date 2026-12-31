@@ -1,3 +1,4 @@
+import { useDrawerFocus } from "./useDrawerFocus";
 import {
   memo,
   useEffect,
@@ -9,7 +10,7 @@ import {
 import { S, active, item, patch, toast } from "./model";
 import { rememberStudy } from "./learning";
 import { blob } from "./storage";
-import { B, toBoard, attach } from "./ui";
+import { B, I, toBoard, attach } from "./ui";
 import { pairNote } from "./handout";
 import { CaptureEvidence } from "./ResearchTools";
 import workerURL from "pdfjs-dist/build/pdf.worker.min.mjs?url";
@@ -419,9 +420,8 @@ function SlidePage({ page, content, doc, scale }) {
   );
 }
 
-function PageList({ i, page, count, go, searchRef }) {
-  const [search, find] = useState(""),
-    [limit, expand] = useState(80);
+function PageList({ i, page, count, go, searchRef, search, find, close }) {
+  const [limit, expand] = useState(80);
   const query = useDeferredValue(search.trim().toLocaleLowerCase());
   const pages = useMemo(() => {
     if (!Array.isArray(i.pageLengths) || !i.indexed) return null;
@@ -441,27 +441,79 @@ function PageList({ i, page, count, go, searchRef }) {
     find(val);
     expand(80);
   }
+  const cursor = hits?.findIndex((row) => row.n === page) ?? -1;
+  const fresh = search.trim().toLocaleLowerCase() === query;
+  const total = hits?.length ?? 0;
+  const step = (delta) => {
+    if (!fresh || !total) return;
+    const next =
+      cursor < 0
+        ? delta > 0
+          ? 0
+          : total - 1
+        : (cursor + delta + total) % total;
+    go(hits[next].n);
+  };
   const selected = useRef();
   useEffect(() => {
     selected.current?.scrollIntoView({ block: "nearest" });
   }, [page, query, pages]);
-  const visible = hits?.slice(0, Math.max(limit, query ? 0 : page + 12));
+  const visible = hits?.slice(0, Math.max(limit, cursor + 12));
   return (
     <div className="col flex handoutDirectory">
-      <input
-        type="search"
-        placeholder="搜索全文"
-        aria-label="搜索课件全文"
-        title="搜索课件全文 · Ctrl + F"
-        ref={searchRef}
-        value={search}
-        onChange={(e) => reset(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && hits?.length && !e.nativeEvent.isComposing)
-            go(hits[0].n);
-          if (e.key === "Escape") reset("");
-        }}
-      />
+      <div className="line pageSearch">
+        <I n="Search" size={15} />
+        <input
+          type="search"
+          placeholder="搜索全文"
+          aria-label="搜索课件全文"
+          title="搜索课件全文 · Ctrl + F"
+          ref={searchRef}
+          value={search}
+          onChange={(e) => reset(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === "Escape") {
+              e.preventDefault();
+              e.stopPropagation();
+              if (search) reset("");
+              else close();
+              return;
+            }
+            if (
+              ["Enter", "ArrowUp", "ArrowDown", "F3"].includes(e.key) &&
+              !e.ctrlKey &&
+              !e.altKey &&
+              !e.metaKey
+            ) {
+              e.preventDefault();
+              e.stopPropagation();
+              step(e.key === "ArrowUp" || e.shiftKey ? -1 : 1);
+            }
+          }}
+        />
+      </div>
+      {query && hits && (
+        <div className="line pageMatches">
+          <span className="flex" role="status">
+            {cursor < 0
+              ? "匹配 " + total + " 页"
+              : cursor + 1 + " / " + total + " 页"}
+          </span>
+          <B
+            t="上一处匹配 (Shift + Enter)"
+            n="ChevronUp"
+            disabled={!fresh || !total}
+            fn={() => step(-1)}
+          />
+          <B
+            t="下一处匹配 (Enter)"
+            n="ChevronDown"
+            disabled={!fresh || !total}
+            fn={() => step(1)}
+          />
+        </div>
+      )}
       <div className="scroll flex" key={query}>
         {!hits && <small>{count ? "正在索引课件…" : "暂无目录"}</small>}
         {hits?.length === 0 && <small>无匹配页</small>}
@@ -507,9 +559,22 @@ export const HandoutReader = memo(function HandoutReader({ i, narrow }) {
     [side, toggle] = useState(!narrow),
     [jump, edit] = useState(false);
   const searchRef = useRef();
+  const [paperQuery, searchFor] = useState("");
+  function closeSide() {
+    toggle(false);
+    root.current
+      ?.querySelector("[data-toggle-sidebar]")
+      ?.focus({ preventScroll: true });
+  }
   useEffect(() => rememberStudy(i.id), [i.id]);
   const pane = useRef(),
     root = useRef();
+  useDrawerFocus(
+    root,
+    side && narrow,
+    ":scope > .excerpts",
+    ":scope > .col > .handoutSheet",
+  );
   const count = doc?.numPages;
   const page = Math.max(
     1,
@@ -545,6 +610,7 @@ export const HandoutReader = memo(function HandoutReader({ i, narrow }) {
   }, [doc, page, slides]);
   useEffect(() => {
     function keys(e) {
+      if (e.isComposing || e.defaultPrevented) return;
       if (
         active() === "paper" &&
         !S.overlay &&
@@ -689,6 +755,8 @@ export const HandoutReader = memo(function HandoutReader({ i, narrow }) {
             t={side ? "收起阅读侧栏" : "显示阅读侧栏"}
             c={side ? "sel" : ""}
             aria-pressed={side}
+            aria-expanded={side}
+            data-toggle-sidebar=""
             fn={() => toggle(!side)}
           />
         </div>
@@ -717,22 +785,51 @@ export const HandoutReader = memo(function HandoutReader({ i, narrow }) {
         </div>
       </div>
       {side && (
-        <aside className="col excerpts">
+        <aside
+          className="col excerpts"
+          aria-label="阅读侧栏"
+          onKeyDown={(e) => {
+            if (
+              e.key === "Escape" &&
+              !e.nativeEvent.isComposing &&
+              !e.defaultPrevented
+            ) {
+              e.preventDefault();
+              e.stopPropagation();
+              closeSide();
+            }
+          }}
+        >
           <div className="bar handoutAside">
-            <B c={mode === 2 ? "sel" : ""} fn={() => tab(2)}>
+            <B
+              aria-pressed={mode === 2}
+              c={mode === 2 ? "sel" : ""}
+              fn={() => tab(2)}
+            >
               目录
             </B>
-            <B c={mode === 0 ? "sel" : ""} fn={() => tab(0)}>
+            <B
+              aria-pressed={mode === 0}
+              c={mode === 0 ? "sel" : ""}
+              fn={() => tab(0)}
+            >
               本页原文
             </B>
-            <B c={mode === 1 ? "sel" : ""} fn={() => tab(1)}>
+            <B
+              aria-pressed={mode === 1}
+              c={mode === 1 ? "sel" : ""}
+              fn={() => tab(1)}
+            >
               批注
             </B>
             <div className="flex" />
-            {narrow && <B t="关闭侧栏" n="X" fn={() => toggle(false)} />}
+            {narrow && <B t="关闭侧栏" n="X" fn={closeSide} />}
           </div>
           {mode === 2 ? (
             <PageList
+              search={paperQuery}
+              find={searchFor}
+              close={closeSide}
               searchRef={searchRef}
               i={i}
               page={page}

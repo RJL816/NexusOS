@@ -9,10 +9,8 @@ import {
   task,
   day,
   toggle,
-  apps,
   item,
   patch,
-  update,
   live,
   openFile,
   show,
@@ -21,11 +19,9 @@ import {
   toast,
   content,
   overlay,
-  active,
-  windowPatch,
 } from "./model";
 import { workspaceHeight } from "./dockState";
-import { I, B, FIcon, Month, Todo, Icon } from "./ui";
+import { I, B, FIcon, Month, Todo } from "./ui";
 import { HandoutPeek, isSlides } from "./handoutReader";
 import { gleam, Rim } from "./glass";
 import { ingest, blob, download } from "./storage";
@@ -153,9 +149,21 @@ export function TimerStatus() {
       toast("专注结束，休息一下吧");
     }
   });
-  if (!timer) return <B n="Timer" t="专注模式" fn={() => overlay("focus")} />;
+  if (!timer)
+    return (
+      <B
+        n="Timer"
+        t="专注模式"
+        aria-expanded={S.overlay === "focus"}
+        fn={() => overlay("focus")}
+      />
+    );
   return (
-    <button className="liveTimer" onClick={() => overlay("focus")}>
+    <button
+      className="liveTimer"
+      aria-expanded={S.overlay === "focus"}
+      onClick={() => overlay("focus")}
+    >
       <I n={timer.until ? "Timer" : "Pause"} size={15} />{" "}
       {clockText(remaining(timer))}
     </button>
@@ -180,7 +188,7 @@ export function FocusPanel() {
       });
   }
   return (
-    <div className="surface focusPanel">
+    <div className="surface focusPanel" role="dialog" aria-label="专注计时">
       <div className="line">
         <I n="Timer" />
         <b className="flex">专注计时</b>
@@ -238,7 +246,7 @@ export function Agenda() {
     late = overdue(),
     tasks = S.tasks.filter((t) => t.date === d && taskVisible(t));
   return (
-    <div className="agenda surface">
+    <div className="agenda surface" role="dialog" aria-label="今日待办">
       <div className="line">
         <h3 className="flex">今日待办</h3>
         <B n="CalendarDays" fn={() => show("tasks", "", { date: d })}>
@@ -439,7 +447,11 @@ export function QuickLook() {
   const index = S.peekOrder?.indexOf(i.id) ?? -1;
   const kids = live().filter((f) => f.parent === i.id);
   return (
-    <div className="surface peek col">
+    <div
+      className="surface peek col"
+      role="dialog"
+      aria-label={"快速查看" + i.name}
+    >
       <div className="bar">
         <B t="关闭预览" n="X" fn={dismissPeek} />
         <b className="flex ell">{i.name}</b>

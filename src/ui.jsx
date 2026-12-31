@@ -3,6 +3,7 @@ import { Artwork, illustrated } from "./art";
 import * as L from "./icons";
 import {
   apps,
+  active,
   S,
   taskVisible,
   linkedStep,
@@ -13,7 +14,6 @@ import {
   list,
   names,
   day,
-  date,
   rename,
   patch,
   item,
@@ -127,17 +127,60 @@ export function Empty({ id, children, action }) {
 }
 export const newDoc = (id) =>
   id === "paper" ? pick((f) => ingest(f, "", true), ".pdf,.pptx") : create(id);
+const trigger = () =>
+  document.querySelector(".win.front .docPick[data-document-picker]");
+export function openDocuments(node = trigger()) {
+  if (!node || S.dialog || !node.getClientRects().length) return false;
+  const owner = node.closest(".win")?.dataset.app;
+  if (owner !== active()) return false;
+  const r = node.getBoundingClientRect();
+  ui({
+    overlay: "documents",
+    docAnchor: {
+      owner,
+      reference: node.hasAttribute("data-reference-picker"),
+      left: r.left,
+      bottom: r.bottom,
+      top: r.top,
+    },
+  });
+  return true;
+}
+export const documentPickerEvents = {
+  "aria-haspopup": "dialog",
+  onMouseDown(e) {
+    if (e.button === 0 && openDocuments(e.currentTarget)) e.preventDefault();
+  },
+  onKeyDown(e) {
+    if (
+      !e.nativeEvent.isComposing &&
+      ["Enter", " ", "ArrowUp", "ArrowDown", "F4"].includes(e.key) &&
+      openDocuments(e.currentTarget)
+    ) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  },
+};
 export function SelectDoc({ w }) {
   const current = item(w.file);
   return (
     <>
       <select
         className="docPick"
+        data-document-picker=""
+        aria-keyshortcuts="Control+O"
+        {...documentPickerEvents}
         aria-label="选择文件"
         title={current ? current.name + " · " + filePath(current) : "选择文件"}
-        value={w.file}
+        value={current?.id || ""}
         onChange={(e) => openFile(e.target.value)}
       >
+        {!current && (
+          <option value="" disabled>
+            {w.id === "paper" ? "导入论文或课件" : "选择" + names[w.id]}
+          </option>
+        )}
         {list(w.id).map((i) => (
           <option key={i.id} value={i.id}>
             {i.name}

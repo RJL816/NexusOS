@@ -1,4 +1,8 @@
 export {
+  ArrowDown,
+  Keyboard,
+  AudioLines,
+  Copy,
   PanelLeft,
   PanelBottomOpen,
   PanelBottomClose,
@@ -22,6 +26,7 @@ export {
   CheckCheck,
   PanelRight,
   AppWindow,
+  ChevronUp,
   ChevronDown,
   SearchX,
   CalendarCheck,

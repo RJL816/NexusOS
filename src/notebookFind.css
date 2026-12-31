@@ -225,12 +225,11 @@
 .win .nbDesk .nbTools .nbMoreTools {
   display: none;
 }
-.win[data-class-pane="notebook"]:has(.nbDesk:not([hidden])):not(
-    :has(.learnHub)
-  ) {
+.win[data-app="notebook"]:has(.nbDesk[data-compact]):not(:has(.learnHub)) {
   --cap: 40px;
 }
-.win[data-class-pane="notebook"]:has(.nbDesk):not(:has(.learnHub)) > .title {
+.win[data-app="notebook"]:has(.nbDesk[data-compact]):not(:has(.learnHub))
+  > .title {
   position: absolute;
   inset: 0 0 auto;
   padding: 0 13px;
@@ -238,79 +237,76 @@
   background: transparent;
   border: 0;
 }
-.win[data-class-pane="notebook"]:has(.nbDesk):not(:has(.learnHub))
+.win[data-app="notebook"]:has(.nbDesk[data-compact]):not(:has(.learnHub))
   > .title
   > :is(.icon, b, small) {
   display: none;
 }
-.win[data-class-pane="notebook"] .nbDesk .nbTop {
+.win .nbDesk[data-compact] .nbTop {
   padding: 0 8px 0 87px;
   height: 40px;
   gap: 3px;
 }
-.win[data-class-pane="notebook"] .nbTop > button {
+.win .nbDesk[data-compact] .nbTop > button {
   position: relative;
   z-index: 3;
   height: 28px;
   min-height: 26px;
   padding-inline: 5px;
 }
-.win[data-class-pane="notebook"] .nbTop .nbName {
+.win .nbDesk[data-compact] .nbTop .nbName {
   min-width: 0;
   flex: 1;
   padding-inline: 3px;
   font-size: 14px;
 }
-.win[data-class-pane="notebook"] .nbTop > .flex {
+.win .nbDesk[data-compact] .nbTop > .flex {
   flex: none;
 }
-.win[data-class-pane="notebook"] .nbTop .nbPython {
+.win .nbDesk[data-compact] .nbTop .nbPython {
   font-size: 11px;
   gap: 4px;
 }
-.win[data-class-pane="notebook"] .nbDesk .nbTools {
+.win .nbDesk[data-compact] .nbTools {
   padding: 4px 8px;
   gap: 2px;
   flex-wrap: nowrap;
   overflow: visible;
 }
 .win[data-class-pane="notebook"] .nbDesk .nbTools > .nbPair,
-.win[data-class-pane="notebook"] .nbTools > button span,
-.win[data-class-pane="notebook"] .nbDesk .nbTools > i,
-.win[data-class-pane="notebook"] .nbTop > button:first-child span,
-.win[data-class-pane="notebook"] .nbDesk footer span:last-child {
+.win .nbDesk[data-compact] .nbTools > button span:not(.nbMdLabel, .nbMdShort),
+.win .nbDesk[data-compact] .nbTools > i,
+.win .nbDesk[data-compact] .nbTop > button:first-child span,
+.win .nbDesk[data-compact] footer span:last-child {
   display: none;
 }
-.win[data-class-pane="notebook"] .nbDesk .nbTools > button {
+.win .nbDesk[data-compact] .nbTools > button {
   min-height: 27px;
   font-size: 12px;
   padding-inline: 5px;
   gap: 3px;
 }
-.win[data-class-pane="notebook"] .nbDesk .nbTools > .nbRun {
+.win .nbDesk[data-compact] .nbTools > .nbRun {
   padding-inline: 10px;
 }
-.win[data-class-pane="notebook"] .nbDesk .nbTools .nbMoreTools {
+.win .nbDesk[data-compact] .nbTools .nbMoreTools {
   display: inline-flex;
   background: var(--hover);
   border-radius: 100%;
   margin-left: 3px;
 }
-.win[data-class-pane="notebook"]
-  .nbDesk
-  .nbTools
-  .nbMoreTools[aria-expanded="true"] {
+.win .nbDesk[data-compact] .nbTools .nbMoreTools[aria-expanded="true"] {
   background: var(--tint);
   color: var(--blue);
 }
-.win[data-class-pane="notebook"]
-  .nbDesk
+.win
+  .nbDesk[data-compact]
   .nbTools
   .nbMoreTools[aria-expanded="false"]
   + .nbArrange {
   display: none;
 }
-.win[data-class-pane="notebook"] .nbDesk .nbTools .nbArrange {
+.win .nbDesk[data-compact] .nbTools .nbArrange {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
@@ -320,29 +316,36 @@
   max-height: calc(100% - 83px);
   overflow: auto;
   position: absolute;
-  left: min(181px, calc(100% - 291px));
-  top: 73px;
+  left: clamp(8px, 153px, calc(100% - 290px));
+  top: 75px;
   z-index: 6;
-  border: 1px solid var(--stroke);
-  border-radius: 15px;
-  background: color-mix(in srgb, var(--sheet) 85%, transparent);
+  border-radius: 14px;
+  background: var(
+    --chrome-lens,
+    color-mix(in srgb, var(--sheet) 92%, transparent)
+  );
   backdrop-filter: blur(26px) saturate(155%);
-  box-shadow:
-    0 10px 35px #12182626,
-    var(--raised);
+  box-shadow: var(--chrome-float, 0 10px 35px #12182626, var(--raised));
 }
-.win[data-class-pane="notebook"] .nbDesk .nbArrange > select {
+.win .nbDesk[data-compact] .nbArrange > select {
   width: 100%;
   height: 28px;
   grid-column: span 2;
 }
-.win[data-class-pane="notebook"] .nbDesk .nbTools .nbArrange button {
+.win .nbDesk[data-compact] .nbTools .nbArrange button {
   justify-content: start;
   gap: 8px;
   padding-inline: 7px;
 }
-.win[data-class-pane="notebook"] .nbArrange button:after {
+.win .nbDesk[data-compact] .nbArrange button:after {
   content: attr(title);
+}
+.win
+  .nbDesk[data-compact]
+  .nbArrange
+  button:is(:hover, :focus-visible):enabled {
+  background: var(--chrome-selected, var(--tint));
+  color: var(--chrome-active, var(--blue));
 }
 .win[data-class-pane="notebook"] .nbDesk .nbPage {
   padding: 5px 8px 16px 0;
@@ -373,15 +376,15 @@
   font-size: 13px;
 }
 @container (width < 410px) {
-  .win[data-class-pane="notebook"] .nbDesk .nbTools > button:not(.nbRun) {
+  .win .nbDesk[data-compact] .nbTools > button:not(.nbRun) {
     padding-inline: 4px;
     font-size: 12px;
   }
-  .win[data-class-pane="notebook"] .nbDesk .nbTools > .nbRun {
+  .win .nbDesk[data-compact] .nbTools > .nbRun {
     padding-inline: 7px;
     font-size: 12px;
   }
-  .win[data-class-pane="notebook"] .nbDesk .nbTools {
+  .win .nbDesk[data-compact] .nbTools {
     padding-inline: 4px;
   }
 }

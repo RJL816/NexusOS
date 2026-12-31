@@ -1,0 +1,180 @@
+/* Learning Center keeps search available when its course list is tucked away. */
+.learnHub.railClosed .learnHeader {
+  padding-left: 94px;
+}
+.learnHub .learnHeader .learnRailButton {
+  width: 30px;
+  padding: 0;
+  color: var(--chrome-muted, var(--muted));
+  margin-right: 2px;
+}
+.learnHub .learnHeader .learnRailButton svg {
+  width: 18px;
+  height: 18px;
+}
+.learnHub .learnHeader .learnRailButton[aria-expanded="true"]:hover {
+  color: var(--blue);
+}
+.learnHub > .studyRailShield {
+  position: absolute;
+  inset: 41px 0 0;
+  z-index: 5;
+  background: rgb(12 18 30 / 13%);
+}
+.learnHub.small.navOpen > aside {
+  display: flex;
+  z-index: 6;
+  position: absolute;
+  inset: 43px auto 6px 6px;
+  width: min(266px, calc(100% - 45px));
+  max-width: unset;
+  padding: 9px;
+  background: var(
+    --chrome-lens,
+    color-mix(in srgb, var(--sheet) 89%, transparent)
+  );
+  backdrop-filter: blur(28px) saturate(148%);
+  border-radius: 17px;
+  border: 0;
+  box-shadow: var(--chrome-float, 0 6px 30px #12182621, 0 0 0 0.5px #1218261c);
+}
+.learnHub.small.navOpen .studyBack {
+  border-radius: 9px;
+  font-size: 13px;
+  color: var(--chrome-muted, var(--muted));
+  padding-inline: 12px;
+  margin-bottom: 3px;
+}
+/* Narrow split views share one strip for window controls, title and search. */
+.win[data-app="notebook"]:has(.learnHub.small) > .title {
+  position: absolute;
+  inset: 0 0 auto;
+  padding-inline: 13px;
+  height: 41px;
+  background: transparent;
+  border: 0;
+}
+.win[data-app="notebook"]:has(.learnHub.small) > .title > :is(.icon, b, small) {
+  display: none;
+}
+.win .learnHub.small .learnHeader {
+  padding-left: 86px;
+  height: 41px;
+}
+.learnHub.small .learnHeader :is(button, label, select) {
+  position: relative;
+  z-index: 3;
+}
+.learnHub.small .learnHeader .learnSearch kbd {
+  display: none;
+}
+.learnHub .learnFolders .learnNav,
+.learnHub > aside .learnNav {
+  text-align: left;
+}
+.learnHub .learnFolders .learnNav:focus-visible,
+.learnHub .studyFilters button:focus-visible,
+.learnHub .learnRow button:focus-visible,
+.nbDesk .nbTools button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.front .learnHub .learnNav.selected:focus-visible {
+  outline: 2px solid #fffd;
+  outline-offset: -3px;
+}
+.learnHub .learnScroll .learnRow:focus-within,
+.learnHub .learnScroll .learnRow:hover {
+  background: color-mix(in srgb, var(--blue) 5%, transparent);
+}
+.learnHub .learnScroll .learnRow .learnFile:hover:not(:disabled) {
+  background: transparent;
+}
+.learnHub .learnScroll .studyFilters > div {
+  overscroll-behavior-inline: contain;
+}
+.learnHub .learnScroll .studyFilters > div button {
+  scroll-margin-inline: 6px;
+  min-height: 25px;
+  border-radius: 7px;
+}
+.learnHub .learnScroll .learnActions button:not(:last-child):after {
+  content: "";
+  position: absolute;
+  right: -2px;
+  height: 13px;
+  border-right: 1px solid var(--chrome-line, var(--line));
+}
+@container (width < 765px) {
+  .learnHub .learnScroll .learnActions button:nth-child(2):after {
+    display: none;
+  }
+  .learnHub .learnScroll .learnActions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 2px;
+    margin: 8px 0 14px;
+  }
+  .learnHub .learnScroll {
+    padding-top: 12px;
+  }
+}
+@container (width < 550px) {
+  .learnHub.small .learnHeader {
+    gap: 2px;
+    padding-right: 10px;
+  }
+  .learnHub.small .learnHeader strong {
+    min-width: 40px;
+    margin-inline: 2px;
+  }
+  .win .content .learnHub.small .learnHeader .learnSearch {
+    width: min(117px, 31%);
+    padding-inline: 6px;
+  }
+  .win .content .learnHub.small .learnHeader .learnSearch input {
+    padding-inline: 2px;
+    min-width: 0;
+    flex: 1;
+  }
+}
+@container (width < 465px) {
+  .learnHub.small .learnHeader:has(select) strong {
+    display: none;
+  }
+  .win .content .learnHub.small .learnHeader select {
+    max-width: 42%;
+    flex-shrink: 1;
+    min-width: 54px;
+  }
+  .learnHub.small .learnHeader button[title="在文件中打开"] {
+    display: none;
+  }
+}
+
+/* Use restrained transitions in the window's own layer. */
+@media (prefers-reduced-motion: no-preference) {
+  .learnHub.small.navOpen > aside {
+    animation: learnRailReveal 160ms cubic-bezier(0.2, 0.75, 0.28, 1);
+  }
+  .learnHub .learnScroll .learnRow {
+    transition: background-color 115ms;
+  }
+  .lecPlayer .lecMore .lecMenu,
+  .nbDesk[data-compact] .nbTools .nbArrange,
+  .classPopover {
+    transform-origin: top;
+    animation: studyActionsIn 125ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+}
+@keyframes learnRailReveal {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+}
+@keyframes studyActionsIn {
+  from {
+    opacity: 0.2;
+    transform: translateY(-2px) scale(0.98);
+  }
+}

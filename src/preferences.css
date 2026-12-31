@@ -1,0 +1,290 @@
+.win[data-compact-sidebar] > .content {
+  position: relative;
+  isolation: isolate;
+}
+.win[data-compact-sidebar] .content > .split > .side {
+  position: absolute;
+  inset: 5px auto 5px 6px;
+  margin: 0;
+  max-height: calc(100% - 10px);
+  width: min(254px, 82%);
+  z-index: 16;
+  box-shadow: var(--chrome-float);
+  border-radius: 16px;
+  padding: 11px 9px;
+  background: var(--chrome-lens);
+  backdrop-filter: blur(28px) saturate(148%);
+  animation: columnEnter 0.16s var(--chrome-ease);
+}
+.win[data-compact-sidebar] .sideShade {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  background: #10111d22;
+}
+@keyframes columnEnter {
+  from {
+    transform: translateX(-8px);
+    opacity: 0.56;
+  }
+}
+.win[data-app="settings"]
+  .content
+  > .split.systemPreferences
+  > .side
+  + .prefPage.col {
+  background: var(--chrome-panel);
+  color: var(--chrome-text);
+  padding: 0;
+  gap: 0;
+}
+.win .settingsSide {
+  overflow: hidden auto;
+}
+.win .systemPreferences .searchPreference {
+  height: 30px;
+  gap: 6px;
+  padding: 0 8px;
+  margin: 0 2px 9px;
+  background: var(--chrome-field);
+  border-radius: 9px;
+  color: var(--muted);
+  flex: none;
+  box-shadow: inset 0 0 0 0.8px var(--chrome-line);
+}
+.win .systemPreferences .searchPreference:focus-within {
+  box-shadow: 0 0 0 2.5px var(--chrome-focus);
+  background: var(--chrome-fill);
+}
+.win .content .settingsSide .searchPreference input[type="text"],
+.win .content .settingsSide .searchPreference input[type="text"]:focus {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border: none;
+  outline: none;
+  min-width: 0;
+  width: 100%;
+  font-size: 13px;
+  color: var(--chrome-text);
+  height: 27px;
+}
+.searchPreference .btn {
+  height: 16px;
+  width: 16px;
+  border-radius: 50%;
+  padding: 0;
+  background: var(--chrome-hover);
+  box-shadow: none;
+}
+.searchPreference .btn svg {
+  width: 12px;
+}
+.win .settingsHits {
+  margin: 0 -4px;
+  padding: 0 4px 6px;
+}
+.settingsHits > button {
+  display: block;
+  text-align: left;
+  width: 100%;
+  border-radius: 8px;
+  font-size: 13px;
+  padding: 6px 9px;
+  line-height: 1.48;
+}
+.settingsHits button small {
+  display: block;
+  font-size: 11px;
+  color: inherit;
+  opacity: 0.74;
+}
+.settingsHits button[aria-selected="true"] {
+  background: var(--blue);
+  color: #fff;
+}
+.settingsHits .hint {
+  text-align: center;
+  padding: 25px 7px;
+  font-size: 13px;
+}
+.win .prefPage .preferenceBar {
+  height: var(--cap);
+  gap: 0;
+  flex: none;
+  padding: 0 15px;
+  font-size: 16px;
+  font-weight: 640;
+}
+.preferenceBar .btn {
+  position: relative;
+  z-index: 3;
+  width: 28px;
+  height: 29px;
+  box-shadow: none;
+  padding: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+}
+.preferenceBar .btn:hover:not(:disabled) {
+  background: var(--chrome-hover);
+}
+.preferenceBar .btn:disabled {
+  opacity: 0.28;
+}
+.preferenceBar .btn svg {
+  width: 17px;
+  stroke-width: 2.25;
+}
+.preferenceBar b {
+  font-weight: 640;
+  margin-left: 8px;
+}
+.win .prefPage .prefs {
+  padding: 7px clamp(15px, 3cqw, 31px) 30px;
+  overscroll-behavior: contain;
+  scroll-padding-block: 16px;
+}
+.win .prefPage .prefs > * {
+  max-width: 714px;
+  margin-inline: auto;
+}
+.win .prefPage .prefs > h2 {
+  display: none;
+}
+.win .prefPage .prefs .pref {
+  background: var(--chrome-fill);
+  font-size: 13.5px;
+  min-height: 41px;
+  row-gap: 8px;
+}
+.win .prefPage .prefs .line {
+  flex-wrap: nowrap;
+}
+.win .prefPage .prefs :is(.modelActions, .backupGroup .line) {
+  flex-wrap: wrap;
+}
+.win .prefPage .prefs h3,
+.win .prefPage .dockPrefHead b,
+.win .prefs .wallpaperHeader h5 {
+  font-weight: 630;
+  line-height: 1.45;
+  font-size: 13px;
+}
+.win .prefPage .prefs h3 {
+  margin-block: 22px 7px;
+}
+.win .prefPage .prefs h3:first-child {
+  margin-top: 2px;
+}
+.win .prefPage .dockPrefHead {
+  padding: 0;
+  min-height: 22px;
+  margin: 18px 0 6px;
+}
+.win .prefPage .wallpaperHeader {
+  margin-bottom: 10px;
+}
+.win .prefs .wallpaperHeader h5 {
+  margin: 0;
+}
+.win .prefPage .wallpaperHeader .btn,
+.win .prefPage .prefs .pref .btn:not(.primary) {
+  border-radius: 8px;
+  height: 27px;
+  padding: 0 10px;
+  background: var(--chrome-fill);
+  font-size: 12.5px;
+  box-shadow:
+    var(--chrome-rule),
+    0 1px 2px #1b203012;
+}
+.win .prefPage .prefs .wallpapers {
+  gap: 11px;
+  margin-bottom: 17px;
+}
+.win .prefPage .prefs .wallpic {
+  aspect-ratio: 1.58;
+  height: auto;
+  min-height: 0;
+  border-radius: 9px;
+}
+.win .prefPage .wallpapers button {
+  line-height: 1.5;
+  color: var(--muted);
+}
+.win .prefPage .wallpapers button[aria-pressed="true"] {
+  font-weight: 620;
+  color: var(--chrome-active);
+}
+.win .prefPage .prefs .backupGroup {
+  display: block;
+  padding: 14px;
+}
+.prefPage .backupGroup p {
+  margin: 0 0 13px;
+}
+.win .prefs :is(.aboutTips, .hint) {
+  font-size: 12.5px;
+  line-height: 1.62;
+  color: var(--muted);
+}
+.win .prefPage .osIdentity {
+  text-align: center;
+  margin: 2px auto 18px;
+}
+.win .prefPage .osIdentity img {
+  filter: drop-shadow(0 2px 3px #03112b1a);
+}
+.win .prefPage .osIdentity h2 {
+  margin: 8px 0 0;
+  font-size: 21px;
+}
+.win .prefs .shortcutPref {
+  width: 100%;
+  padding-inline: 15px;
+  text-align: left;
+}
+.win .prefs .shortcutPref:hover {
+  color: var(--chrome-active);
+}
+.win .prefs .shortcutPref :is(small, svg) {
+  font-size: 12px;
+  color: var(--muted);
+}
+.win .prefs [data-found] {
+  outline: 3px solid var(--chrome-focus);
+  outline-offset: 2px;
+  border-radius: 9px;
+}
+@container (width >=650px) {
+  .win[data-app="settings"][data-sidebar="hidden"] .preferenceBar {
+    padding-left: 144px;
+  }
+  .win[data-app="settings"] .content > .systemPreferences > .side {
+    padding-top: calc(var(--cap) + 1px);
+  }
+}
+@container (width < 650px) {
+  .win .prefPage .preferenceBar {
+    height: 40px;
+    font-size: 15px;
+    padding-inline: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .win .prefPage .prefs {
+    padding: 13px 15px 28px;
+  }
+  .win .prefPage .prefs .pref {
+    padding-inline: 11px;
+  }
+  .win .prefPage .prefs .wallpapers {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .win[data-compact-sidebar] .content > .split > .side {
+    animation: none;
+  }
+}

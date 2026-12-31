@@ -50,6 +50,7 @@ import {
   inDirectory,
 } from "./videoDirectory";
 import "./courseShelf.css";
+import { stepButtons } from "./studyNavigation";
 
 export function LoginButton({ onReturn }) {
   const [busy, wait] = useState(false);
@@ -261,7 +262,12 @@ export function CourseShelf({ w, start }) {
               <p>粘贴一集，读取分 P、合集或系列目录。</p>
             </div>
           </div>
-          <div className="shelfModes" role="group" aria-label="课程导入方式">
+          <div
+            className="shelfModes"
+            role="group"
+            aria-label="课程导入方式"
+            onKeyDown={(e) => stepButtons(e, "horizontal", { activate: true })}
+          >
             {[
               ["auto", "识别目录"],
               ["batch", "批量粘贴"],
@@ -272,6 +278,7 @@ export function CourseShelf({ w, start }) {
                 key={id}
                 disabled={loading}
                 aria-pressed={id === kind}
+                tabIndex={id === kind ? 0 : -1}
                 onClick={() => switchMode(id)}
               >
                 {label}

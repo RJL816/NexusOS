@@ -18,6 +18,11 @@ async function start(dir) {
     env: { ...process.env, NEXUS_TEST_DIR: profile, LOCALAPPDATA: profile },
   });
   const page = await app.firstWindow();
+  const actual = await app.evaluate(({ app }) => app.getPath("userData"));
+  if (actual.toLowerCase() !== profile.toLowerCase()) {
+    await app.close();
+    throw Error("Expected a disposable upgrade profile");
+  }
   await app.evaluate(({ BrowserWindow }) => {
     const w = BrowserWindow.getAllWindows()[0];
     w.setOpacity(0);
@@ -29,15 +34,33 @@ async function start(dir) {
 (async () => {
   const { app, page } = await start(process.argv[2] || ".tests/v190-client");
   const state = () => page.evaluate(() => window.desktop("update:state"));
+  let checkDock = false;
   try {
     const prev = (await state()).currentVersion;
     assert.notEqual(prev, version);
+    if (process.argv.includes("--cached")) {
+      assert.match(prev, /^\d+\.\d+\.\d+$/);
+      const file = path.resolve("release", "NexusOS-Setup-" + prev + ".exe");
+      const cache = path.join(profile, "nexus-os-updater");
+      fs.mkdirSync(cache, { recursive: true });
+      fs.copyFileSync(file, path.join(cache, "installer.exe"));
+      fs.copyFileSync(file + ".blockmap", path.join(cache, "current.blockmap"));
+      console.log("Using previous installer cache", prev);
+    }
     await page
       .locator('.dock [aria-label="实验对比"],.dock [aria-label="科研项目"]')
       .click();
     await page.getByRole("button", { name: "研究笔记", exact: true }).click();
     await page.locator(".study textarea").first().fill("验证升级保留旧版项目");
     await page.locator('.dock [aria-label="设置"]').click();
+    const magnify = page.locator(
+      '.front .dockPreferences [aria-label="放大图标"]',
+    );
+    if (await magnify.count()) {
+      await magnify.click();
+      assert.equal(await magnify.getAttribute("aria-pressed"), "false");
+      checkDock = true;
+    }
     await page
       .locator(".front .side")
       .getByText("关于", { exact: true })
@@ -93,7 +116,17 @@ async function start(dir) {
       await next.page.locator(".study textarea").first().inputValue(),
       "验证升级保留旧版项目",
     );
-    console.log("PASS new version reads prior profile", profile);
+    if (checkDock) {
+      await next.page.locator('.dock [aria-label="设置"]').click();
+      await next.page
+        .locator(
+          '.front .dockPreferences [aria-label="放大图标"][aria-pressed="false"]',
+        )
+        .waitFor();
+    }
+    console.log("PASS new version reads prior profile and preferences", {
+      checkDock,
+    });
   } finally {
     await next.app.close();
   }

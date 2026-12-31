@@ -235,8 +235,36 @@ function create(updates) {
     });
   });
   wc.on("did-attach-webview", (_, guest) => {
+    // A native click between guest views does not focus or blur the host.
+    // Forward only the sender's identity; the page still owns its input.
+    guest.on("before-mouse-event", (_, input) => {
+      if (input.type === "mouseDown" && !fullPlayer && !wc.isDestroyed())
+        wc.send("screen-command", "guest-activate", guest.id);
+    });
     guest.on("before-input-event", (event, input) => {
       if (!players.has(guest) && input.key === "F11") playerKey(event, input);
+      if (
+        !fullPlayer &&
+        input.type === "keyDown" &&
+        input.control &&
+        !input.shift &&
+        !input.alt &&
+        !input.meta &&
+        !input.isComposing &&
+        (input.code === "KeyL" || input.code === "KeyF") &&
+        !players.has(guest) &&
+        guest.session === session.fromPartition("persist:nexus-browser") &&
+        !wc.isDestroyed()
+      ) {
+        event.preventDefault();
+        if (!input.isAutoRepeat)
+          wc.send(
+            "screen-command",
+            input.code === "KeyL" ? "browser-address" : "browser-find",
+            guest.id,
+          );
+        return;
+      }
       if (
         !fullPlayer &&
         input.type === "keyDown" &&
@@ -260,7 +288,7 @@ function create(updates) {
         !input.isComposing &&
         !wc.isDestroyed()
       )
-        wc.send("screen-command", "escape");
+        wc.send("screen-command", "escape", guest.id);
     });
     if (guest.session === session.fromPartition("persist:nexus-paper")) {
       guest.setWindowOpenHandler(() => ({ action: "deny" }));

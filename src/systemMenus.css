@@ -1,0 +1,307 @@
+/* Continuous pointer tracking needs a full-height hit area including the strip above the labels. */
+.desktop header.systemBar {
+  height: 32px;
+  padding: 0 10px 0 11px;
+  gap: 0;
+  align-items: center;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 510;
+  background: linear-gradient(#0d152a28, #0d152a13);
+  box-shadow: inset 0 -1px #ffffff0d;
+  backdrop-filter: blur(19px) saturate(146%);
+  text-shadow: 0 1px 3px #0006;
+}
+.systemMenus {
+  display: flex;
+  flex: none;
+  height: 100%;
+  align-items: center;
+}
+header.systemBar .systemMenus button {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 11px;
+  line-height: 1;
+  flex: none;
+  gap: 9px;
+  background: transparent;
+  color: inherit;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+  font-size: 13.5px;
+  font-weight: inherit;
+  outline: none;
+}
+header.systemBar .systemMenus .appTitle,
+header.systemBar .systemMenus .logo {
+  font-weight: 685;
+}
+header.systemBar .systemMenus .logo {
+  padding: 0 10px;
+}
+.systemBar .logo svg {
+  width: 19px;
+  height: 19px;
+}
+.systemMenus button:before {
+  content: "";
+  position: absolute;
+  inset: 3px 0;
+  border-radius: 7px;
+  z-index: -1;
+}
+.systemMenus button:focus-visible:before {
+  box-shadow: 0 0 0 2px #fffd;
+}
+.systemMenus:not(:has([aria-expanded="true"])) button:hover:before {
+  background: #ffffff23;
+}
+.systemMenus button[aria-expanded="true"]:before {
+  background: #fff4;
+  box-shadow: inset 0 0.75px #ffffff3b;
+}
+.systemBar > :is(.btn, .controlToggle, .status) {
+  flex: none;
+  white-space: nowrap;
+  border-radius: 7px;
+  padding: 0 9px;
+  height: 26px;
+}
+.systemBar > .btn {
+  min-width: 33px;
+}
+.systemBar .status,
+.systemBar .status b {
+  font-variant-numeric: tabular-nums;
+  font-weight: 535;
+  font-size: 13px;
+}
+.systemBar .status b {
+  margin-left: 5px;
+}
+.systemBar > .btn svg {
+  width: 16.5px;
+  height: 16.5px;
+  stroke-width: 2.1;
+}
+.systemBar > button:is(:focus-visible, :active, [aria-expanded="true"]) {
+  background-color: #fff4;
+  outline: none;
+}
+@media (max-width: 1080px) {
+  header.systemBar .systemMenus button {
+    padding-inline: 8px;
+  }
+  .systemBar > :is(.btn, .controlToggle, .status) {
+    min-width: 26px;
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 880px) {
+  .desktop header.systemBar {
+    padding-inline: 6px;
+  }
+  header.systemBar .systemMenus button {
+    padding-inline: 7px;
+    font-size: 13px;
+  }
+  .systemBar > .status {
+    max-width: 49px;
+    font-size: 0;
+  }
+  .systemBar .status b {
+    margin: 0;
+  }
+  .systemBar > .btn[title^="网络"],
+  .systemBar > .btn[title="离线"] {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  header.systemBar .systemMenus button {
+    padding-inline: 6px;
+    font-size: 12.5px;
+  }
+  header.systemBar .systemMenus .logo {
+    padding: 0 6px;
+  }
+  .systemBar > .btn[title="窗口总览"],
+  .systemBar .spaceStatus {
+    display: none;
+  }
+}
+.shield .menu.surface.shellRows:not(.dockActions) {
+  border: 0;
+  padding: 5px;
+  border-radius: 14px;
+  background: var(--chrome-lens);
+  backdrop-filter: blur(34px) saturate(162%);
+  box-shadow: var(--chrome-float);
+  color: var(--chrome-text);
+  min-width: 0;
+  max-width: calc(100% - 16px);
+  width: var(--system-width, 244px);
+  overscroll-behavior: contain;
+  animation: menuAppear 0.105s ease-out;
+}
+@keyframes menuAppear {
+  from {
+    opacity: 0.38;
+  }
+}
+.shield .shellRows.barMenu:not(.dockActions) {
+  --system-width: 276px;
+}
+.shield
+  .shellRows.barMenu:is(
+    [data-section="文件"],
+    [data-section="窗口"],
+    [data-section="帮助"]
+  ) {
+  --system-width: 310px;
+}
+.shield .shellRows.barMenu[data-section="app"] {
+  --system-width: 282px;
+}
+.shield .shellRows.contextMenu[data-section="file"] {
+  --system-width: 240px;
+}
+.shield .shellRows:not(.dockActions) > button {
+  border-radius: 7px;
+  height: 29px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  font-weight: 460;
+  font-size: 13.5px;
+  gap: 8px;
+  padding: 0 10px 0 7px;
+  outline: none;
+  box-shadow: none;
+  transition: none;
+}
+.shield .shellRows:not(.dockActions) > button .menuMark {
+  width: 16px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  opacity: 0.85;
+}
+.shellRows .miniMark {
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.shellRows .choiceName {
+  flex: 1;
+}
+.shellRows .choiceName small {
+  font: inherit;
+  margin-right: 10px;
+  color: inherit;
+  opacity: 0.68;
+}
+.shield .shellRows:not(.dockActions) .menuKey,
+.shield .shellRows .choiceDetail {
+  flex: none;
+  white-space: nowrap;
+  letter-spacing: 0.015em;
+  max-width: 49%;
+  text-align: right;
+  color: var(--muted);
+  opacity: 1;
+  font:
+    500 12px/1.4 "Segoe UI",
+    sans-serif;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  padding: 0;
+}
+.shield .shellRows:not(.dockActions) button:disabled {
+  background: transparent;
+  pointer-events: none;
+  opacity: 0.43;
+  color: inherit;
+}
+.shield .shellRows:not(.dockActions) button[aria-expanded="true"] {
+  background-color: var(--chrome-hover);
+}
+.shield .shellRows:not(.dockActions) button:is(:hover, :focus-visible),
+.shield .shellRows:not(.dockActions) button[aria-expanded="true"]:hover {
+  background: #087bf2;
+  color: white;
+}
+.shield
+  .shellRows:not(.dockActions)
+  button:is(:hover, :focus-visible)
+  :is(kbd, small, .menuMark) {
+  color: inherit;
+  opacity: 1;
+}
+.shield .shellRows:not(.dockActions) button:active {
+  background: #0068de;
+}
+.shield .shellRows:not(.dockActions) .dockMenuLine {
+  height: 1px;
+  margin: 5px 10px 5px 31px;
+  background: var(--chrome-line);
+}
+.shield .shellRows.recentBranch > button {
+  height: 44px;
+  gap: 11px;
+}
+.shield .shellRows.recentBranch small {
+  display: block;
+  line-height: 16px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.shield .shellRows .menuSearch {
+  height: 30px;
+  margin: 3px 4px 8px;
+  gap: 6px;
+  padding: 0 8px;
+  border-radius: 8px;
+  box-shadow: var(--chrome-rule);
+  color: var(--muted);
+  background: var(--chrome-field);
+}
+.shield .shellRows .menuSearch:focus-within {
+  background: var(--chrome-fill);
+  box-shadow: 0 0 0 2.5px var(--chrome-focus);
+}
+.shield .shellRows .menuSearch input {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  outline: none;
+  width: 100%;
+  color: var(--ink);
+  font-size: 13px;
+}
+.shield .shellRows .emptyMenu {
+  color: var(--muted);
+  padding: 9px 12px 12px;
+}
+.shield .shellRows.helpCommands .menuMark {
+  display: none;
+}
+.shield .shellRows.helpCommands .dockMenuLine {
+  margin-left: 8px;
+}
+.shield .shellRows.helpCommands > button {
+  padding-left: 10px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .desktop .shield .menu.surface.shellRows:not(.dockActions) {
+    animation: none;
+  }
+}

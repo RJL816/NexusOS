@@ -1,3 +1,4 @@
+import { focusStep, plainStudyKey, stepButtons } from "./studyNavigation";
 import { startShare } from "./ShareSheet";
 import {
   useBookRuntime,
@@ -11,7 +12,7 @@ import {
 } from "./pythonSessions";
 import { PythonStatus } from "./PythonPanel";
 import { RecordMetric } from "./RecordMetric";
-import React, { useState, useEffect, useRef, memo, useCallback } from "react";
+import { useState, useEffect, useRef, memo, useCallback } from "react";
 import {
   Columns2,
   FileSpreadsheet,
@@ -376,7 +377,7 @@ const Cell = memo(function Cell({
   );
 });
 
-export function Notebook({ book }) {
+export function Notebook({ book, compact, returnSection }) {
   const id = book.id;
   const runtime = useBookRuntime(id);
   const sessions = usePythonSessions();
@@ -385,6 +386,34 @@ export function Notebook({ book }) {
   const [arrangeOpen, setArrange] = useState(false);
   const arrangeButton = useRef(null),
     arrangePanel = useRef(null);
+  function openActions(last = false) {
+    setArrange(true);
+    requestAnimationFrame(() => {
+      if (active() === "notebook" && !S.dialog && !S.overlay)
+        focusStep(arrangePanel.current, last ? "End" : "Home");
+    });
+  }
+  function toolKeys(e) {
+    if (!plainStudyKey(e)) return;
+    if (
+      e.target === arrangeButton.current &&
+      ["ArrowDown", "ArrowUp"].includes(e.key)
+    ) {
+      e.preventDefault();
+      e.stopPropagation();
+      openActions(e.key === "ArrowUp");
+      return;
+    }
+    if (compact && arrangePanel.current?.contains(e.target))
+      stepButtons(e, "both", { root: arrangePanel.current });
+    else
+      stepButtons(e, "horizontal", {
+        selector: compact ? ":scope > button:enabled" : "button:enabled",
+      });
+  }
+  useEffect(() => {
+    if (!compact) setArrange(false);
+  }, [compact]);
   useEffect(() => {
     if (!arrangeOpen) return;
     const outside = (e) => {
@@ -399,6 +428,7 @@ export function Notebook({ book }) {
         e.key !== "Escape" ||
         S.dialog ||
         S.overlay ||
+        e.isComposing ||
         active() !== "notebook" ||
         !arrangeButton.current?.getClientRects().length
       )
@@ -592,6 +622,8 @@ export function Notebook({ book }) {
         }
         runtime.running = c.id;
         notifySessions();
+        const viewport = mode === "stay" ? scroll.current : null;
+        const top = viewport?.scrollTop;
         const result = await call("run", {
           code: c.source,
           track: projectLink?.type === "research",
@@ -617,6 +649,44 @@ export function Notebook({ book }) {
               ?.scrollIntoView({ block: "nearest" }),
           );
           return;
+        }
+        // Ctrl+Enter keeps this cell selected. In a short classroom pane
+        // a successful result may otherwise appear entirely below the fold.
+        // Scroll only this notebook, and only if the user stayed put.
+        if (
+          viewport &&
+          result.outputs.length &&
+          live.source === c.source &&
+          canFollow()
+        ) {
+          requestAnimationFrame(() => {
+            if (
+              !canFollow() ||
+              scroll.current !== viewport ||
+              Math.abs(viewport.scrollTop - top) > 1 ||
+              item(id)?.cells.find((cell) => cell.id === c.id)?.source !==
+                c.source
+            )
+              return;
+            const cell = viewport.querySelector(".nbCell.current");
+            const out = cell?.querySelector(".nbOut");
+            if (!out || cell.dataset.cellId !== c.id) return;
+            const pane = viewport.getBoundingClientRect();
+            const resultBox = out.getBoundingClientRect();
+            if (
+              cell.getBoundingClientRect().top >= pane.bottom ||
+              resultBox.top <= pane.top
+            )
+              return;
+            // For a tall table, keep its header and the start of the result
+            // visible instead of jumping to the bottom of the output.
+            const wanted = Math.min(
+              resultBox.height,
+              Math.max(60, pane.height - 48),
+            );
+            const delta = resultBox.top + wanted + 6 - pane.bottom;
+            if (delta > 1) viewport.scrollTop += Math.ceil(delta);
+          });
         }
       }
       if (isAll) {
@@ -774,13 +844,13 @@ export function Notebook({ book }) {
     });
   }
   return (
-    <div className="nbDesk">
+    <div className="nbDesk" data-compact={compact || undefined}>
       <div className="nbTop">
         <button
           title="返回学习中心"
           onClick={() =>
             show("notebook", "", {
-              section: studyCourse(book.parent),
+              section: returnSection ?? studyCourse(book.parent),
             })
           }
         >
@@ -855,7 +925,12 @@ export function Notebook({ book }) {
           <Download />
         </button>
       </div>
-      <div className="nbTools">
+      <div
+        className="nbTools"
+        role="group"
+        aria-label="笔记本工具"
+        onKeyDown={toolKeys}
+      >
         <button
           className="nbRun"
           title={running ? "停止运行并清空变量" : "运行单元 (Shift + Enter)"}
@@ -893,12 +968,16 @@ export function Notebook({ book }) {
           代码
         </button>
         <button
+          aria-label="插入 Markdown 单元"
           title="插入 Markdown 单元"
           disabled={!!running}
           onClick={() => insert("markdown")}
         >
           <Plus />
-          Markdown
+          <span className="nbMdLabel">Markdown</span>
+          <span className="nbMdShort" aria-hidden="true">
+            MD
+          </span>
         </button>
         <i />
         <button
@@ -906,18 +985,28 @@ export function Notebook({ book }) {
           ref={arrangeButton}
           title="单元操作"
           aria-label="单元操作"
+          aria-controls="notebook-cell-actions"
+          aria-haspopup="dialog"
           aria-expanded={arrangeOpen}
-          onClick={() => setArrange((v) => !v)}
+          onClick={(e) => {
+            if (arrangeOpen) setArrange(false);
+            else if (e.detail) setArrange(true);
+            else openActions();
+          }}
         >
           <Ellipsis />
         </button>
         <div
           className="nbArrange"
+          id="notebook-cell-actions"
           ref={arrangePanel}
-          role="group"
+          role={compact ? "dialog" : "group"}
           aria-label="单元编辑"
           onClick={(e) => {
-            if (arrangeOpen && e.target.closest("button")) setArrange(false);
+            if (!arrangeOpen || !e.target.closest("button")) return;
+            setArrange(false);
+            if (!e.detail && !S.dialog)
+              arrangeButton.current?.focus({ preventScroll: true });
           }}
         >
           <select

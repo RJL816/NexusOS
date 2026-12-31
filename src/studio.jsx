@@ -1,6 +1,16 @@
 import { useState, useRef, useEffect } from "react";
-import { S, uid, item, create, patch, toast, list, show } from "./model";
-import { B, Empty, SelectDoc, Actions } from "./ui";
+import {
+  S,
+  uid,
+  item,
+  create,
+  patch,
+  toast,
+  list,
+  show,
+  config,
+} from "./model";
+import { B, I, SelectDoc, Actions } from "./ui";
 import { generate } from "./work";
 import { summary } from "./runSummary";
 const escape = (t) =>
@@ -85,30 +95,196 @@ function audit(code) {
 }
 export function Studio({ w, i }) {
   return (
-    <div className="col full">
-      <div className="bar">
-        <SelectDoc w={w} />
-        <div className="flex" />
-        {i && <Actions i={i} />}
+    <div className="col full studioWorkspace">
+      {i ? <Editor key={i.id} i={i} w={w} /> : <WorkspaceStart w={w} />}
+    </div>
+  );
+}
+
+function WorkspaceStart({ w }) {
+  const samples = list("research").filter((s) => s.runs?.length);
+  function start(index) {
+    if (index === 3 && !samples.length) return show("research");
+    create("studio", "", {
+      name: index === 3 ? samples[0].name + " · 对比图" : templates[index],
+      code: index === 3 ? chart(samples[0]) : template(templates[index], index),
+    });
+  }
+  return (
+    <>
+      <div className="bar studioBar">
+        {list("studio").length ? (
+          <SelectDoc w={w} />
+        ) : (
+          <strong>编程工坊</strong>
+        )}
       </div>
-      {i ? (
-        <Editor key={i.id} i={i} />
-      ) : (
-        <Empty
-          id="studio"
-          action={
-            <B c="primary" fn={() => create("studio")}>
+      <div className="flex scroll studioWelcome">
+        <div>
+          <div className="line">
+            <h2 className="flex">网页项目</h2>
+            <B n="Plus" c="primary" fn={() => create("studio")}>
               创建网页项目
             </B>
-          }
-        >
-          从一个需求生成网页
-        </Empty>
+          </div>
+          <h3>从本地模板开始</h3>
+          <div className="starterList">
+            {templates.map((label, k) => (
+              <button key={label} type="button" onClick={() => start(k)}>
+                <I n={["Plus", "Timer", "CheckCheck", "Gauge"][k]} size={22} />
+                <span>{label}</span>
+                <small className="ell">
+                  {
+                    [
+                      "练习事件与状态",
+                      "25 分钟倒计时",
+                      "添加和完成任务",
+                      samples[0]?.name || "前往科研项目添加数据",
+                    ][k]
+                  }
+                </small>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function StudioDivider() {
+  const saved = Number.isFinite(S.cfg.studioSplit)
+    ? Math.max(30, Math.min(70, S.cfg.studioSplit))
+    : 50;
+  const [width, resize] = useState(saved);
+  const drag = useRef(null);
+  function change(el, value, persist = false) {
+    const pct = Math.max(30, Math.min(70, Math.round(value)));
+    el.parentElement.style.setProperty("--editor-share", pct + "%");
+    resize(pct);
+    if (persist && pct !== saved) config({ studioSplit: pct });
+  }
+  function cancel(el, commit = false) {
+    const gesture = drag.current;
+    if (!gesture) return;
+    drag.current = null;
+    delete el.dataset.drag;
+    if (el.hasPointerCapture(gesture.pointer))
+      el.releasePointerCapture(gesture.pointer);
+    change(el, commit ? gesture.percent : saved, commit);
+  }
+  return (
+    <div
+      className="studioGrip"
+      role="separator"
+      tabIndex={0}
+      title="拖动调整比例，双击恢复等分"
+      aria-label="调整代码和预览比例"
+      aria-valuemin={30}
+      aria-valuemax={70}
+      aria-valuenow={width}
+      aria-orientation="vertical"
+      onDoubleClick={(e) => change(e.currentTarget, 50, true)}
+      onKeyDown={(e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === "Escape" && drag.current) cancel(e.currentTarget);
+        else {
+          const step = e.shiftKey ? 10 : 2;
+          const value = {
+            ArrowLeft: width - step,
+            ArrowRight: width + step,
+            Home: 30,
+            End: 70,
+            Enter: 50,
+          }[e.key];
+          if (!Number.isFinite(value) || drag.current) return;
+          change(e.currentTarget, value, true);
+        }
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+      onPointerDown={(e) => {
+        if (e.button || !e.isPrimary || drag.current) return;
+        const el = e.currentTarget;
+        el.focus({ preventScroll: true });
+        el.setPointerCapture(e.pointerId);
+        el.dataset.drag = "";
+        drag.current = {
+          pointer: e.pointerId,
+          width: el.parentElement.offsetWidth,
+          x: e.clientX,
+          pct: width,
+          percent: width,
+        };
+      }}
+      onPointerMove={(e) => {
+        const gesture = drag.current;
+        if (gesture?.pointer !== e.pointerId) return;
+        gesture.percent =
+          gesture.pct + ((e.clientX - gesture.x) * 100) / gesture.width;
+        change(e.currentTarget, gesture.percent);
+      }}
+      onPointerUp={(e) => {
+        if (e.pointerId === drag.current?.pointer)
+          cancel(e.currentTarget, true);
+      }}
+      onLostPointerCapture={(e) => cancel(e.currentTarget)}
+      onBlur={(e) => cancel(e.currentTarget)}
+      onPointerCancel={(e) => cancel(e.currentTarget)}
+    />
+  );
+}
+
+function PageChecks({ checks }) {
+  const [open, toggle] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e) => {
+      if (!ref.current?.contains(e.target)) toggle(false);
+    };
+    document.addEventListener("pointerdown", outside, true);
+    return () => document.removeEventListener("pointerdown", outside, true);
+  }, [open]);
+  return (
+    <div
+      ref={ref}
+      className="studioChecks"
+      onKeyDown={(e) => {
+        if (!open || e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        toggle(false);
+      }}
+      onBlur={(e) => {
+        if (!ref.current?.contains(e.relatedTarget)) toggle(false);
+      }}
+    >
+      <button
+        className="line"
+        type="button"
+        aria-expanded={open}
+        onClick={() => toggle(!open)}
+      >
+        <I n={checks.every(([ok]) => ok) ? "CheckCheck" : "Info"} size={14} />{" "}
+        页面检查 {checks.filter(([ok]) => ok).length} / {checks.length}
+      </button>
+      {open && (
+        <div className="tests">
+          {checks.map(([ok, label]) => (
+            <div className="line" key={label}>
+              <I n={ok ? "Check" : "X"} size={14} />
+              {label}
+              <small>{ok ? "通过" : "待检查"}</small>
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );
 }
-function Editor({ i }) {
+
+function Editor({ w, i }) {
   const [prompt, set] = useState(""),
     [mode, choose] = useState(-1),
     [project, select] = useState(""),
@@ -117,13 +293,27 @@ function Editor({ i }) {
     [preview, run] = useState(null),
     [status, report] = useState(""),
     ref = useRef(),
+    editor = useRef(),
     code = i.code || "";
   const studies = list("research").filter((s) => s.runs?.length);
   const data = studies.find((s) => s.id === project) || studies[0];
   const selected = mode < 0 ? matchTemplate(prompt) : mode;
   const offline = !S.cfg.embed;
+  const layout = pane === "split" && w.w < 720 ? "preview" : pane;
+  function switchPane(next) {
+    toggle(next);
+    if (next === "source")
+      requestAnimationFrame(() =>
+        editor.current?.focus({ preventScroll: true }),
+      );
+  }
+  function snapshot() {
+    if (i.history?.[0]?.code !== code) version(code);
+    toast("已保存版本");
+  }
   function version(next) {
     const old = item(i.id);
+    if (!old) return;
     patch(i.id, {
       code: next,
       history: old.code
@@ -199,12 +389,13 @@ function Editor({ i }) {
     return () => window.removeEventListener("message", recv);
   }, [preview]);
   function launch() {
-    let id = uid();
-    toggle("preview");
+    const id = uid();
+    toggle("split");
     report("运行中");
     run({
       id,
       code,
+      checks: audit(code),
       src:
         policy +
         '<script>function nexusReport(msg){parent.postMessage({id:"' +
@@ -215,6 +406,32 @@ function Editor({ i }) {
   }
   return (
     <>
+      <div className="bar studioBar">
+        <SelectDoc w={w} />
+        <div className="flex" />
+        <div className="studioSwitch" role="group" aria-label="工作区视图">
+          {[
+            ["source", "代码"],
+            ["split", "并排"],
+            ["preview", "预览"],
+          ]
+            .filter(([key]) => key !== "split" || w.w >= 720)
+            .map(([key, label]) => (
+              <button
+                type="button"
+                key={key}
+                className={layout === key ? "sel" : ""}
+                disabled={key !== "source" && !preview}
+                aria-pressed={layout === key}
+                onClick={() => switchPane(key)}
+              >
+                {label}
+              </button>
+            ))}
+        </div>
+        <div className="flex" />
+        <Actions i={i} />
+      </div>
       <div className="bar studioPrompt">
         {offline && (
           <select
@@ -223,7 +440,9 @@ function Editor({ i }) {
             onChange={(e) => choose(+e.target.value)}
           >
             <option value={-1}>
-              {selected < 0 ? "选择模板" : "匹配 · " + templates[selected]}
+              {selected < 0
+                ? "选择模板"
+                : (w.w < 580 ? "" : "匹配 · ") + templates[selected]}
             </option>
             {templates.map((t, k) => (
               <option value={k} key={t}>
@@ -235,14 +454,21 @@ function Editor({ i }) {
         <input
           className="flex"
           placeholder={
-            S.cfg.embed ? "描述你想生成或修改的网页…" : "输入标题或模板关键词"
+            w.w < 580
+              ? S.cfg.embed
+                ? "描述网页…"
+                : "标题或关键词"
+              : S.cfg.embed
+                ? "描述你想生成或修改的网页…"
+                : "输入标题或模板关键词"
           }
+          aria-label="网页需求"
           value={prompt}
           onChange={(e) => set(e.target.value)}
         />
         <B
-          n="Sparkles"
-          c="primary"
+          n={offline ? "LayoutGrid" : "Sparkles"}
+          c="studioBuild"
           disabled={
             busy || (offline && (selected < 0 || (selected === 3 && !data)))
           }
@@ -250,18 +476,26 @@ function Editor({ i }) {
         >
           {busy ? "生成中…" : S.cfg.embed ? "生成代码" : "使用模板"}
         </B>
-        <B n="Play" disabled={!code} fn={launch}>
+        <B
+          n="Play"
+          c="studioRun primary"
+          aria-keyshortcuts="Control+Enter"
+          disabled={!code.trim()}
+          fn={launch}
+        >
           运行
         </B>
-        <B
-          n="Square"
-          t="停止"
-          fn={() => {
-            run(null);
-            toggle("source");
-            report("");
-          }}
-        />
+        {preview && (
+          <B
+            n="Square"
+            t="停止"
+            fn={() => {
+              run(null);
+              toggle("source");
+              report("");
+            }}
+          />
+        )}
       </div>
       {offline && selected === 3 && (
         <div className="line studioHint">
@@ -292,55 +526,79 @@ function Editor({ i }) {
           <B fn={() => show("settings", "", { page: 1 })}>配置模型</B>
         </div>
       )}
-      <div className="studioSwitch">
-        <B c={pane === "source" ? "sel" : ""} fn={() => toggle("source")}>
-          代码
-        </B>
-        <B
-          c={pane === "preview" ? "sel" : ""}
-          disabled={!preview}
-          fn={() => toggle("preview")}
-        >
-          预览
-        </B>
-      </div>
-      <div className={"split flex studioBody " + pane}>
+      <div
+        className={"split flex studioBody mode-" + layout}
+        style={{
+          "--editor-share":
+            (Number.isFinite(S.cfg.studioSplit)
+              ? Math.max(30, Math.min(70, S.cfg.studioSplit))
+              : 50) + "%",
+        }}
+      >
         <div className="col code flex">
-          <div className="bar">
-            index.html
-            <div className="flex" />
+          <div className="bar studioCodeBar">
+            <span className="flex ell">index.html</span>
             <B
               n="Save"
               t="保存版本"
-              fn={() => {
-                version(code);
-                toast("已保存版本");
-              }}
+              title="保存版本 (Ctrl + S)"
+              disabled={!code.trim()}
+              fn={snapshot}
             />
             <select
               value=""
-              onChange={(e) => version(i.history[+e.target.value].code)}
+              aria-label="历史版本"
+              title="打开历史版本，当前代码会自动保留"
+              disabled={!i.history?.length}
+              onChange={(e) => {
+                version(i.history[+e.target.value].code);
+                toast("已恢复该版本");
+                editor.current?.focus({ preventScroll: true });
+              }}
             >
               <option disabled value="">
                 历史版本
+                {(i.history?.length || 0) > 0
+                  ? " (" + i.history.length + ")"
+                  : ""}
               </option>
               {i.history?.map((h, k) => (
                 <option key={k} value={k}>
-                  {h.date}
+                  {h.date} · {h.code.length} 字符
                 </option>
               ))}
             </select>
           </div>
           <textarea
             spellCheck={false}
+            ref={editor}
             value={code}
             className="flex"
+            aria-label="网页代码"
+            aria-keyshortcuts="Control+Enter Control+S"
             placeholder="输入 HTML、CSS 和 JavaScript…"
             onChange={(e) => patch(i.id, { code: e.target.value })}
+            onKeyDown={(e) => {
+              if (
+                !e.ctrlKey ||
+                e.shiftKey ||
+                e.metaKey ||
+                e.altKey ||
+                e.nativeEvent.isComposing
+              )
+                return;
+              if (e.key !== "Enter" && e.code !== "KeyS") return;
+              e.preventDefault();
+              e.stopPropagation();
+              if (e.repeat || !code.trim()) return;
+              if (e.key === "Enter") launch();
+              else snapshot();
+            }}
           />
         </div>
+        {layout === "split" && <StudioDivider />}
         <div className="col flex studioPreview">
-          {preview ? (
+          {preview && (
             <iframe
               key={preview.id}
               ref={ref}
@@ -349,24 +607,21 @@ function Editor({ i }) {
               className="flex"
               srcDoc={preview.src}
             />
-          ) : (
-            <Empty id="studio">运行后在此预览</Empty>
-          )}
-          {preview && (
-            <div className="tests">
-              {audit(preview.code).map(([ok, t]) => (
-                <small key={t} style={{ color: ok ? "#138f7a" : "#ec6645" }}>
-                  {ok ? "✓" : "×"} {t}　
-                </small>
-              ))}
-            </div>
           )}
         </div>
       </div>
-      <small className="foot">
-        {status || "单文件网页 · 可在设置中启用模型生成"}　
-        {preview && preview.code !== code ? "源码已更改，请重新运行" : ""}
-      </small>
+      <div className="foot studioStatus">
+        <span className="flex ell" role="status" title={status}>
+          {preview && preview.code !== code
+            ? "代码已修改，重新运行更新预览"
+            : status || "Ctrl + Enter 运行　Ctrl + S 保存版本"}
+        </span>
+        {preview ? (
+          <PageChecks key={preview.id} checks={preview.checks} />
+        ) : (
+          <span>{code.length} 字符</span>
+        )}
+      </div>
     </>
   );
 }

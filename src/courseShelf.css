@@ -32,19 +32,26 @@
 }
 .lecHome .shelfModes {
   display: flex;
-  background: var(--hover);
-  border-radius: 12px;
+  background: var(--chrome-hover, var(--hover));
+  border-radius: 10px;
   gap: 3px;
   padding: 3px;
 }
 .lecHome .shelfModes button {
   flex: 1;
   font-size: 13px;
+  color: var(--chrome-muted, var(--muted));
+  border-radius: 8px;
 }
 .lecHome .shelfModes [aria-pressed="true"] {
-  background: var(--bg);
+  color: var(--chrome-text, var(--ink));
+  background: var(--chrome-fill, var(--bg));
   font-weight: 550;
   box-shadow: var(--raised);
+}
+.lecHome .shelfModes button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
 }
 .lecHome .lecCatalog textarea.batchLinks {
   width: 100%;

@@ -8,7 +8,12 @@ const http = require("node:http");
 const { once } = require("node:events");
 
 const workspace = path.resolve(__dirname, "..");
-const profile = path.join(workspace, ".tests", "session-" + Date.now());
+const profile = path.join(
+  workspace,
+  ".tests",
+  "session-" + Date.now() + "-" + process.pid,
+);
+const production = process.argv.includes("--packaged");
 const partition = "persist:nexus-browser";
 const browser = '[data-app="browser"] webview';
 const player = '[data-app="lecture"] .lecSurface webview';
@@ -31,13 +36,30 @@ const server = http.createServer((req, res) => {
       (req.url === "/signin"
         ? '<script>localStorage.setItem("nexus_test","saved")</script>'
         : "") +
-      "<div>Local-only fixture</div>",
+      "<div>Local-only fixture</div>" +
+      "<input id='fixture' autocomplete='off' style='position:fixed;left:10%;top:15%;width:80%;height:55%'>",
   );
 });
 
 async function exercise(origin, first) {
   const app = await _electron.launch({
-    args: [".", "--force-device-scale-factor=1"],
+    ...(production
+      ? {
+          executablePath: path.join(
+            workspace,
+            "release",
+            "win-unpacked",
+            "Nexus OS.exe",
+          ),
+        }
+      : {}),
+    args: [
+      production ? "--user-data-dir=" + profile : ".",
+      "--force-device-scale-factor=1",
+      "--disable-background-timer-throttling",
+      "--disable-renderer-backgrounding",
+      "--disable-backgrounding-occluded-windows",
+    ],
     cwd: workspace,
     env: { ...process.env, NEXUS_TEST_DIR: profile },
     timeout: 22000,
@@ -61,14 +83,21 @@ async function exercise(origin, first) {
           cb({ cancel: true });
         });
         return [
-          app.getPath("userData"),
+          app.isPackaged,
+          app.getPath("userData").toLowerCase(),
           guest.isPersistent(),
           guest === session.defaultSession,
         ];
       },
       { origin, partition },
     );
-    assert.deepEqual(location, [profile, true, false]);
+    assert.deepEqual(location, [
+      production,
+      profile.toLowerCase(),
+      true,
+      false,
+    ]);
+    if (production) console.log("Testing isolated production application");
     page.setDefaultTimeout(12000);
     const q = (s) => page.locator(s);
     const dock = (name) => q('.dock [aria-label="' + name + '"]').click();
@@ -181,6 +210,69 @@ async function exercise(origin, first) {
       first ? "initial launch" : "full restart",
       "guest state shared by browser and course, host session isolated, no Node or desktop bridge in guests",
     );
+    if (first) {
+      await app.evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()[0].setSize(1440, 900);
+      });
+      await page.keyboard.press("Control+Alt+ArrowLeft");
+      await dock("浏览器");
+      await page.keyboard.press("Control+Alt+ArrowRight");
+      await q('.win.front[data-app="browser"][data-layout="right"]').waitFor();
+      await q('.win[data-app="lecture"][data-layout="left"]').waitFor();
+
+      // The host can stay blurred across all three clicks. Do not focus a
+      // view from the test: only a click inside each real guest may do that.
+      const typeIn = async (selector, keyCode, expected) => {
+        const box = await q(selector).boundingBox();
+        await page.mouse.click(
+          box.x + box.width * 0.3,
+          box.y + box.height * 0.4,
+        );
+        await page.waitForFunction(async (s) => {
+          const el = document.querySelector(s);
+          return (
+            !!el.closest(".win.front") &&
+            (await el.executeJavaScript(
+              "document.activeElement.id === 'fixture'",
+            ))
+          );
+        }, selector);
+        // The hidden host's CDP keyboard cannot target a guest. Resolve the
+        // real foreground guest after the click, then send only the character.
+        const id = await q(".win.front webview").evaluate((el) =>
+          el.getWebContentsId(),
+        );
+        await app.evaluate(
+          ({ webContents }, [id, keyCode]) => {
+            webContents.fromId(id).sendInputEvent({ type: "char", keyCode });
+          },
+          [id, keyCode],
+        );
+        await page.waitForFunction(
+          async ([s, value]) => {
+            const el = document.querySelector(s);
+            return (
+              (await el.executeJavaScript("document.activeElement.value")) ===
+              value
+            );
+          },
+          [selector, expected],
+        );
+      };
+      await typeIn(player, "x", "x");
+      await typeIn(browser, "y", "y");
+      await typeIn(player, "x", "xx");
+      assert.equal(
+        await q(browser).evaluate((el) =>
+          el.executeJavaScript("document.querySelector('#fixture').value"),
+        ),
+        "y",
+      );
+      assert.equal(await draft.inputValue(), "切换到原站时保留的测试草稿");
+      console.log(
+        "PASS native clicks between course and browser guests retain input focus and draft",
+      );
+    }
   } finally {
     await app.close();
   }

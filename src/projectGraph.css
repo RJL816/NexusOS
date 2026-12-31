@@ -1,7 +1,7 @@
 .kg {
   --kg-bg: color-mix(in srgb, var(--bg), #6393eb 5%);
   height: 100%;
-  min-height: 384px;
+  min-height: 325px;
   display: flex;
   flex-direction: column;
 }
@@ -30,7 +30,7 @@
   color: var(--blue);
 }
 .kgHead {
-  padding: 16px 22px;
+  padding: 13px 21px;
   flex-wrap: wrap;
   border-bottom: 1px solid var(--line);
 }
@@ -40,7 +40,19 @@
   margin: 0;
 }
 .kgHead > div {
-  min-width: 126px;
+  min-width: 116px;
+}
+.kgHead small {
+  color: var(--pr-subtle);
+  opacity: 1;
+  font-size: 12px;
+}
+.kg .kgInfo[aria-expanded="true"] {
+  color: var(--blue);
+  background: var(--tint);
+}
+.kg .kgInfo {
+  margin-left: 3px;
 }
 .kgHead button.kgPrimary {
   background: var(--blue);
@@ -190,8 +202,18 @@
   font-size: 12px;
   font-weight: 450;
 }
-.kg button.kgInfo {
+.kg:not(.kgInspect) .kgBody {
+  grid-template-columns: minmax(0, 1fr);
+}
+.kg:not(.kgInspect) .kgRail,
+.kg button.kgCloseInfo {
   display: none;
+}
+.kgZoom span {
+  min-width: 34px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .kgZoom,
 .kgPage {
@@ -212,9 +234,10 @@
 }
 .kgRail {
   overflow: auto;
+  overscroll-behavior: contain;
   border-left: 1px solid var(--line);
-  padding: 17px 15px;
-  background: var(--bg);
+  padding: 14px 14px 18px;
+  background: color-mix(in srgb, var(--pr-surface) 25%, var(--bg));
   overflow-wrap: anywhere;
 }
 .kgRail h3,
@@ -223,14 +246,14 @@
   white-space: pre-wrap;
 }
 .kgRail h3 {
-  font-size: 16px;
+  font-size: 17px;
   letter-spacing: -0.15px;
   margin: 12px 0 8px;
 }
 .kgRail p {
   white-space: pre-wrap;
   font-size: 13px;
-  line-height: 1.7;
+  line-height: 1.65;
   color: var(--muted);
   max-height: 170px;
   overflow: auto;
@@ -250,6 +273,35 @@
   color: var(--muted);
   border-top: 1px solid var(--line);
   padding-top: 15px;
+}
+.kgPicker .kgCount {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin: 4px 0 6px;
+  padding: 6px 0;
+  border: 0;
+}
+.kgPicker .kgCount span {
+  font-size: 11px;
+}
+.kgPicker .kgFilter {
+  position: sticky;
+  top: -14px;
+  z-index: 1;
+  padding-block: 10px 6px;
+  margin-top: 0;
+  background: var(--bg);
+}
+.kgPicker .kgRow {
+  scroll-margin-block: 58px 6px;
+  padding: 7px 6px;
+}
+.kgPicker .kgRow:focus-visible {
+  background: var(--tint);
+  color: var(--blue);
 }
 .kgPair {
   display: grid;
@@ -299,6 +351,21 @@
   font-size: 12px;
   margin: 18px 0 0;
   line-height: 1.7;
+}
+.kgLegend {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.kgLegend::before {
+  content: "";
+  width: 20px;
+  border-top: 2px solid #8953c8;
+}
+.kgRail h3:focus-visible {
+  outline: 2px solid var(--chrome-focus, var(--blue));
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 .kgFrom {
   font-size: 12px;
@@ -367,14 +434,14 @@
   }
 }
 @container (width<790px) {
-  .kg button.kgInfo {
+  .kg button.kgCloseInfo {
     display: flex;
   }
   .kgHead {
     padding: 9px 12px;
     gap: 2px;
   }
-  .kgHead span {
+  .kgHead [data-inspector="search"] span {
     display: none;
   }
   .kgBody {
@@ -386,11 +453,21 @@
     z-index: 2;
     inset: 0 0 0 auto;
     width: min(300px, 100%);
-    box-shadow: -10px 0 25px #13345512;
-    display: none;
+    background: var(--bg);
+    box-shadow: -8px 0 24px #10233614;
   }
-  .kgInspect .kgRail {
-    display: block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @container (width<790px) {
+    .kgInspect .kgRail {
+      animation: kgInspectorIn 165ms cubic-bezier(0.2, 0.8, 0.3, 1);
+    }
+  }
+}
+@keyframes kgInspectorIn {
+  from {
+    opacity: 0;
+    translate: 10px 0;
   }
 }
 @container (width<485px) {
@@ -398,14 +475,31 @@
     -webkit-line-clamp: 1;
     max-width: 100%;
   }
-  .kgHead .flex {
-    flex-basis: 100%;
-    display: flex;
-    align-items: center;
-    gap: 10px;
+  .kgHead {
+    padding: 8px 10px;
+  }
+  .kgHead h2 {
+    font-size: 18px;
+  }
+  .kgHead > div {
+    min-width: 100px;
+  }
+  .kgHead button.kgPrimary {
+    padding: 7px;
   }
   .kgRelation {
     display: none;
+  }
+}
+@container (width<395px) {
+  .kgHead button.kgPrimary span {
+    display: none;
+  }
+  .kgHead > div {
+    min-width: 72px;
+  }
+  .kgHead small {
+    font-size: 11px;
   }
 }
 

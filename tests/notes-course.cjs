@@ -162,6 +162,75 @@ launch(async (page, shot, resize) => {
   await selected("E=mc^2");
   await notes.getByTitle(/插入公式/).click();
   assert.equal(await edit.inputValue(), "$E=mc^2$");
+  const rows = [
+    "~~~md",
+    "- [ ] 代码中的清单",
+    "~~~",
+    "",
+    "- [ ] 复核数据",
+    "  - [X] 对照原型",
+    "- [ ] 写组会记录",
+    "",
+    "> 1. [ ] 引用的任务",
+    "",
+    '<button class="noteCheck" data-offset="5">示例</button>',
+  ].join("\n");
+  const boxes = notes.locator(".read [role=checkbox]");
+  await edit.fill(rows);
+  await button("阅读");
+  assert.equal(await boxes.count(), 4);
+  assert.equal(await notes.locator(".read button").count(), 4);
+  await boxes.nth(2).click();
+  await boxes.nth(2).and(notes.locator(":focus")).waitFor();
+  const checked = rows.replace(" ] 写组会记录", "x] 写组会记录");
+  assert.equal(await edit.inputValue(), checked);
+  await key("Space");
+  await boxes.nth(2).and(notes.locator(":focus")).waitFor();
+  assert.equal(await edit.inputValue(), rows);
+  await boxes.nth(1).click();
+  assert.equal(await edit.inputValue(), rows.replace("[X]", "[ ]"));
+  await button("编辑");
+  await edit.focus();
+  await key("Control+z");
+  assert.equal(await edit.inputValue(), rows);
+  const spaced = [
+    "- [　] 全角",
+    "- [ ] 正常",
+    "- [\u00a0] 不换行",
+    "- [\t] 制表符",
+    "- [ ] ",
+    "",
+    "~~~",
+    "- [ ] 代码示例",
+    "~~~",
+  ].join("\n");
+  await edit.fill(spaced);
+  await button("阅读");
+  assert.equal(await boxes.count(), 4);
+  let expected = spaced;
+  for (const [j, marker] of ["　", " ", "\u00a0", "\t"].entries()) {
+    await boxes.nth(j).click();
+    expected = expected.replace("[" + marker + "]", "[x]");
+    assert.equal(await edit.inputValue(), expected);
+  }
+  await button("编辑");
+  const withMath = "$x^2$\n\n" + rows;
+  await edit.fill(withMath);
+  await button("分栏");
+  await notes.locator(".read .katex").waitFor();
+  await boxes.first().click();
+  await boxes.first().and(notes.locator(":focus")).waitFor();
+  assert.equal(await edit.inputValue(), withMath.replace(" ] 复核", "x] 复核"));
+  await boxes.nth(3).click();
+  assert.equal(
+    await edit.inputValue(),
+    withMath.replace(" ] 复核", "x] 复核").replace(" ] 引用", "x] 引用"),
+  );
+  await shot("notes-task-checked");
+  await button("编辑");
+  console.log(
+    "PASS reading and split checklists, source offsets, focus, native undo, formula and code isolation",
+  );
   const formulas = [
     "## 概率论",
     "行内 $E=mc^2$ 与 $\\frac{a_1}{b_2}$",

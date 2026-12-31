@@ -82,9 +82,86 @@ export function gleam(e) {
   el.style.setProperty("--mx", e.clientX - r.left + "px");
   el.style.setProperty("--my", e.clientY - r.top + "px");
 }
+// Show the glass change immediately. Avoid saving the whole workspace at every mouse move.
+function useClarity() {
+  const drag = useRef();
+  const stop = (commit) => {
+    if (!drag.current) return;
+    const next = drag.current.value;
+    drag.current = null;
+    ui({ glassPreview: null });
+    if (commit && (S.cfg.glass ?? 62) !== next) config({ glass: next });
+  };
+  useEffect(() => {
+    const cancel = () => stop(false);
+    const release = () => stop(true);
+    const key = (e) => {
+      if (e.key === "Escape" && drag.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        cancel();
+      }
+    };
+    window.addEventListener("blur", cancel);
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("keydown", key, true);
+    return () => {
+      window.removeEventListener("blur", cancel);
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", key, true);
+      cancel();
+    };
+  }, []);
+  return {
+    value: S.glassPreview ?? S.cfg.glass ?? 62,
+    onPointerDown(e) {
+      if (e.button === 0 && e.isPrimary)
+        drag.current = { value: +e.currentTarget.value };
+    },
+    onChange(e) {
+      const next = +e.currentTarget.value;
+      if (drag.current) {
+        drag.current.value = next;
+        ui({ glassPreview: next });
+      } else config({ glass: next });
+    },
+  };
+}
+function controlKeys(e) {
+  if (
+    e.isComposing ||
+    e.altKey ||
+    e.ctrlKey ||
+    e.metaKey ||
+    e.target.tagName === "INPUT"
+  )
+    return;
+  const group = e.target.closest(".toggles,.quickRow,.host");
+  if (!group) return;
+  const buttons = [...group.querySelectorAll("button")];
+  const to = group.classList.contains("toggles") ? 2 : 1;
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -to, ArrowDown: to }[
+    e.key
+  ];
+  if (!step) return;
+  e.preventDefault();
+  e.stopPropagation();
+  buttons[
+    (buttons.indexOf(e.target) + step + buttons.length) % buttons.length
+  ].focus();
+}
 export function Controls({ desktop }) {
+  const clarity = useClarity();
   return (
-    <div className="controls surface" onPointerMove={gleam}>
+    <div
+      className="controls surface"
+      role="dialog"
+      aria-label="控制中心"
+      onKeyDown={controlKeys}
+      onPointerMove={gleam}
+    >
       <div className="line controlHead">
         <b className="flex">控制中心</b>
         <B
@@ -118,17 +195,16 @@ export function Controls({ desktop }) {
       </section>
       <div className="controlrow">
         <label htmlFor="clarity">玻璃透明度</label>
-        <output>{S.cfg.glass ?? 62}%</output>
+        <output htmlFor="clarity">{clarity.value}%</output>
         <div className="clarityTrack">
           <input
             id="clarity"
-            style={{ "--fill": (S.cfg.glass ?? 62) + "%" }}
+            style={{ "--fill": clarity.value + "%" }}
             aria-label="玻璃透明度"
             type="range"
             min="0"
             max="100"
-            value={S.cfg.glass ?? 62}
-            onChange={(e) => config({ glass: +e.target.value })}
+            {...clarity}
           />
           <I n="Sun" size={17} />
         </div>

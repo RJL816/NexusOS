@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import "./studyReview.css";
 import {
   S,
@@ -37,8 +37,11 @@ import {
 } from "lucide-react";
 
 // Keep a large course library usable even when it contains years of cards.
-export function StudyRows({ rows, children }) {
-  const [count, limit] = useState(60);
+export function StudyRows({ rows, resumeId, children }) {
+  const [count, limit] = useState(() => {
+    const index = resumeId ? rows.findIndex((f) => f.id === resumeId) : -1;
+    return 60 + Math.floor(Math.max(0, index) / 60) * 60;
+  });
   const more = useRef(null);
   useEffect(() => {
     const node = more.current;

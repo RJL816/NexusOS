@@ -1,13 +1,14 @@
 {
   "name": "nexus-os",
   "productName": "Nexus OS",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "repository": "https://github.com/RJL816/NexusOS.git",
   "description": "Nexus OS 本地个人工作空间",
   "author": "Nexus",
   "private": true,
   "main": "main.cjs",
   "scripts": {
+    "test:interior": "npm run build && node tests/interior-system.cjs && node tests/interior-windows.cjs && node tests/interior-sidebars.cjs && node tests/interior-popovers.cjs && node tests/interior-panels.cjs && node tests/interior-search.cjs && node tests/interior-files.cjs && node tests/interior-study.cjs && node tests/interior-research.cjs && node tests/interior-chat.cjs && node tests/interior-web.cjs && node tests/handout.cjs",
     "test:dock": "npm run build && node --test tests/dock-math.cjs && node tests/dock-flow.cjs && node tests/dock-favorites.cjs && node tests/dock-sweep.cjs",
     "test:day": "npm run build && node --test tests/day-research-reports.cjs && node tests/startup.cjs && node tests/kernel-sessions.cjs && node tests/model-delivery.cjs && node tests/day-stream.cjs && node tests/day-class.cjs && node tests/day-course-project.cjs && node tests/day-links.cjs && node tests/day-drop.cjs && node tests/day-destinations.cjs && node tests/day-research.cjs && node tests/day-research-csv.cjs && node tests/day-research-legacy.cjs && node tests/day-switch-calendar.cjs && node tests/day-switch-class.cjs && node tests/day-switch-drafts.cjs && node tests/day-switch-kernel.cjs && node tests/day-switch-modal.cjs && node tests/day-switch-project.cjs && node tests/day-switch-share.cjs",
     "test:continuity": "npm run build && node tests/continuity.cjs && node tests/project-routine.cjs && node tests/work-search.cjs && node tests/project-drafts.cjs && node tests/lesson-timeline.cjs && node tests/version-history.cjs && node tests/close-save.cjs",

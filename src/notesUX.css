@@ -3,84 +3,289 @@
   --note-margin: clamp(18px, 3.1cqw, 42px);
   position: relative;
 }
-.dark .win .courseNotes {
-  --note-accent: #ffcc66;
+
+/* Keep the search field in reach while browsing long lists. */
+.win .content .courseNotes .side:has(.noteRecords) {
+  overflow: hidden;
 }
-.courseNotes :is(.noteCreate, .noteSearch, .noteGroup) {
-  flex-shrink: 0;
-  margin-inline: 4px;
+.courseNotes .noteLibraryTop {
+  gap: 4px;
+  flex: none;
+  padding: 0 2px;
+  min-width: 0;
 }
-.courseNotes .noteCreate {
-  background: var(--bg);
-  border-radius: 13px;
-  box-shadow: var(--raised);
+.courseNotes .noteLibraryTop .noteCreate {
+  flex: none;
+  margin: 0;
   gap: 0;
-  padding: 3px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
-.win .courseNotes .noteCreate .btn {
-  border-radius: 10px;
+.win .courseNotes .noteLibraryTop .noteCreate .btn {
+  flex: none;
+  min-width: 0;
+  width: 28px;
   height: 29px;
-}
-.win .courseNotes .noteCreate .flex {
-  flex: 1;
-  font-weight: 550;
-  gap: 8px;
-}
-.courseNotes .noteCreate svg,
-.courseNotes .record svg {
+  padding: 0;
+  font-size: 0;
+  gap: 0;
+  border-radius: 8px;
   color: var(--note-accent);
 }
-.courseNotes .noteCreate .btn + .btn::before {
-  content: "";
-  width: 1px;
-  height: 15px;
-  margin-left: -8px;
-  background: var(--line);
+.win .courseNotes .noteLibraryTop .noteCreate .btn:hover,
+.win .courseNotes .noteLibraryTop .noteCreate .btn[aria-expanded="true"] {
+  background: var(--chrome-hover, var(--hover));
 }
-.courseNotes .noteSearch {
-  margin-top: 9px;
-  background: var(--hover);
-  color: var(--muted);
-  padding-inline: 9px 3px;
-  border-radius: 10px;
-  gap: 5px;
+.win .courseNotes .noteLibraryTop .noteCreate .btn + .btn {
+  width: 21px;
 }
-.courseNotes .noteSearch:focus-within {
-  box-shadow: 0 0 0 2px #1686ff66;
+.win .courseNotes .noteLibraryTop .noteCreate .btn + .btn svg {
+  width: 14px;
+}
+
+.win .courseNotes .noteLibraryTop .noteSearch {
+  cursor: text;
+  color: var(--chrome-muted, var(--muted));
+  margin: 0;
+  border-radius: 9px;
+  height: 29px;
+  padding-inline: 8px 3px;
+  gap: 4px;
+  background: var(--chrome-field, var(--hover));
+  box-shadow: inset 0 0 0 0.5px var(--chrome-line, var(--line));
+}
+.win .courseNotes .noteLibraryTop .noteSearch:focus-within {
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--blue) 52%, transparent);
+  background: var(--sheet);
 }
 .win .content .courseNotes .side .noteSearch input:not(.docTitle) {
   background: transparent;
   border: none;
   box-shadow: none;
   margin: 0;
-  color: var(--ink);
+  color: var(--chrome-text, var(--ink));
   padding: 0;
   flex: 1;
+  min-width: 0;
+  height: 27px;
+  outline: none;
+  font-size: 12.5px;
 }
-.courseNotes .noteSearch .btn:has(svg:only-child) {
-  padding: 4px;
+.win .courseNotes .noteSearch .btn:has(svg:only-child) {
+  min-height: 0;
+  width: 22px;
+  height: 22px;
+  padding: 3px;
+  border-radius: 6px;
 }
-.courseNotes .noteGroup {
-  margin-block: 15px 3px;
-  padding-inline: 6px;
-  color: var(--muted);
-  font-size: 12px;
+.win .courseNotes .noteSearch .btn svg {
+  width: 14px;
+}
+.win .courseNotes .noteGroup {
+  flex-shrink: 0;
+  padding-inline: 10px;
   font-weight: 550;
+  margin-block: 12px 2px;
+  color: var(--chrome-muted, var(--muted));
+  font-size: 11.5px;
 }
-.win .content .courseNotes .side .record {
-  gap: 3px;
-  padding: 11px 13px;
+.courseNotes .noteGroup span:last-child {
+  font-variant-numeric: tabular-nums;
 }
-.courseNotes .record b {
-  font-size: 14px;
+.win .content .courseNotes .side .noteRecords {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-x: hidden;
+  margin: 0 -4px;
+  padding: 2px 4px 8px;
+}
+.win .content .courseNotes .noteRecords .record {
+  position: relative;
+  width: 100%;
+  padding: 10px 12px;
+  gap: 4px;
+  border-radius: var(--chrome-radius, 10px);
+  color: var(--chrome-text, var(--ink));
+}
+.win .content .courseNotes .noteRecords .record:not(.sel):hover {
+  background: var(--chrome-hover, var(--hover));
+}
+.win .content .courseNotes .noteRecords .record.sel {
+  background: color-mix(
+    in srgb,
+    var(--chrome-field, var(--soft)) 65%,
+    transparent
+  );
+}
+.win.front .content .courseNotes .side .noteRecords .record.sel {
+  background: color-mix(
+    in srgb,
+    #ffc64c 37%,
+    var(--chrome-panel, var(--sheet))
+  );
+}
+.dark .win.front .content .courseNotes .side .noteRecords .record.sel {
+  background: color-mix(
+    in srgb,
+    #ffbe45 20%,
+    var(--chrome-panel, var(--sheet))
+  );
+}
+.win .content .courseNotes .noteRecords .record:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--blue) 75%, transparent);
+  outline-offset: -1px;
+}
+.win
+  .content
+  .courseNotes
+  .noteRecords
+  .record:not(:hover, .sel)
+  + .record:not(:hover, .sel)::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 12px;
+  right: 7px;
+  height: 1px;
+  background: var(--chrome-line, var(--line));
+}
+.win .content .courseNotes .noteRecords .record b {
+  font-size: 13.5px;
   font-weight: 600;
+  line-height: 1.45;
 }
-.courseNotes .record small {
-  opacity: 0.95;
+.win .content .courseNotes .noteRecords .record b svg {
+  margin-right: 5px;
+  color: var(--note-accent);
 }
-.courseNotes .noteStamp {
-  margin-top: 2px;
-  font-size: 11px;
+.win .content .courseNotes .noteRecords .record small:not(.noteStamp) {
+  font-size: 12px;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--chrome-text, var(--ink)) 81%, transparent);
+}
+.win .content .courseNotes .noteRecords .record .noteStamp {
+  font-size: 11.5px;
+  color: var(--chrome-muted, var(--muted));
+  margin-top: 0;
+  gap: 8px;
+}
+.win .content .courseNotes .noteNoResults {
+  margin-top: 12px;
+  text-align: center;
+  color: var(--chrome-muted, var(--muted));
+}
+.win
+  .courseNotes
+  .notePopover
+  > :is(.btn, .noteSection, .templateChoice, .verTrigger):is(
+    :hover,
+    :focus-visible
+  ):enabled {
+  background: var(--blue);
+  color: white;
+}
+.win
+  .courseNotes
+  .notePopover
+  > .templateChoice:is(:hover, :focus-visible)
+  :is(small, svg) {
+  color: inherit;
+}
+.win .courseNotes .notePopover > .btn:disabled {
+  opacity: 0.45;
+}
+.win .courseNotes:is(.folded, .narrow) .notePopover.note-templates {
+  top: 43px;
+  max-height: calc(100% - 56px);
+}
+.win .courseNotes .notePage .noteModes {
+  border-radius: 9px;
+  border: 0;
+  padding: 2px;
+  gap: 1px;
+  background: var(--chrome-field, var(--hover));
+}
+.win .courseNotes .notePage .noteModes .btn {
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: none;
+}
+.win .courseNotes .notePage .noteModes .btn.sel {
+  background: var(--sheet);
+  box-shadow:
+    0 0.5px 1px #08112222,
+    0 1px 3px #08112214;
+}
+.dark .win .courseNotes .notePage .noteModes .btn.sel {
+  background: #fff2;
+}
+.win .courseNotes .notePage .format .btn {
+  height: 28px;
+  min-height: 26px;
+}
+.win .courseNotes .noteContext .noteHeading .docTitle {
+  font-weight: 620;
+}
+.win .courseNotes .noteBody .read .markdown > h1:first-child {
+  font-size: 1.42em;
+}
+.win .courseNotes .noteBody .read .markdown h2 {
+  font-size: 1.23em;
+}
+.win .courseNotes .noteBody .read .markdown h3 {
+  font-size: 1.1em;
+}
+.win .courseNotes .noteBody .read .markdown p {
+  line-height: 1.82;
+}
+.win
+  .courseNotes
+  .noteBody
+  .read
+  .markdown
+  > :is(h1, h2, h3):not(:first-child) {
+  margin-top: 1.2em;
+}
+.win .courseNotes .notePage .noteFoot {
+  font-size: 11.5px;
+}
+.win .courseNotes .notePage .noteFoot:not(:has(.btn)) {
+  min-height: 32px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .courseNotes .notePopover:not(.note-tags, .note-card),
+  .courseNotes .noteRecords .record {
+    transition: background-color 0.115s ease;
+  }
+  .courseNotes .notePopover:not(.note-tags, .note-card) {
+    animation: noteLift 0.145s cubic-bezier(0.2, 0.73, 0.24, 1);
+    transform-origin: top right;
+  }
+  .courseNotes .notePopover.note-templates {
+    transform-origin: top left;
+  }
+  .win .content .notebook.narrow:not(.folded) .side:has(.noteRecords) {
+    animation: noteRail 0.16s cubic-bezier(0.2, 0.73, 0.24, 1);
+  }
+}
+@keyframes noteLift {
+  from {
+    opacity: 0;
+    scale: 0.974;
+    translate: 0 -3px;
+  }
+}
+@keyframes noteRail {
+  from {
+    opacity: 0;
+    translate: -8px 0;
+  }
+}
+.dark .win .courseNotes {
+  --note-accent: #ffcc66;
 }
 .courseNotes .noteStamp span {
   font-weight: 500;
@@ -223,6 +428,59 @@
 }
 .courseNotes .markdown li::marker {
   color: var(--note-accent);
+}
+.courseNotes .markdown ul > li.noteCheckRow {
+  list-style: none;
+}
+.courseNotes .markdown .noteCheck {
+  display: inline-grid;
+  position: relative;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  vertical-align: middle;
+  padding: 0;
+  margin: -3px 0 0 -22px;
+  background: transparent;
+  border: 0;
+  color: transparent;
+  font-size: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.courseNotes .markdown ol > li > .noteCheck,
+.courseNotes .markdown ol > li > p > .noteCheck {
+  margin-left: 0;
+}
+.courseNotes .markdown .noteCheck::before {
+  content: "";
+  height: 16px;
+  width: 16px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--note-accent) 40%, #92949a);
+  transition:
+    background-color 0.14s,
+    border-color 0.14s;
+}
+.courseNotes .markdown .noteCheck:hover::before {
+  border-color: var(--note-accent);
+}
+.courseNotes .markdown .noteCheck[aria-checked="true"]::before {
+  border-color: #d58c09;
+  background: #d58c09;
+}
+.courseNotes .markdown .noteCheck[aria-checked="true"]::after {
+  content: "";
+  position: absolute;
+  width: 5px;
+  height: 9px;
+  border: solid white;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+.courseNotes .markdown .noteCheck:focus-visible {
+  outline: 2px solid var(--note-accent);
+  outline-offset: 1px;
 }
 .courseNotes .markdown pre {
   padding: 12px 15px;
@@ -454,26 +712,45 @@
   width: min(245px, 92%);
   max-height: calc(100% - 62px);
   overflow-y: auto;
-  border: 1px solid var(--stroke);
-  border-radius: 17px;
-  background: color-mix(in srgb, var(--bg) 87%, transparent);
+  border: 0;
+  border-radius: 15px;
+  outline: none;
+  background: var(--chrome-lens, var(--bg));
   backdrop-filter: blur(34px) saturate(160%);
-  box-shadow:
-    0 10px 36px #0b15272b,
-    var(--raised);
+  box-shadow: var(--chrome-float, var(--raised));
   font-size: 13px;
 }
 .courseNotes .notePopover > :is(b, small) {
   display: block;
   padding: 5px 10px;
 }
+.win .courseNotes .note-more > .verTrigger {
+  display: flex;
+  align-items: center;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.win .courseNotes .note-more > .verTrigger svg {
+  width: 17px;
+  height: 17px;
+}
+.win .courseNotes .note-more [data-hint]::after {
+  content: attr(data-hint);
+  margin-left: auto;
+  opacity: 0.72;
+  font-size: 11.5px;
+}
+.win .courseNotes .note-more > .verTrigger,
 .courseNotes .notePopover > .btn,
 .courseNotes .noteSection,
 .courseNotes .templateChoice {
   width: 100%;
   justify-content: flex-start;
-  border-radius: 10px;
-  min-height: 34px;
+  border-radius: 8px;
+  min-height: 30px;
   text-align: left;
   padding: 6px 10px;
   gap: 10px;
@@ -507,8 +784,8 @@
 }
 .courseNotes .note-templates {
   width: min(272px, 92%);
-  top: 92px;
-  max-height: calc(100% - 102px);
+  top: 88px;
+  max-height: calc(100% - 96px);
   left: 13px;
 }
 .courseNotes .note-tags,

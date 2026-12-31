@@ -33,20 +33,26 @@
   height: 16px;
   stroke-width: 1.85;
 }
-.learnHub aside {
-  width: clamp(189px, 21cqw, 246px);
+.learnHub > aside {
+  width: var(--pane-width, clamp(189px, 21cqw, 246px));
+  max-width: max(189px, calc(100% - 412px));
   display: flex;
   flex: none;
   flex-direction: column;
   gap: 2px;
-  padding: var(--cap) 12px 14px;
+  padding: var(--cap) 10px 12px;
+  background: var(
+    --chrome-side,
+    color-mix(in srgb, var(--sheet) 35%, transparent)
+  );
+  border-right: 1px solid var(--chrome-line, var(--line));
 }
 .learnHub .learnNav {
-  padding: 7px 12px;
-  gap: 10px;
+  padding: 6px 11px;
+  gap: 9px;
   justify-content: start;
-  border-radius: 10px;
-  height: 35px;
+  border-radius: var(--chrome-radius, 9px);
+  height: 34px;
   flex: none;
   font-weight: 500;
 }
@@ -54,8 +60,8 @@
   color: var(--blue);
 }
 .learnHub .learnNav svg {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
 }
 .learnNav.selected {
   background: var(--hover);
@@ -64,6 +70,7 @@
 .front .learnHub .learnNav.selected {
   background: var(--blue);
   color: white;
+  box-shadow: inset 0 0.7px #ffffff30;
 }
 .front .learnNav.selected svg {
   color: white;
@@ -120,10 +127,6 @@
   font-size: 12px;
   line-height: 1.75;
   color: var(--muted);
-}
-.learnHub aside {
-  background: color-mix(in srgb, var(--sheet) 28%, transparent);
-  border-right: 1px solid var(--line);
 }
 .learnHub .sampleLink {
   color: var(--muted);
@@ -275,11 +278,12 @@
   position: relative;
   display: flex;
   align-items: center;
-  padding: 0 10px;
+  padding: 0 9px;
   gap: 3px;
-  color: var(--muted);
-  background: var(--hover);
-  border-radius: 11px;
+  height: 30px;
+  color: var(--chrome-muted, var(--muted));
+  background: var(--chrome-field, var(--hover));
+  border-radius: var(--chrome-radius, 9px);
 }
 .win .content .learnHeader .learnSearch input {
   box-shadow: none;
@@ -299,18 +303,12 @@
   padding: 12px var(--learnPad) 28px;
 }
 .learnBanner {
-  background:
-    radial-gradient(ellipse at 95% 0, #36bebb80, transparent 60%),
-    linear-gradient(118deg, #133956 0%, #0e6170 62%, #087f84 100%);
-  color: white;
-  border-radius: 21px;
+  color: var(--ink);
   position: relative;
   display: flex;
   align-items: center;
-  isolation: isolate;
   overflow: hidden;
-  min-height: 196px;
-  padding: 23px clamp(20px, 3.2cqw, 36px);
+  gap: 16px;
 }
 .learnBanner > div {
   max-width: 66%;
@@ -331,31 +329,23 @@
   margin: 0;
 }
 .learnBanner small {
-  color: #91f8e1;
-  letter-spacing: 0.4px;
+  color: var(--chrome-muted, var(--muted));
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
 }
 .learnHub .learnBanner button {
-  background: #fff;
-  color: #0d4958;
-  border-radius: 22px;
-  font-weight: 600;
-  padding: 7px 15px;
-  gap: 10px;
+  border-radius: 100px;
+  font-weight: 550;
+  padding: 6px 14px;
+  gap: 8px;
+  background: var(--blue);
+  color: white;
+  box-shadow:
+    0 1px 3px #00459d23,
+    inset 0 1px 0 #fff3;
 }
 .learnHub .learnBanner button:hover:not(:disabled) {
-  background: #c9ffef;
-}
-.graphArt {
-  position: absolute;
-  right: 2%;
-  width: 38%;
-  max-width: 320px;
-  filter: drop-shadow(0 14px 15px #012f3d55);
-}
-.learnActions button {
-  background: var(--bg);
+  background: color-mix(in srgb, var(--blue) 90%, black);
 }
 .learnActions button svg {
   color: var(--blue);
@@ -463,15 +453,19 @@
 }
 
 .learnHub {
-  --learnPad: clamp(18px, 3.4cqw, 42px);
+  position: relative;
+  --learnPad: clamp(14px, 2.8cqw, 34px);
 }
 .learnHub section {
   position: relative;
 }
 .learnHeader {
-  padding-inline: var(--learnPad);
+  padding-inline: 15px var(--learnPad);
+  border-bottom: 1px solid var(--chrome-line, var(--line));
+  gap: 4px;
 }
 .learnHeader > strong {
+  margin-inline: 4px;
   flex-shrink: 1;
   min-width: 48px;
 }
@@ -520,68 +514,37 @@
   color: var(--muted);
 }
 .learnHub .learnScroll {
-  padding-top: 8px;
+  padding-top: 18px;
   min-height: 0;
   scrollbar-gutter: stable;
 }
+.learnHub .learnBanner.intro,
+.learnHub .studySpotlight {
+  border: 1px solid var(--chrome-line, var(--line));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--soft) 74%, var(--sheet));
+  overflow: hidden;
+}
 .learnHub .learnBanner.intro {
-  background:
-    radial-gradient(ellipse at 75% 0, #5f97e8a8, transparent 64%),
-    radial-gradient(ellipse at 117% 98%, #9282eb, transparent 58%),
-    linear-gradient(110deg, #193875, #235dba);
-  min-height: 160px;
-  padding: 19px clamp(18px, 2.5cqw, 32px);
+  justify-content: space-between;
+  padding: 17px clamp(18px, 2.2cqw, 28px);
 }
 .learnHub .learnBanner.intro h2 {
-  font-size: clamp(20px, 2.2cqw, 25px);
+  font-weight: 650;
+  letter-spacing: -0.3px;
+  font-size: clamp(18px, 1.9cqw, 23px);
+}
+.learnHub .learnBanner.intro p {
+  color: var(--chrome-muted, var(--muted));
+  opacity: 1;
+  font-size: 13px;
 }
 .learnHub .learnBanner.intro button {
-  margin-top: 12px;
+  margin-top: 13px;
 }
-.learnHub .learnBanner.intro .graphArt {
-  width: min(39%, 235px);
-}
-.learnHub .intro small {
-  color: #ddedff;
-}
-.learnHub .intro button {
-  color: #1851ac;
-}
-.learnHub .intro button:hover:not(:disabled) {
-  background: #e8f4ff;
-}
-.learnHub .studySpotlight {
-  --cover: #64a9ff;
-  background:
-    radial-gradient(
-      ellipse 72% 155% at 3% -28%,
-      color-mix(in srgb, var(--cover) 19%, transparent),
-      transparent 98%
-    ),
-    linear-gradient(
-      110deg,
-      color-mix(in srgb, var(--sheet) 95%, #8db6fc),
-      color-mix(in srgb, var(--sheet) 88%, #aabafe)
-    );
-  border: 1px solid color-mix(in srgb, var(--ink) 6%, transparent);
-  border-radius: 21px;
-  overflow: hidden;
-  box-shadow:
-    0 4px 14px #28376a08,
-    inset 0 1px 1px #ffffff9c;
-}
-.dark .learnHub .studySpotlight {
-  box-shadow: inset 0 1px 1px #fff1;
-  border-color: #ffffff16;
-}
-.learnHub .studySpotlight[data-kind="lecture"] {
-  --cover: #ff8eb1;
-}
-.learnHub .studySpotlight[data-kind="notes"] {
-  --cover: #ffb632;
-}
-.learnHub .studySpotlight[data-kind="notebook"] {
-  --cover: #3fcfc1;
+.learnHub .intro .graphArt {
+  width: min(43%, 259px);
+  color: var(--blue);
 }
 .learnHub .classModes {
   display: flex;
@@ -639,9 +602,9 @@
   }
 }
 .learnHub .studyResume {
-  min-height: 112px;
-  padding: 18px 24px;
-  gap: 20px;
+  min-height: 102px;
+  padding: 17px 20px;
+  gap: 16px;
   color: var(--ink);
   background: transparent;
 }
@@ -651,7 +614,7 @@
   flex: 1;
 }
 .learnHub .studyResume h2 {
-  font-size: clamp(19px, 2cqw, 23px);
+  font-size: clamp(17px, 1.75cqw, 21px);
   letter-spacing: -0.3px;
   margin: 4px 0;
   line-height: 1.35;
@@ -672,21 +635,13 @@
   overflow: hidden;
 }
 .learnHub .studyResume button {
-  background: linear-gradient(180deg, #228bff, #086be4);
-  color: white;
-  box-shadow:
-    inset 0 1px 1px #fff4,
-    0 2px 4px #005ad228;
   margin: 0;
   flex: none;
-  height: 34px;
-}
-.learnHub .studyResume button:hover:not(:disabled) {
-  background: #0065df;
+  height: 32px;
 }
 .learnHub .studyRing {
-  width: 54px;
-  height: 54px;
+  width: 46px;
+  height: 46px;
   flex: none;
   display: grid;
   place-items: center;
@@ -700,29 +655,30 @@
 }
 .studyRing b {
   border-radius: 50%;
-  width: 47px;
-  height: 47px;
+  width: 40px;
+  height: 40px;
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, var(--sheet) 89%, #b9cfff);
+  background: color-mix(in srgb, var(--bg) 96%, var(--ink));
   font-size: 12px;
   color: var(--ink);
 }
 .learnHub .learnActions {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin: 14px 0 18px;
+  gap: 4px;
+  margin: 12px 0 20px;
 }
 .learnHub .learnActions button {
   font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.1px;
-  border-radius: 13px;
+  border-radius: 9px;
   background: transparent;
   padding: 4px 8px;
   gap: 7px;
-  height: 39px;
+  height: 34px;
+  position: relative;
 }
 .learnHub .learnActions button:hover:not(:disabled) {
   background: var(--hover);
@@ -996,15 +952,6 @@
     gap: 11px;
     padding: 14px 18px;
   }
-  .learnHub .studyRing {
-    width: 54px;
-    height: 54px;
-    font-size: 12px;
-  }
-  .studyRing b {
-    width: 47px;
-    height: 47px;
-  }
 }
 @container (650px <= width < 765px) {
   .learnHub .learnActions {
@@ -1163,6 +1110,20 @@
 }
 .nbTools button {
   flex: none;
+}
+.nbDesk .nbTools button > .nbMdLabel {
+  display: inline;
+}
+.nbDesk .nbTools button > .nbMdShort {
+  display: none;
+}
+@container (width < 425px) {
+  .win .nbDesk[data-compact] .nbTools button > .nbMdLabel {
+    display: none;
+  }
+  .win .nbDesk[data-compact] .nbTools button > .nbMdShort {
+    display: inline;
+  }
 }
 .nbTools i {
   width: 1px;
@@ -1434,16 +1395,7 @@
     max-width: 76%;
   }
 }
-.learnHub.small aside {
-  display: none;
-}
-.learnHub.small.navOpen aside {
-  display: flex;
-  width: 100%;
-  background: var(--sheet);
-  padding-top: 10px;
-}
-.learnHub.small.navOpen section {
+.learnHub > aside[hidden] {
   display: none;
 }
 @container (width < 510px) {
@@ -1453,8 +1405,8 @@
   .learnActions button {
     min-width: 100px;
   }
-  .graphArt {
-    opacity: 0.3;
+  .learnHub .intro .graphArt {
+    display: none;
   }
   .learnBanner > div {
     max-width: 100%;

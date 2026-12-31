@@ -117,7 +117,7 @@ export function captureSource(target) {
   const explicit = !!target;
   if (!explicit && app === "browser") {
     try {
-      const web = root?.querySelector("webview");
+      const web = root?.querySelector("webview:not([data-start-hidden])");
       const url = safeUrl(web?.getURL());
       if (!url) return;
       return {

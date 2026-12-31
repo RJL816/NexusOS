@@ -1,5 +1,6 @@
-import { DockPreferences } from "./Dock";
-import { popup } from "./main";
+import { hasNoteTasks, noteChecks, taskAt, taskChecked } from "./noteChecks";
+import { useDrawerFocus } from "./useDrawerFocus";
+import { popup } from "./MenuBar";
 import { NoteSources, DatePicker } from "./ShareSheet";
 import { sourceInfo, openSource, taskLocation } from "./sourceLinks";
 import {
@@ -9,6 +10,7 @@ import {
   useMemo,
   useState,
   useEffect,
+  useLayoutEffect,
   useRef,
 } from "react";
 import { Pin, Tag, ListTree, ListChecks, Layers, Sigma } from "lucide-react";
@@ -34,16 +36,17 @@ import DOMPurify from "dompurify";
 import { marked } from "marked";
 import {
   S,
+  ui,
   taskVisible,
   overdue,
   reschedule,
   revealStep,
-  clearWorkHistory,
   linkedStep,
   planStep,
   unscheduleUndo,
   list,
   live,
+  trashed,
   create,
   show,
   item,
@@ -64,24 +67,12 @@ import {
   windowPatch,
   content,
   names,
-  uid,
 } from "./model";
-import {
-  I,
-  B,
-  Icon,
-  FIcon,
-  Month,
-  Todo,
-  Empty,
-  SelectDoc,
-  toBoard,
-  original,
-  newDoc,
-} from "./ui";
-import { pick, download, blob, ingest, backup, restore } from "./storage";
+import { I, B, FIcon, Month, Empty, toBoard } from "./ui";
+import { pick, download, blob, ingest } from "./storage";
 import "./libraryUX.css";
 import "./notesUX.css";
+import "./filesChrome.css";
 
 function trail(id) {
   const path = [];
@@ -106,6 +97,57 @@ function UndoStrip({ message, undo, dismiss }) {
       <B n="X" t="收起" fn={dismiss} />
     </div>
   );
+}
+
+// Keep focus local to a popover. Let text fields and any nested version
+// sheet handle their own selection, caret movement and IME composition.
+function panelKeys(e) {
+  if (
+    e.nativeEvent.isComposing ||
+    e.defaultPrevented ||
+    e.ctrlKey ||
+    e.metaKey ||
+    e.altKey ||
+    e.target.closest(".versions")
+  )
+    return;
+  const key = e.key,
+    tab = key === "Tab";
+  const field = e.target.matches("input, textarea, select");
+  const paths = e.currentTarget.querySelector(".folderChoices");
+  if (!tab && field && !paths) return;
+  if (!tab && !["ArrowUp", "ArrowDown", "Home", "End"].includes(key)) {
+    if (field && paths && key === "Enter") {
+      e.preventDefault();
+      if (!e.repeat) paths.querySelector("button:not(:disabled)")?.click();
+    }
+    return;
+  }
+  if (field && (key === "Home" || key === "End")) return;
+  const targets = [
+    ...((!tab && paths) || e.currentTarget).querySelectorAll(
+      "button,input,textarea,select",
+    ),
+  ].filter(
+    (el) =>
+      !el.disabled && el.getClientRects().length && !el.closest(".versions"),
+  );
+  e.preventDefault();
+  e.stopPropagation();
+  if (!targets.length) return;
+  const index = targets.indexOf(e.target);
+  const reverse = tab ? e.shiftKey : key === "ArrowUp";
+  const dest =
+    key === "Home"
+      ? 0
+      : key === "End"
+        ? targets.length - 1
+        : reverse
+          ? index <= 0
+            ? targets.length - 1
+            : index - 1
+          : (index + 1) % targets.length;
+  targets[dest].focus();
 }
 
 function MovePicker({ file, folders, cancel, onMove }) {
@@ -137,13 +179,19 @@ function MovePicker({ file, folders, cancel, onMove }) {
         if (e.target === e.currentTarget) cancel();
       }}
       onKeyDown={(e) => {
-        if (e.key === "Escape") cancel();
+        if (e.nativeEvent.isComposing) return;
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          cancel();
+        } else panelKeys(e);
       }}
     >
       <div
         className="folderPicker surface"
         role="dialog"
         aria-label="选择目标文件夹"
+        aria-modal="true"
       >
         <div className="line">
           <strong className="ell flex">将「{file.name}」移动到</strong>
@@ -152,6 +200,7 @@ function MovePicker({ file, folders, cancel, onMove }) {
         <input
           autoFocus
           type="search"
+          aria-label="搜索目标文件夹"
           placeholder="搜索文件夹或路径"
           value={q}
           onChange={(e) => set(e.target.value)}
@@ -185,28 +234,30 @@ function MovePicker({ file, folders, cancel, onMove }) {
 }
 
 // Keep long collections searchable without building thousands of rows on first open.
-function ProgressiveList({ rows, children }) {
+function ProgressiveList({ rows, children, include = -1 }) {
   const [limit, setLimit] = useState(80);
+  // End and reveal-in-folder can target an item not mounted yet.
+  const rendered = Math.max(limit, include + 1);
   const more = useRef(null);
   useEffect(() => {
     if (!more.current) return;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) setLimit((n) => n + 80);
+        if (entry.isIntersecting) setLimit(rendered + 80);
       },
       { root: more.current.parentElement, rootMargin: "300px" },
     );
     observer.observe(more.current);
     return () => observer.disconnect();
-  }, [limit, rows.length]);
+  }, [rendered, rows.length]);
   return (
     <>
-      {rows.slice(0, limit).map(children)}
-      {limit < rows.length && (
+      {rows.slice(0, rendered).map(children)}
+      {rendered < rows.length && (
         <button
           className="moreRows"
           ref={more}
-          onClick={() => setLimit((n) => n + 80)}
+          onClick={() => setLimit(rendered + 80)}
         >
           加载更多
         </button>
@@ -214,55 +265,332 @@ function ProgressiveList({ rows, children }) {
     </>
   );
 }
+
+// Preserve list context when visiting a subfolder or revealing a note.
+// File history belongs to this Files window and disappears on close.
+const places = [
+  ["", "House", "桌面"],
+  ["all", "Files", "全部文件"],
+  ["fav", "Star", "收藏"],
+  ["bin", "Trash2", "回收站"],
+];
+const directory = (id) => ({
+  id,
+  q: "",
+  kind: "",
+  anywhere: false,
+  filtering: false,
+});
+const reachable = ({ id }) =>
+  places.some(([key]) => key === id) ||
+  (item(id)?.type === "folder" && !trashed(item(id)));
+const collator = new Intl.Collator("zh-CN", { numeric: true });
+
+function MatchedText({ text, term }) {
+  const start = term ? text.toLowerCase().indexOf(term) : -1;
+  if (start < 0) return text;
+  return (
+    <>
+      {text.slice(0, start)}
+      <mark>{text.slice(start, start + term.length)}</mark>
+      {text.slice(start + term.length)}
+    </>
+  );
+}
+
+function matchSnippet(text, term) {
+  const start = term ? text.toLowerCase().indexOf(term) : -1;
+  const offset = Math.max(0, start - 9);
+  const part = text
+    .slice(offset, offset + 130)
+    .replace(/^[#>\s]+/, "")
+    .replace(/\s+/g, " ");
+  return (offset ? "…" : "") + part;
+}
+
+function focusSearch(e) {
+  if (e.target.closest("input, button")) return;
+  e.preventDefault();
+  e.currentTarget.querySelector("input").focus();
+}
+
 export function Files({ w }) {
-  const [q, set] = useState(""),
+  const [route, setRoute] = useState(() => directory(w.file)),
     [grid, view] = useState(!!S.cfg.fileGrid),
     [sort, order] = useState({ field: "updated", dir: -1 }),
     [undo, remember] = useState(null),
-    [moving, move] = useState("");
-  const id = w.file,
+    [moving, move] = useState(""),
+    [foldersOpen, expandFolders] = useState(true),
+    [cursor, point] = useState(""),
+    [expanded, expand] = useState(""),
+    listing = useRef(),
+    searchBox = useRef(),
+    history = useRef({ past: [], future: [] }),
+    restoreRow = useRef(null);
+  const { id, q, kind, anywhere, filtering } = route,
     bin = id === "bin",
-    parent = item(id) ? id : "";
-  useEffect(() => {
-    set("");
-    move("");
-  }, [w.file]);
-  const places = [
-    ["", "House", "桌面"],
-    ["all", "Files", "全部文件"],
-    ["fav", "Star", "收藏"],
-    ["bin", "Trash2", "回收站"],
-  ];
-  const nav = (v) => {
-    show("files", v);
-    set("");
-    move("");
-  };
-  const folders = list("folder").sort((a, b) =>
-    fullPath(a.id).localeCompare(fullPath(b.id), "zh-CN"),
+    parent = item(id) ? id : "",
+    term = q.trim().toLowerCase(),
+    refined = !!(term || kind || filtering || anywhere),
+    globalSearch = !bin && (id === "all" || anywhere),
+    location = globalSearch || id === "fav" ? item(cursor)?.parent : parent,
+    title = item(id)?.name || places.find(([key]) => key === id)?.[2] || "桌面";
+  const folders = useMemo(
+    () =>
+      list("folder").sort((a, b) =>
+        collator.compare(fullPath(a.id), fullPath(b.id)),
+      ),
+    [S.items],
   );
-  const byColumn = (a, b) =>
-    sort.field === "updated"
-      ? a.updated - b.updated
-      : (sort.field === "name" ? a.name : names[a.type]).localeCompare(
-          sort.field === "name" ? b.name : names[b.type],
-          "zh-CN",
-          { numeric: true },
-        );
-  const term = q.trim().toLowerCase();
-  const rows = (
-    bin
-      ? S.items.filter((i) => i.deleted)
-      : live().filter(
-          (i) => id === "all" || (id === "fav" ? i.star : i.parent === parent),
-        )
-  )
-    .filter((i) => !term || content(i).toLowerCase().includes(term))
-    .sort(
-      (a, b) =>
-        Number(b.type === "folder") - Number(a.type === "folder") ||
-        sort.dir * byColumn(a, b),
-    );
+  const rows = useMemo(() => {
+    const byColumn = (a, b) =>
+      sort.field === "updated"
+        ? a.updated - b.updated
+        : collator.compare(
+            sort.field === "name" ? a.name : names[a.type],
+            sort.field === "name" ? b.name : names[b.type],
+          );
+    return (
+      bin
+        ? S.items.filter((i) => i.deleted)
+        : live().filter(
+            (i) =>
+              globalSearch || (id === "fav" ? i.star : i.parent === parent),
+          )
+    )
+      .filter(
+        (i) =>
+          (!kind || kind === i.type) &&
+          (!term || content(i).toLowerCase().includes(term)),
+      )
+      .sort(
+        (a, b) =>
+          Number(b.type === "folder") - Number(a.type === "folder") ||
+          sort.dir * byColumn(a, b),
+      );
+  }, [S.items, id, bin, parent, sort, term, kind, globalSearch]);
+  const { past, future } = history.current;
+  const back = past.findLast(reachable),
+    forward = future.findLast(reachable);
+  function visit(dest, direction = 0) {
+    const snapshot = {
+      ...route,
+      focus: cursor,
+      top: listing.current?.scrollTop || 0,
+    };
+    history.current = {
+      past:
+        direction < 0
+          ? past.slice(0, past.lastIndexOf(dest))
+          : [...past.slice(-39), snapshot],
+      future:
+        direction > 0
+          ? future.slice(0, future.lastIndexOf(dest))
+          : direction < 0
+            ? [...future, snapshot]
+            : [],
+    };
+    restoreRow.current = dest;
+    setRoute(dest);
+    point(dest.focus || "");
+    expand("");
+    move("");
+    if (item(dest.id)) expandFolders(true);
+    if (w.file !== dest.id) show("files", dest.id);
+  }
+  function nav(next) {
+    if (next === id && !refined) return;
+    visit(directory(next));
+  }
+  const focusRow = (file) => {
+    if (!listing.current?.closest(".front")) return false;
+    const node = [
+      ...listing.current.querySelectorAll("button[data-file]"),
+    ].find((el) => el.dataset.file === file);
+    if (!node || node.disabled) return false;
+    node.focus({ preventScroll: true });
+    node.scrollIntoView({ block: "nearest", inline: "nearest" });
+    return true;
+  };
+  useLayoutEffect(() => {
+    // The Dock, other apps and Quick Look also navigate an already open Files window.
+    if (w.revealInFiles) {
+      const target = item(w.revealInFiles);
+      if (target && !trashed(target)) {
+        const folder = target.parent || "";
+        if (folder === id && !refined && reachable(route)) {
+          const request = {
+            ...route,
+            focus: target.id,
+            top: listing.current.scrollTop,
+          };
+          restoreRow.current = request;
+          point(target.id);
+          setRoute(request);
+        } else visit({ ...directory(folder), focus: target.id });
+      }
+      windowPatch("files", { revealInFiles: null });
+    } else if (w.file !== id) nav(w.file);
+  }, [w.file, w.revealInFiles]);
+  useLayoutEffect(() => {
+    const request = restoreRow.current;
+    if (!request || request !== route) return;
+    restoreRow.current = null;
+    listing.current.scrollTop = request.top || 0;
+    if (request.focus) focusRow(request.focus);
+  }, [route]);
+  function refine(patch) {
+    point("");
+    expand("");
+    listing.current.scrollTop = 0;
+    setRoute({ ...route, ...patch });
+  }
+  function search(all = false) {
+    if (all && !bin && id !== "all") refine({ anywhere: true });
+    searchBox.current.focus();
+    searchBox.current.select();
+  }
+  function resetSearch() {
+    refine(directory(id));
+    search();
+  }
+  function selectRow(index) {
+    const row = rows[Math.min(rows.length - 1, Math.max(index, 0))];
+    if (!row || bin) return;
+    if (!focusRow(row.id)) {
+      const request = {
+        ...route,
+        focus: row.id,
+        top: listing.current.scrollTop,
+      };
+      restoreRow.current = request;
+      point(row.id);
+      setRoute(request);
+    }
+  }
+  function preview(i) {
+    ui({
+      target: i.id,
+      overlay: "peek",
+      peekOrder: rows.map((f) => f.id),
+      peekSearch: null,
+      fromFiles: true,
+      fromStudy: false,
+    });
+  }
+  function rowKeys(e, i, index) {
+    if (e.key === "Escape" && expanded === i.id && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      e.stopPropagation();
+      expand("");
+      e.currentTarget.querySelector(".fileDisclosure")?.focus();
+      return;
+    }
+    if (
+      bin ||
+      !e.target.dataset.file ||
+      e.nativeEvent.isComposing ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey
+    )
+      return;
+    const key = e.key;
+    if (key === " ") {
+      e.preventDefault();
+      if (!e.repeat) preview(i);
+      return;
+    }
+    if (key === "F2") {
+      e.preventDefault();
+      if (!e.repeat) rename(i);
+      return;
+    }
+    if (
+      ![
+        "ArrowDown",
+        "ArrowUp",
+        "Home",
+        "End",
+        ...(grid ? ["ArrowLeft", "ArrowRight"] : []),
+      ].includes(key)
+    )
+      return;
+    e.preventDefault();
+    const columns = grid
+      ? getComputedStyle(listing.current).gridTemplateColumns.split(" ").length
+      : 1;
+    const next = {
+      ArrowUp: index - columns,
+      ArrowDown: index + columns,
+      ArrowLeft: index - 1,
+      ArrowRight: index + 1,
+      Home: 0,
+      End: rows.length - 1,
+    }[key];
+    if (next < 0 && key === "ArrowUp") searchBox.current.focus();
+    else selectRow(next);
+  }
+  useEffect(() => {
+    const owner = listing.current.closest(".win");
+    function keys(e) {
+      if (
+        !owner.classList.contains("front") ||
+        moving ||
+        S.overlay ||
+        S.dialog ||
+        e.defaultPrevented ||
+        e.isComposing
+      )
+        return;
+      // A just-disabled navigation button leaves focus on the document.
+      if (e.target !== document.body && !owner.contains(e.target)) return;
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && !e.altKey && e.code === "KeyF") search(e.shiftKey);
+      else if (
+        mod &&
+        !e.shiftKey &&
+        !e.altKey &&
+        e.code === "BracketLeft" &&
+        back
+      )
+        visit(back, -1);
+      else if (
+        mod &&
+        !e.shiftKey &&
+        !e.altKey &&
+        e.code === "BracketRight" &&
+        forward
+      )
+        visit(forward, 1);
+      else if (!mod && e.altKey && e.key === "ArrowUp" && id)
+        nav(item(id)?.parent || "");
+      else if (
+        e.target === searchBox.current &&
+        !mod &&
+        !e.altKey &&
+        !bin &&
+        rows.length &&
+        e.key === "ArrowDown"
+      )
+        selectRow(0);
+      else if (
+        e.target === searchBox.current &&
+        !mod &&
+        !e.altKey &&
+        !bin &&
+        rows.length &&
+        e.key === "Enter"
+      )
+        openFile(rows[0].id);
+      else if (e.key === "Escape" && refined) resetSearch();
+      else return;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    document.addEventListener("keydown", keys);
+    return () => document.removeEventListener("keydown", keys);
+  });
   const valid = (f) => {
     while (f) {
       if (f.id === moving) return false;
@@ -311,91 +639,205 @@ export function Files({ w }) {
         ingest(e.dataTransfer.files, parent).catch((e) => toast(e.message));
       }}
     >
-      <aside className="side">
+      <aside className="side" aria-label="文件位置">
+        <h5 className="placeHeader">位置</h5>
         {places.map(([k, n, t]) => (
-          <B key={k} n={n} c={k === id ? "sel" : ""} fn={() => nav(k)}>
+          <B
+            key={k}
+            n={n}
+            c={k === id ? "sel" : ""}
+            aria-current={k === id ? "location" : undefined}
+            fn={() => nav(k)}
+          >
             {t}
           </B>
         ))}
-        <h5>文件夹</h5>
-        {folders.map((i) => (
-          <B
-            key={i.id}
-            t={fullPath(i.id)}
-            style={{
-              paddingLeft: 12 + Math.min(3, trail(i.parent).length) * 14,
-            }}
-            c={i.id === id ? "sel" : ""}
-            fn={() => nav(i.id)}
+        {!!folders.length && (
+          <button
+            className="foldersToggle line"
+            aria-expanded={foldersOpen}
+            onClick={() => expandFolders(!foldersOpen)}
           >
-            <FIcon i={i} size={20} />
-            <span className="ell">{i.name}</span>
-          </B>
-        ))}
-      </aside>
-      <div className="col flex">
-        <div className="filesTop bar">
-          <B
-            n="ArrowUp"
-            t="上一级"
-            disabled={!id}
-            fn={() => nav(item(id)?.parent || "")}
-          />
-          <div className="filePath flex line" title={fullPath(parent)}>
-            {parent && (
-              <button className="ell" onClick={() => nav(item(id).parent)}>
-                {item(item(id).parent)?.name || "桌面"}{" "}
-                <I n="ChevronRight" size={13} />
-              </button>
-            )}
-            <b className="ell">
-              {item(id)?.name || places.find((p) => p[0] === id)?.[2]}
-            </b>
-          </div>
-          <input
-            className="find"
-            placeholder="搜索当前位置"
-            value={q}
-            onChange={(e) => set(e.target.value)}
-          />
-          <B
-            t="切换视图"
-            n={grid ? "List" : "LayoutGrid"}
-            fn={() => {
-              view(!grid);
-              config({ fileGrid: !grid });
-            }}
-          />
-        </div>
-        <div className="filesActions bar">
-          {bin ? (
-            <B n="Trash2" fn={() => purge()}>
-              清空回收站
+            <span className="flex">文件夹</span>
+            <I n="ChevronDown" size={13} />
+          </button>
+        )}
+        {foldersOpen &&
+          folders.map((i) => (
+            <B
+              key={i.id}
+              t={fullPath(i.id)}
+              aria-current={i.id === id ? "location" : undefined}
+              style={{
+                paddingLeft: 10 + Math.min(3, trail(i.parent).length) * 14,
+              }}
+              c={i.id === id ? "placeFolder sel" : "placeFolder"}
+              fn={() => nav(i.id)}
+            >
+              <FIcon i={i} size={18} />
+              <span className="ell">{i.name}</span>
             </B>
-          ) : (
-            <>
-              <B n="FilePlus" fn={() => create("notes", parent)}>
-                新建笔记
-              </B>
+          ))}
+      </aside>
+      <div className="col flex filePanel">
+        <div className="filesTop bar">
+          <div className="fileNav line">
+            <B
+              n="ChevronLeft"
+              t="后退"
+              aria-keyshortcuts="Control+["
+              disabled={!back}
+              fn={() => visit(back, -1)}
+            />
+            <B
+              n="ChevronRight"
+              t="前进"
+              aria-keyshortcuts="Control+]"
+              disabled={!forward}
+              fn={() => visit(forward, 1)}
+            />
+            <B
+              n="ArrowUp"
+              t="上一级"
+              aria-keyshortcuts="Alt+ArrowUp"
+              disabled={!id}
+              fn={() => nav(item(id)?.parent || "")}
+            />
+          </div>
+          <div
+            className="filePath flex line"
+            title={parent ? fullPath(parent) : title}
+          >
+            <b className="ell">{title}</b>
+          </div>
+          <div className="filesActions bar">
+            {bin ? (
               <B
-                n="FolderPlus"
-                fn={async () => {
-                  const name = await ask("新建文件夹", "未命名文件夹");
-                  if (name) add("folder", name, parent);
-                }}
+                n="Trash2"
+                t="清空回收站"
+                disabled={!S.items.some((i) => i.deleted)}
+                fn={() => purge()}
               >
-                文件夹
+                清空回收站
               </B>
-              <div className="flex" />
-              <B n="FolderInput" fn={() => importFiles(true)}>
-                导入目录
-              </B>
-              <B c="primary" n="Upload" fn={() => importFiles(false)}>
-                导入文件
-              </B>
-            </>
-          )}
+            ) : (
+              <>
+                <B n="FilePlus" t="新建笔记" fn={() => create("notes", parent)}>
+                  新建笔记
+                </B>
+                <B
+                  n="FolderPlus"
+                  t="新建文件夹"
+                  fn={async () => {
+                    const name = await ask("新建文件夹", "未命名文件夹");
+                    if (name) add("folder", name, parent);
+                  }}
+                >
+                  文件夹
+                </B>
+                <span aria-hidden="true" className="fileDivider" />
+                <B n="FolderInput" t="导入目录" fn={() => importFiles(true)}>
+                  导入目录
+                </B>
+                <B
+                  c="fileImport"
+                  n="Upload"
+                  t="导入文件"
+                  fn={() => importFiles(false)}
+                >
+                  导入文件
+                </B>
+              </>
+            )}
+            <span aria-hidden="true" className="fileDivider" />
+            <B
+              t="切换视图"
+              n={grid ? "List" : "LayoutGrid"}
+              aria-pressed={grid}
+              fn={() => {
+                view(!grid);
+                config({ fileGrid: !grid });
+              }}
+            />
+          </div>
+          <div className="fileQuery line" onMouseDown={focusSearch}>
+            <I n="Search" size={15} />
+            <input
+              className="find"
+              aria-label="搜索文件"
+              aria-keyshortcuts="Control+F"
+              title="搜索当前位置 · Ctrl + F　搜索全部文件 · Ctrl + Shift + F"
+              ref={searchBox}
+              placeholder={globalSearch ? "搜索全部文件" : "搜索当前位置"}
+              value={q}
+              onChange={(e) => refine({ q: e.target.value })}
+            />
+            {q && (
+              <B
+                c="fileClear"
+                t="清空搜索"
+                n="X"
+                fn={() => {
+                  refine({ q: "" });
+                  search();
+                }}
+              />
+            )}
+            <B
+              n="SlidersHorizontal"
+              c="fileFilter"
+              t="筛选文件"
+              aria-pressed={refined}
+              aria-expanded={refined}
+              fn={() => (refined ? resetSearch() : refine({ filtering: true }))}
+            />
+          </div>
         </div>
+        {refined && (
+          <div className="fileRefine line">
+            {!bin && id !== "all" ? (
+              <div
+                className="line fileScopes"
+                role="group"
+                aria-label="搜索范围"
+              >
+                <button
+                  aria-pressed={!anywhere}
+                  title={title}
+                  onClick={() => refine({ anywhere: false, filtering: true })}
+                >
+                  当前位置
+                </button>
+                <button
+                  aria-pressed={anywhere}
+                  onClick={() => refine({ anywhere: true })}
+                >
+                  全部文件
+                </button>
+              </div>
+            ) : (
+              <span className="scopeLabel">{title}</span>
+            )}
+            <select
+              aria-label="文件种类"
+              value={kind}
+              onChange={(e) =>
+                refine({ kind: e.target.value, filtering: true })
+              }
+            >
+              <option value="">所有种类</option>
+              {Object.entries(names).map(([type, name]) => (
+                <option value={type} key={type}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <div className="flex" />
+            <button className="fileReset" onClick={resetSearch}>
+              取消
+            </button>
+          </div>
+        )}
         {!grid && (
           <div className="fileHead">
             {[
@@ -429,33 +871,33 @@ export function Files({ w }) {
             ))}
           </div>
         )}
-        <div className={"flex scroll " + (grid ? "gridFiles" : "listFiles")}>
+        <div
+          className={"flex scroll " + (grid ? "gridFiles" : "listFiles")}
+          ref={listing}
+        >
           <ProgressiveList
             rows={rows}
-            key={JSON.stringify([id, q, grid, sort])}
+            include={cursor ? rows.findIndex((row) => row.id === cursor) : -1}
+            key={JSON.stringify([id, q, kind, anywhere, grid, sort])}
           >
-            {(i) => (
+            {(i, index) => (
               <div
                 className="fileRow"
-                key={i.id}
-                onKeyDown={(e) => {
+                data-current={cursor === i.id || undefined}
+                data-expanded={expanded === i.id || undefined}
+                onBlur={(e) => {
                   if (
-                    !bin &&
-                    e.key === " " &&
-                    e.target.classList.contains("flex")
-                  ) {
-                    e.preventDefault();
-                    ui({
-                      target: i.id,
-                      overlay: "peek",
-                      peekOrder: rows.map((f) => f.id),
-                      peekSearch: null,
-                      fromFiles: true,
-                    });
-                  }
+                    expanded === i.id &&
+                    !e.currentTarget.contains(e.relatedTarget)
+                  )
+                    expand("");
                 }}
+                key={i.id}
+                onKeyDown={(e) => rowKeys(e, i, index)}
               >
                 <button
+                  onFocus={() => point(i.id)}
+                  aria-keyshortcuts="Space F2"
                   disabled={bin}
                   className="line flex"
                   title={fullPath(i.id)}
@@ -477,8 +919,16 @@ export function Files({ w }) {
                 >
                   <FIcon i={i} size={grid ? 56 : 31} />
                   <span className="ell">
-                    {i.name}
-                    {["all", "fav"].includes(id) && !grid && (
+                    <MatchedText text={i.name} term={term} />
+                    {term && !grid && !i.name.toLowerCase().includes(term) && (
+                      <small className="ell fileExcerpt">
+                        <MatchedText
+                          text={matchSnippet(content(i), term)}
+                          term={term}
+                        />
+                      </small>
+                    )}
+                    {(globalSearch || id === "fav") && !grid && (
                       <small className="ell where">{fullPath(i.parent)}</small>
                     )}
                   </span>
@@ -496,6 +946,15 @@ export function Files({ w }) {
                     </small>
                     <small className="kind">{names[i.type]}</small>
                   </>
+                )}
+                {!grid && !bin && (
+                  <B
+                    c="fileDisclosure"
+                    n="Ellipsis"
+                    t="更多文件操作"
+                    aria-expanded={expanded === i.id}
+                    fn={() => expand(expanded === i.id ? "" : i.id)}
+                  />
                 )}
                 <div className="line actions">
                   {bin ? (
@@ -517,9 +976,16 @@ export function Files({ w }) {
                   ) : (
                     <>
                       <B
+                        n="Eye"
+                        t="快速查看"
+                        aria-keyshortcuts="Space"
+                        fn={() => preview(i)}
+                      />
+                      <B
                         n="Star"
                         c={i.star ? "star" : ""}
                         t="收藏"
+                        aria-pressed={!!i.star}
                         fn={() => patch(i.id, { star: !i.star })}
                       />
                       <B n="Pencil" t="重命名" fn={() => rename(i)} />
@@ -535,8 +1001,27 @@ export function Files({ w }) {
             )}
           </ProgressiveList>
           {!rows.length && (
-            <Empty id={bin ? "bin" : "folder"}>
-              {q ? "没有匹配的文件" : bin ? "回收站为空" : "这里还没有文件"}
+            <Empty
+              id={bin ? "bin" : "folder"}
+              action={
+                (term || kind) &&
+                !globalSearch &&
+                !bin && (
+                  <B
+                    c="fileWiden"
+                    n="Search"
+                    fn={() => refine({ anywhere: true })}
+                  >
+                    搜索全部文件
+                  </B>
+                )
+              }
+            >
+              {term || kind
+                ? "没有匹配的文件"
+                : bin
+                  ? "回收站为空"
+                  : "这里还没有文件"}
             </Empty>
           )}
         </div>
@@ -547,25 +1032,71 @@ export function Files({ w }) {
             dismiss={() => remember(null)}
           />
         ) : (
-          <small className="foot">{rows.length} 个项目　·　保存在本机</small>
+          <div className="foot fileStatus line">
+            <div className="line flex fileCrumbs" aria-label="当前位置">
+              {location && (
+                <>
+                  <button title="返回桌面目录" onClick={() => nav("")}>
+                    <I n="House" size={14} />
+                  </button>
+                  {trail(location)
+                    .slice(-3)
+                    .map((folder) => (
+                      <span className="line" key={folder.id}>
+                        <I n="ChevronRight" size={12} />
+                        <button
+                          className="ell"
+                          title={fullPath(folder.id)}
+                          onClick={() => nav(folder.id)}
+                        >
+                          {folder.name}
+                        </button>
+                      </span>
+                    ))}
+                </>
+              )}
+            </div>
+            <span role="status">{rows.length} 个项目</span>
+            <div className="flex" />
+          </div>
         )}
       </div>
       {item(moving) && (
         <MovePicker
           file={item(moving)}
           folders={folders}
-          cancel={() => move("")}
+          cancel={() => {
+            move("");
+            requestAnimationFrame(() => focusRow(moving));
+          }}
           onMove={dest}
         />
       )}
     </div>
   );
 }
+function Checklist({ text, policy }) {
+  const root = useRef(null);
+  useLayoutEffect(() => {
+    const checks = noteChecks(text, true);
+    const renderer = new marked.Renderer();
+    renderer.checkbox = checks.checkbox;
+    const html = marked.parse(text, { renderer, breaks: true });
+    const fragment = DOMPurify.sanitize(html, {
+      ...policy,
+      RETURN_DOM_FRAGMENT: true,
+    });
+    checks.mount(fragment, marked);
+    root.current.replaceChildren(fragment);
+  }, [text, policy]);
+  return <div ref={root} className="markdown" />;
+}
 const MathMarkdown = lazy(() => import("./mathMarkdown"));
 export const Markdown = memo(function Markdown({
   text,
   notes = false,
   math = false,
+  checklist = false,
 }) {
   const policy = {
     ALLOWED_TAGS: [
@@ -603,10 +1134,17 @@ export const Markdown = memo(function Markdown({
   if (math && text?.includes("$")) {
     return (
       <Suspense fallback={<Markdown text={text} notes={notes} />}>
-        <MathMarkdown text={text} notes={notes} policy={policy} />
+        <MathMarkdown
+          text={text}
+          notes={notes}
+          policy={policy}
+          checklist={checklist}
+        />
       </Suspense>
     );
   }
+  if (checklist && hasNoteTasks(text))
+    return <Checklist text={text} policy={policy} />;
   const renderer = new marked.Renderer();
   if (notes || math)
     renderer.checkbox = ({ checked }) => (checked ? "☑ " : "☐ ");
@@ -629,10 +1167,14 @@ export function Notes({ i, w }) {
     [width, measure] = useState(w.w),
     [drawer, open] = useState(false),
     [collapsed, collapse] = useState(false),
-    [panel, pop] = useState(""),
+    [panel, setPanel] = useState(""),
+    panelTrigger = useRef(),
+    panelRoot = useRef(),
     [selection, select] = useState(""),
     [term, find] = useState(null),
     [match, choose] = useState(-1),
+    [includeNote, revealNote] = useState(-1),
+    noteList = useRef(),
     findBox = useRef(),
     scrollRatio = useRef(0),
     ref = useRef(),
@@ -641,6 +1183,12 @@ export function Notes({ i, w }) {
     searchBox = useRef();
   const narrow = width < 760,
     compact = width < 600;
+  useDrawerFocus(
+    root,
+    !!(narrow && drawer && i),
+    ":scope > .side",
+    ":scope > .notePage",
+  );
   const view = compact && mode === 2 ? 0 : mode;
   useEditorPosition(ref, i?.id, "notes", view !== 1);
   useSaveVersion(i, "text", i?.text);
@@ -709,9 +1257,73 @@ export function Notes({ i, w }) {
         .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned)),
     [S.items, search],
   );
+  const selectedRecord = i ? notes.indexOf(i) : -1;
   const tags = noteTags(i);
   const parent = item(i?.parent);
-  const close = () => pop("");
+  const close = () => setPanel("");
+  function pop(name) {
+    if (!panel) panelTrigger.current = document.activeElement;
+    setPanel(name);
+  }
+  function dismissPanel() {
+    close();
+    const trigger = panelTrigger.current;
+    if (trigger?.isConnected && trigger.getClientRects().length)
+      trigger.focus({ preventScroll: true });
+  }
+  useLayoutEffect(() => {
+    const box = panelRoot.current;
+    if (box && !box.contains(document.activeElement)) {
+      (box.querySelector("button:not(:disabled)") || box).focus({
+        preventScroll: true,
+      });
+    }
+  }, [panel]);
+  function selectNote(note) {
+    openFile(note.id);
+    open(false);
+    requestAnimationFrame(() => {
+      if (!root.current?.closest(".front")) return;
+      const pane = ref.current?.hidden ? read.current : ref.current;
+      if (pane?.dataset.note === note.id) pane.focus({ preventScroll: true });
+    });
+  }
+  function returnToEditor() {
+    open(false);
+    const editor = view === 1 ? read.current : ref.current;
+    editor?.focus({ preventScroll: true });
+  }
+  function focusRecord(index) {
+    if (!notes.length) return;
+    if (index < 0) return searchBox.current?.focus();
+    const target = Math.min(notes.length - 1, index);
+    const focus = () => {
+      const row = noteList.current?.querySelectorAll(".record")[target];
+      if (!row || !root.current?.closest(".front")) return false;
+      row.focus({ preventScroll: true });
+      row.scrollIntoView({ block: "nearest" });
+      return true;
+    };
+    if (!focus()) {
+      revealNote(target);
+      requestAnimationFrame(focus);
+    }
+  }
+  useLayoutEffect(() => {
+    revealNote(-1);
+    if (noteList.current) noteList.current.scrollTop = 0;
+  }, [search]);
+  useLayoutEffect(() => {
+    // An external open (Files, search, a source link) can select a note
+    // outside the current filter. Keep the incoming document visible.
+    if (i && search && selectedRecord < 0) set("");
+  }, [i?.id]);
+  useLayoutEffect(() => {
+    if (!search && selectedRecord >= 0)
+      noteList.current
+        ?.querySelector(".record.sel")
+        ?.scrollIntoView({ block: "nearest" });
+  }, [i?.id, drawer, collapsed, search, narrow]);
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => {
       if (entry.contentRect.width) measure(entry.contentRect.width);
@@ -899,6 +1511,43 @@ export function Notes({ i, w }) {
           12;
     }
   }
+  function toggleTask(event) {
+    const button = event.target.closest("button.noteCheck");
+    if (!button || item(i.id)?.text !== i.text) return;
+    const pos = Number(button.dataset.offset);
+    if (!taskAt(i.text, pos)) return;
+    const next = taskChecked(i.text[pos]) ? " " : "x";
+    const editor = ref.current;
+    const start = editor.selectionStart,
+      end = editor.selectionEnd;
+    const top = editor.scrollTop,
+      readTop = read.current.scrollTop;
+    const hidden = editor.hidden;
+    // Even in reading mode, go through the same native undo stack used by
+    // typing. Restore the selection and the reading position before paint.
+    const at = i.text.slice(0, pos).replace(/\r\n?/g, "\n").length;
+    try {
+      editor.hidden = false;
+      editor.focus({ preventScroll: true });
+      editor.setSelectionRange(at, at + 1);
+      if (!document.execCommand("insertText", false, next)) {
+        editor.setRangeText(next, at, at + 1, "preserve");
+        patch(i.id, { text: editor.value });
+      }
+    } finally {
+      editor.setSelectionRange(start, end);
+      editor.scrollTop = top;
+      editor.hidden = hidden;
+    }
+    const pane = read.current;
+    requestAnimationFrame(() => {
+      if (!pane.isConnected) return;
+      pane.scrollTop = readTop;
+      pane
+        .querySelector('.noteCheck[data-offset="' + at + '"]')
+        ?.focus({ preventScroll: true });
+    });
+  }
   function chooseText() {
     const range = window.getSelection();
     select(
@@ -1001,9 +1650,14 @@ export function Notes({ i, w }) {
       onKeyDown={(e) => {
         if (e.nativeEvent.isComposing) return;
         if (e.key === "Escape") {
-          if (panel) close();
+          if (panel) dismissPanel();
           else if (term !== null) finishFind();
-          else open(false);
+          else if (e.target.closest(".side") && q) filter("");
+          else if (drawer || (i && e.target.closest(".side"))) returnToEditor();
+          else return;
+          e.preventDefault();
+          e.stopPropagation();
+          return;
         }
         if (term !== null && e.key === "F3") {
           e.preventDefault();
@@ -1038,81 +1692,120 @@ export function Notes({ i, w }) {
         <button
           aria-label="收起列表"
           className="noteBackdrop"
-          onClick={() => open(false)}
+          onClick={returnToEditor}
         />
       )}
-      <aside className="side wide">
-        <div className="line noteCreate">
-          <B c="flex" n="NotebookPen" fn={() => newNote()}>
-            新建笔记
-          </B>
-          <B
-            n="ChevronDown"
-            t="笔记模板"
-            aria-expanded={panel === "templates"}
-            fn={() => pop("templates")}
-          />
+      <aside className="side wide" aria-label="笔记列表">
+        <div className="line noteLibraryTop">
+          <div className="line noteSearch flex" onMouseDown={focusSearch}>
+            <I n="Search" size={15} />
+            <input
+              ref={searchBox}
+              value={q}
+              placeholder="搜索笔记"
+              aria-label="搜索笔记"
+              title="搜索全部笔记 · Ctrl + Shift + F"
+              aria-keyshortcuts="Control+Shift+F"
+              onChange={(e) => set(e.target.value)}
+              onKeyDown={(e) => {
+                if (
+                  e.nativeEvent.isComposing ||
+                  !notes.length ||
+                  e.metaKey ||
+                  e.ctrlKey ||
+                  e.altKey
+                )
+                  return;
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  if (!e.repeat) selectNote(notes[0]);
+                } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                  e.preventDefault();
+                  focusRecord(e.key === "ArrowDown" ? 0 : notes.length - 1);
+                }
+              }}
+            />
+            {q && <B n="X" t="清空搜索" fn={() => filter("")} />}
+          </div>
+          <div className="line noteCreate">
+            <B c="flex" n="NotebookPen" t="新建笔记" fn={() => newNote()}>
+              新建笔记
+            </B>
+            <B
+              n="ChevronDown"
+              t="笔记模板"
+              aria-expanded={panel === "templates"}
+              fn={() => pop("templates")}
+            />
+          </div>
         </div>
-        <div className="line noteSearch">
-          <I n="Search" size={15} />
-          <input
-            ref={searchBox}
-            value={q}
-            placeholder="搜索笔记"
-            aria-label="搜索笔记"
-            title="搜索全部笔记 · Ctrl + Shift + F"
-            onChange={(e) => set(e.target.value)}
-            onKeyDown={(e) => {
-              if (
-                !e.nativeEvent.isComposing &&
-                e.key === "Enter" &&
-                notes.length
-              ) {
-                e.preventDefault();
-                openFile(notes[0].id);
-                open(false);
-              }
-            }}
-          />
-          {q && <B n="X" t="清空搜索" fn={() => filter("")} />}
-        </div>
-        <div className="line noteGroup">
+        <div className="line noteGroup" role="status">
           <span className="flex">{search ? "搜索结果" : "全部笔记"}</span>
           <span>{notes.length}</span>
         </div>
-        <ProgressiveList rows={notes} key={q}>
-          {(f) => (
-            <button
-              className={"record " + (i === f ? "sel" : "")}
-              key={f.id}
-              title={f.name}
-              onClick={() => {
-                openFile(f.id);
-                open(false);
-              }}
-            >
-              <b className="ell">
-                {f.pinned && <Pin size={13} fill="currentColor" />}{" "}
-                {f.name || "未命名笔记"}
-              </b>
-              <small className="ell">
-                {f.text
-                  ?.slice(0, 130)
-                  .replace(/^[#>\s]+/, "")
-                  .replace(/\s+/g, " ") || "空白笔记"}
-              </small>
-              <small className="ell line noteStamp">
-                {date(f.updated)}
-                <span className="ell">
-                  {[item(f.parent)?.name, ...noteTags(f).map((t) => "#" + t)]
-                    .filter(Boolean)
-                    .join("  ")}
-                </span>
-              </small>
-            </button>
+        <div className="noteRecords flex scroll" ref={noteList}>
+          <ProgressiveList
+            rows={notes}
+            key={q}
+            include={Math.max(includeNote, search ? -1 : selectedRecord)}
+          >
+            {(f, index) => (
+              <button
+                className={"record " + (i === f ? "sel" : "")}
+                key={f.id}
+                title={f.name}
+                aria-current={i === f ? "true" : undefined}
+                onClick={() => selectNote(f)}
+                onKeyDown={(e) => {
+                  if (
+                    e.nativeEvent.isComposing ||
+                    e.metaKey ||
+                    e.ctrlKey ||
+                    e.altKey
+                  )
+                    return;
+                  const next = {
+                    ArrowUp: index - 1,
+                    ArrowDown: index + 1,
+                    Home: 0,
+                    End: notes.length - 1,
+                  }[e.key];
+                  if (next == null) return;
+                  e.preventDefault();
+                  focusRecord(next);
+                }}
+              >
+                <b className="ell">
+                  {f.pinned && <Pin size={12} fill="currentColor" />}
+                  <MatchedText text={f.name || "未命名笔记"} term={search} />
+                </b>
+                <small className="ell">
+                  <MatchedText
+                    text={matchSnippet(f.text || "", search) || "空白笔记"}
+                    term={search}
+                  />
+                </small>
+                <small className="ell line noteStamp">
+                  {date(f.updated)}
+                  <span className="ell">
+                    <MatchedText
+                      text={[
+                        item(f.parent)?.name,
+                        ...noteTags(f).map((t) => "#" + t),
+                      ]
+                        .filter(Boolean)
+                        .join("  ")}
+                      term={search}
+                    />
+                  </span>
+                </small>
+              </button>
+            )}
+          </ProgressiveList>
+          {!notes.length && q && (
+            <small className="noteNoResults">没有匹配的笔记</small>
           )}
-        </ProgressiveList>
-        {!notes.length && q && <small>没有匹配的笔记</small>}
+        </div>
       </aside>
       {i ? (
         <div className="col flex notePage">
@@ -1120,6 +1813,7 @@ export function Notes({ i, w }) {
             <B
               n="PanelLeft"
               t="笔记列表"
+              data-toggle-sidebar=""
               aria-expanded={narrow ? drawer : !collapsed}
               fn={() => (narrow ? open(!drawer) : collapse(!collapsed))}
             />
@@ -1347,10 +2041,11 @@ export function Notes({ i, w }) {
                 ref={read}
                 tabIndex={-1}
                 className="flex scroll read"
+                onClick={toggleTask}
                 onMouseUp={chooseText}
                 onKeyUp={chooseText}
               >
-                <Markdown text={i.text} notes math />
+                <Markdown text={i.text} notes math checklist />
                 {!i.text.trim() && (
                   <B n="Pencil" fn={() => switchView(0)}>
                     开始写作
@@ -1412,10 +2107,25 @@ export function Notes({ i, w }) {
           <button
             className="noteShade"
             aria-label="关闭笔记面板"
-            onClick={close}
+            tabIndex={-1}
+            onClick={dismissPanel}
           />
           <div
             role="dialog"
+            aria-modal="true"
+            aria-label={
+              {
+                templates: "从模板新建",
+                outline: "笔记大纲",
+                tags: "编辑标签",
+                card: "新建复习卡",
+                learn: "学习工具",
+                more: "更多笔记操作",
+              }[panel]
+            }
+            ref={panelRoot}
+            onKeyDown={panelKeys}
+            tabIndex={-1}
             className={"notePopover note-" + panel}
             key={panel}
           >
@@ -1476,8 +2186,35 @@ export function Notes({ i, w }) {
                 >
                   发送到画布
                 </B>
-                <B n="Search" t="查找本篇 · Ctrl + F" fn={findHere}>
+                <B
+                  n="Search"
+                  t="查找本篇 · Ctrl + F"
+                  aria-keyshortcuts="Control+F"
+                  data-hint="Ctrl F"
+                  fn={findHere}
+                >
                   查找本篇
+                </B>
+                <B
+                  n="Search"
+                  aria-keyshortcuts="Control+Shift+F"
+                  data-hint="Ctrl Shift F"
+                  fn={() => {
+                    close();
+                    filter("");
+                  }}
+                >
+                  搜索笔记
+                </B>
+                <hr />
+                <B
+                  n="FolderOpen"
+                  fn={() => {
+                    close();
+                    show("files", i.parent || "", { revealInFiles: i.id });
+                  }}
+                >
+                  在文件中显示
                 </B>
                 <B
                   n="Pencil"
@@ -1498,15 +2235,6 @@ export function Notes({ i, w }) {
                   }}
                 >
                   导出
-                </B>
-                <B
-                  n="Search"
-                  fn={() => {
-                    close();
-                    filter("");
-                  }}
-                >
-                  搜索笔记
                 </B>
               </>
             )}
@@ -1586,7 +2314,12 @@ export function Tasks({ w }) {
     [moving, move] = useState(null),
     late = overdue(),
     [undo, remember] = useState(null);
-  const select = (date) => windowPatch(w.id, { date });
+  const select = (date) => windowPatch(w.id, { date, compactSidebar: false });
+  function shiftDay(delta) {
+    const next = new Date(dt);
+    next.setDate(next.getDate() + delta);
+    select(day(next));
+  }
   function month(delta) {
     const start = new Date(now.getFullYear(), now.getMonth() + delta, 1, 12);
     const end = new Date(
@@ -1595,7 +2328,7 @@ export function Tasks({ w }) {
       0,
     ).getDate();
     start.setDate(Math.min(dt.getDate(), end));
-    select(day(start));
+    windowPatch(w.id, { date: day(start) });
   }
   const todos = S.tasks.filter((t) => t.date === d && taskVisible(t));
   const done = todos.filter((t) => t.done).length;
@@ -1672,6 +2405,8 @@ export function Tasks({ w }) {
             </button>
           )}
           {d !== day() && <B fn={() => select(day())}>回到今天</B>}
+          <B n="ChevronLeft" c="stepDay" t="前一天" fn={() => shiftDay(-1)} />
+          <B n="ChevronRight" c="stepDay" t="后一天" fn={() => shiftDay(1)} />
         </div>
         <div className="line dayDetail">
           <span className="flex">
@@ -1817,197 +2552,4 @@ export function Preview({ i }) {
     </div>
   );
 }
-export function Settings({ w }) {
-  const page = w.page || 0,
-    c = S.cfg,
-    [links, set] = useState({});
-  useEffect(() => {
-    if (window.desktop) window.desktop("links").then(set);
-  }, []);
-  useEffect(() => {
-    if (!w.dockPanel || page !== 0) return;
-    document
-      .querySelector(".dockPreferences")
-      ?.scrollIntoView({ block: "center" });
-    windowPatch("settings", { dockPanel: false });
-  }, [w.dockPanel, page]);
-  const toggleCfg = (field, title) => (
-    <div className="pref line">
-      <span className="flex">{title}</span>
-      <button
-        aria-label={title}
-        className={"switch " + (c[field] ? "on" : "")}
-        onClick={() => config({ [field]: !c[field] })}
-      />
-    </div>
-  );
-  return (
-    <div className="split">
-      <aside className="side">
-        <h5>NEXUS OS</h5>
-        {["桌面与外观", "AI 模型", "数据与应用", "关于"].map((t, k) => (
-          <B
-            key={k}
-            n={["Palette", "Sparkles", "Database", "Info"][k]}
-            c={page === k ? "sel" : ""}
-            fn={() => windowPatch("settings", { page: k })}
-          >
-            {t}
-          </B>
-        ))}
-      </aside>
-      <div className="flex scroll pad prefs">
-        {page === 0 ? (
-          <>
-            <h2>桌面与外观</h2>
-            <h5>壁纸</h5>
-            <div className="line wallpapers">
-              {[
-                [4, "金色海岸"],
-                [5, "波光"],
-                [0, "暮色山湖"],
-                [1, "紫夜"],
-                [2, "青岚"],
-              ].map(([k, t]) => (
-                <button
-                  key={k}
-                  className="flex"
-                  onClick={() => config({ wall: k })}
-                >
-                  <div
-                    className={
-                      "wallpic wall" + k + (c.wall === k ? " selected" : "")
-                    }
-                  />
-                  {t}
-                </button>
-              ))}
-            </div>
-            <B
-              n="ImagePlus"
-              fn={() =>
-                pick(
-                  ([file]) => {
-                    const reader = new FileReader();
-                    reader.onload = () =>
-                      config({ wall: 3, custom: reader.result });
-                    reader.readAsDataURL(file);
-                  },
-                  "image/png,image/jpeg,image/webp",
-                  false,
-                )
-              }
-            >
-              自定义壁纸
-            </B>
-            {toggleCfg("dark", "深色窗口")}
-            {toggleCfg("clear", "透明图标")}
-            <DockPreferences />
-            {toggleCfg("widgets", "显示日历组件")}
-            {toggleCfg("clock", "显示模拟时钟")}
-            {c.rememberWork && toggleCfg("continueWidget", "显示继续工作组件")}
-            <div className="pref line">
-              <span className="flex">记住最近打开的资料与科研位置</span>
-              <button
-                aria-label="记住工作位置"
-                aria-pressed={!!c.rememberWork}
-                className={"switch " + (c.rememberWork ? "on" : "")}
-                onClick={() => {
-                  if (c.rememberWork) clearWorkHistory();
-                  config({ rememberWork: !c.rememberWork });
-                }}
-              />
-            </div>
-            {c.rememberWork && (
-              <div className="pref line">
-                <small className="flex">
-                  仅在当前设备保存。关闭记忆会清除最近工作位置。
-                </small>
-                <B
-                  fn={() => {
-                    clearWorkHistory();
-                    toast("最近工作位置已清空");
-                  }}
-                >
-                  清空记录
-                </B>
-              </div>
-            )}
-            {toggleCfg("hideFiles", "隐藏桌面文件")}
-            {toggleCfg("singleClick", "单击打开桌面文件")}
-          </>
-        ) : page === 1 ? (
-          <ProviderSettings />
-        ) : page === 2 ? (
-          <>
-            <h2>本地数据</h2>
-            <p>
-              工作区包含 {S.items.length}{" "}
-              个项目。备份含资料、聊天和设置，请妥善保管。
-            </p>
-            <div className="line">
-              <B
-                n="Download"
-                c="primary"
-                fn={() => backup().catch((e) => toast(e.message))}
-              >
-                导出备份
-              </B>
-              <B n="Upload" fn={() => pick(restore, ".zip", false)}>
-                恢复备份
-              </B>
-            </div>
-            {window.desktop && (
-              <>
-                <h3>关联桌面应用</h3>
-                <p className="hint">
-                  内嵌 PaperInsight
-                  使用独立文献库，需要关联包含本地服务的完整程序目录。原库可从独立版打开。
-                </p>
-                {["research", "paper"].map((id, k) => (
-                  <div className="pref line" key={id}>
-                    <Icon id={id} size={36} />
-                    <div className="flex">
-                      <b>{k ? "PaperInsight" : "Research OS"}</b>
-                      <div className="ell hint" title={links[id]}>
-                        {links[id] || "未关联"}
-                      </div>
-                    </div>
-                    <B
-                      fn={async () => {
-                        await window.desktop("link", id);
-                        set(await window.desktop("links"));
-                      }}
-                    >
-                      选择程序
-                    </B>
-                  </div>
-                ))}
-              </>
-            )}
-          </>
-        ) : (
-          <>
-            <img width="78" height="78" src="./nexus.png" alt="" />
-            <h2>Nexus OS</h2>
-            <UpdatePanel />
-            <p>Ctrl + K　搜索应用和资料</p>
-            <p>Ctrl + J　打开助手</p>
-            <p>Ctrl + N　新建笔记</p>
-            <p>Ctrl + ↑　窗口总览</p>
-            <p>Ctrl + F3　聚焦程序坞</p>
-            <p>Ctrl + Alt + D　切换程序坞自动隐藏</p>
-            <p>Ctrl + Alt + ← / →　左右平铺</p>
-            <p>Ctrl + Shift + D　显示桌面</p>
-            <p>
-              双击窗口标题栏最大化，拖动窗口边缘调整大小。右键桌面可以新建项目或更换壁纸。
-            </p>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-import { ui } from "./model";
-import { ProviderSettings } from "./providers";
-import { UpdatePanel } from "./UpdatePanel";
+export { Settings } from "./Settings";

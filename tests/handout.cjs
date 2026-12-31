@@ -319,6 +319,50 @@ require("./launch.cjs")(async (p, shot, resize, app) => {
     await dock("学习中心");
     await open("第二讲.pdf");
     await paper.locator(".extract").getByText("Course page one").waitFor();
+    const sidebar = paper.locator(".sidebarGrip");
+    await sidebar.waitFor();
+    const aside = paper.locator(".excerpts");
+    const start = (await aside.boundingBox()).width;
+    await sidebar.focus();
+    await key("Shift+ArrowLeft");
+    await p.waitForFunction(
+      (px) =>
+        document.querySelector(".handoutReader .excerpts")?.offsetWidth >
+        px + 22,
+      start,
+    );
+    await key("Enter");
+    await p.waitForFunction(
+      (px) =>
+        Math.abs(
+          document.querySelector(".handoutReader .excerpts")?.offsetWidth - px,
+        ) < 2,
+      start,
+    );
+    await key("Control+f");
+    const search = paper.getByLabel("搜索课件全文");
+    await search.fill("page");
+    await paper.locator(".pageMatches").getByText("1 / 2 页").waitFor();
+    await key("Enter");
+    await paper.locator(".pageMatches").getByText("2 / 2 页").waitFor();
+    await shot("interior-paper");
+    await key("Control+Shift+s");
+    await sidebar.waitFor({ state: "hidden" });
+    await key("Control+Shift+s");
+    await sidebar.waitFor();
+    assert.equal(await search.inputValue(), "page");
+    await search.focus();
+    await key("Shift+Enter");
+    await paper.locator(".pageMatches").getByText("1 / 2 页").waitFor();
+    await key("Escape");
+    assert.equal(await search.inputValue(), "");
+    await paper
+      .locator(".handoutAside")
+      .getByText("本页原文", { exact: true })
+      .click();
+    console.log(
+      "PASS right sidebar sizing, next and previous full-text hits, search continuity",
+    );
     await label("下一页");
     await paper
       .locator(".extract")

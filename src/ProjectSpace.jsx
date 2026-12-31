@@ -5,7 +5,7 @@ import {
   filePath,
 } from "./sourceLinks";
 import { FIcon } from "./ui";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   Network,
   Search,
@@ -31,11 +31,9 @@ import {
   add,
   item,
   patch,
-  uid,
   openProjectFile,
   names,
   live,
-  toast,
   ask,
   trashed,
 } from "./model";
@@ -63,41 +61,144 @@ export const tabs = [
   ["weekly", "科研周报", CalendarDays],
 ];
 const linked = (i) => (i.refs || []).map(item).filter((f) => f && !trashed(f));
-export function ProjectNav({ i, tab, set }) {
+const groups = [
+  ["项目", 4, 9, 2, 11],
+  ["阅读", 5, 3, 10],
+  ["实验", 6, 0, 1],
+  ["成果", 7, 12, 13, 8],
+];
+export function ProjectNav({ i, tab, set, visible }) {
+  const root = useRef(null);
+  const [folded, fold] = useState([]);
+  const counts = {
+    3: i.evidence?.length,
+    5: i.papers?.length,
+    1: i.runs?.length,
+    9: linked(i).length,
+  };
+  useLayoutEffect(() => {
+    if (!visible) return;
+    const current = groups.find(([, ...ids]) => ids.includes(tab))?.[0];
+    // A jump from a document or graph may target a group that was folded.
+    fold((old) =>
+      old.includes(current) ? old.filter((v) => v !== current) : old,
+    );
+    const el = root.current;
+    const reveal = () => {
+      const selected = el.querySelector("[aria-current]");
+      if (!selected?.offsetHeight) return;
+      const panel = el.getBoundingClientRect();
+      const row = selected.getBoundingClientRect();
+      if (row.top < panel.top + 8) el.scrollTop += row.top - panel.top - 8;
+      else if (row.bottom > panel.bottom - 8)
+        el.scrollTop += row.bottom - panel.bottom + 8;
+    };
+    const observer = new ResizeObserver(reveal);
+    observer.observe(el);
+    const frame = requestAnimationFrame(reveal);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [tab, visible]);
+
+  function navigate(e) {
+    if (
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.shiftKey ||
+      e.nativeEvent.isComposing
+    )
+      return;
+    const button = e.target.closest("button");
+    if (!button) return;
+    const section = button.closest("section");
+    const group = section.querySelector(".projectGroup");
+    const horizontal = e.key === "ArrowLeft" || e.key === "ArrowRight";
+    if (horizontal && group.offsetHeight) {
+      e.preventDefault();
+      const expanded = group.getAttribute("aria-expanded") === "true";
+      if (e.key === "ArrowLeft") {
+        group.focus();
+        if (expanded) group.click();
+      } else if (!expanded) group.click();
+      else if (button === group) section.querySelector("[data-module]").focus();
+      return;
+    }
+    if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) return;
+    e.preventDefault();
+    const buttons = [...root.current.querySelectorAll("button")].filter(
+      (el) => el.offsetHeight,
+    );
+    const index = buttons.indexOf(button);
+    const next = {
+      Home: 0,
+      End: buttons.length - 1,
+      ArrowUp: index - 1,
+      ArrowDown: index + 1,
+    };
+    buttons[next[e.key]]?.focus();
+  }
   return (
-    <nav className="projectNav" aria-label="项目导航">
-      {[
-        ["项目", 4, 9, 2, 11],
-        ["阅读", 5, 3, 10],
-        ["实验", 6, 0, 1],
-        ["成果", 7, 12, 13, 8],
-      ].map(([label, ...ids]) => (
-        <section key={label}>
-          <small>{label}</small>
-          {ids.map((k) => {
-            const [key, name, Icon] = tabs[k];
-            const count = {
-              3: i.evidence?.length,
-              5: i.papers?.length,
-              1: i.runs?.length,
-              9: linked(i).length,
-            }[k];
-            return (
-              <button
-                key={k}
-                title={name}
-                aria-label={name}
-                aria-current={tab === k ? "page" : undefined}
-                onClick={() => set(k)}
-              >
-                <Icon size={17} />
-                <span>{name}</span>
-                {!!count && <em>{count}</em>}
-              </button>
-            );
-          })}
-        </section>
-      ))}
+    <nav
+      id="project-nav"
+      ref={root}
+      hidden={!visible}
+      onKeyDown={navigate}
+      className="projectNav"
+      aria-label="项目导航"
+    >
+      {groups.map(([label, ...ids]) => {
+        const expanded = !folded.includes(label);
+        return (
+          <section key={label}>
+            <button
+              type="button"
+              className="projectGroup"
+              aria-expanded={expanded}
+              aria-controls={"project-group-" + ids[0]}
+              aria-label={label + "分组"}
+              title={(expanded ? "收起" : "展开") + label}
+              onClick={() =>
+                fold(
+                  expanded
+                    ? [...folded, label]
+                    : folded.filter((v) => v !== label),
+                )
+              }
+            >
+              {label}
+              {!expanded && ids.includes(tab) && <small>{tabs[tab][1]}</small>}
+              <ChevronRight size={12} />
+            </button>
+            <div className="projectModules" id={"project-group-" + ids[0]}>
+              {ids.map((k) => {
+                const [key, name, Icon] = tabs[k];
+                const count = counts[k];
+                return (
+                  <button
+                    key={k}
+                    data-module={key}
+                    title={name}
+                    aria-label={name}
+                    aria-current={tab === k ? "page" : undefined}
+                    onClick={() => set(k)}
+                  >
+                    <Icon size={16} />
+                    <span>{name}</span>
+                    {!!count && (
+                      <em title={String(count)}>
+                        {count > 999 ? "999+" : count}
+                      </em>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
     </nav>
   );
 }

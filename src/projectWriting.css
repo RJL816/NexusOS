@@ -78,6 +78,60 @@
   border-radius: 14px;
   overflow: hidden;
 }
+.projectWriting .pwPaper textarea[hidden] {
+  display: none;
+}
+.pwPaper[data-split] {
+  display: grid;
+  grid-template-columns: minmax(0, var(--pw-share, 50%)) 0 minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.pwPaper[data-split] > :is(textarea, .pwPreview) {
+  min-width: 0;
+  min-height: 0;
+  padding: 18px clamp(14px, 2.8cqw, 30px);
+}
+.pwPaper .pwDivider {
+  z-index: 1;
+  place-self: stretch center;
+  width: 11px;
+  cursor: col-resize;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(var(--line), var(--line)) center / 1px 100%
+    no-repeat;
+}
+.pwDivider::before {
+  content: "";
+  width: 3px;
+  height: 36px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--muted) 45%, var(--bg));
+}
+.pwDivider:is(:hover, :focus-visible, :active)::before {
+  background: var(--blue);
+}
+.pwDivider:focus-visible {
+  outline: none;
+}
+@container (width < 542px) {
+  .pwPaper[data-split] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, var(--pw-share, 50%)) 0 minmax(0, 1fr);
+  }
+  .pwPaper[data-split] .pwDivider {
+    place-self: center stretch;
+    width: auto;
+    height: 11px;
+    background-size: 100% 1px;
+    cursor: row-resize;
+  }
+  .pwDivider::before {
+    width: 36px;
+    height: 3px;
+  }
+}
 .projectWriting .pwPaper textarea,
 .pwPreview {
   display: block;
@@ -92,6 +146,19 @@
   border: 0;
   user-select: text;
   overflow-wrap: anywhere;
+}
+.projectWriting .pwPaper:focus-within {
+  border-color: color-mix(in srgb, var(--blue) 55%, var(--line));
+}
+.projectWriting .pwPreview:focus-visible {
+  outline-offset: -3px;
+}
+.projectWriting .pwPreview :is(pre, table) {
+  max-width: 100%;
+  overflow: auto;
+}
+.projectWriting .pwPreview :is(h1, h2, h3) {
+  line-height: 1.45;
 }
 .pwStatus {
   flex-wrap: wrap;
@@ -125,6 +192,47 @@
 @container (max-width:570px) {
   .pwStatus > span:first-child:not(.flex) {
     display: none;
+  }
+  .pwManuscriptTools .pwPrimary span,
+  .pwStatus .pwHint {
+    display: none;
+  }
+  .pwManuscriptTools .pwSegment button {
+    padding-inline: 9px;
+  }
+  .pwPaper[data-split] > :is(textarea, .pwPreview) {
+    font-size: 14px;
+    line-height: 1.7;
+    padding: 10px 14px;
+  }
+}
+@container (width < 450px) {
+  .projectWriting :is(.pwManuscriptTools, .pwMeetingTools) {
+    gap: 3px;
+  }
+  .projectWriting
+    :is(.pwManuscriptTools, .pwMeetingTools)
+    :is(button, .pwInsert) {
+    padding-inline: 7px;
+  }
+  .pwMeetingTools > button:first-child span,
+  .pwManuscriptTools .pwInsert span {
+    display: none;
+  }
+}
+@container (width < 330px) {
+  .pwMeetingTools > button span {
+    display: none;
+  }
+  .projectWriting .pwManuscriptTools .verTrigger {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@container (width < 500px) {
+  .projectBody .projectWriting {
+    padding: 8px 10px;
+    gap: 8px;
   }
 }
 .pwPages {

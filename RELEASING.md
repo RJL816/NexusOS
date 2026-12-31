@@ -5,10 +5,12 @@ Nexus OS 通过 [GitHub Releases](https://github.com/RJL816/NexusOS/releases) �
 ## 发布前
 
 1. 在 Windows x64 用 Node.js 24 执行 `npm ci`。配置本机 Python 3。
-2. 用 `npm version patch --no-git-tag-version`（或 minor）同步更新 package.json 和锁文件。执行 `npm run test:updates`、`npm run test:dock`、`npm test` 和 `npm run test:triple`。
+2. 用 `npm version patch --no-git-tag-version`（或 minor）同步更新 package.json 和锁文件。执行 `npm run test:updates`、`npm run test:dock`、`npm run test:interior`、`npm test` 和 `npm run test:triple`。
 3. 用 `node tests/adaptive.cjs`、`node tests/course-memory.cjs`、`node tests/display-mode.cjs`、`node tests/research-flow.cjs` 回归课堂与科研流程。前三项可以加 `--online`，用匿名公开课验证真实播放。
 4. 在 Windows x64 运行 `npm run pack`、`npm run verify:release`。再执行 `node tests/release.cjs` 和 `node tests/release-lecture.cjs`。上述课堂和科研用例追加 `--packaged` 可针对免安装目录运行。
 5. 提交修改并推送 main。确认准备发布同一个提交后再推送版本标签。
+
+发布前再用免安装目录跑 `tests/interior-*.cjs` 与 `tests/handout.cjs`，附加 `--packaged`。选用 `--hidpi` 或 `--native-dpi` 检查菜单边界、分隔线、资料预览和键盘焦点。核对两扇窗口的排列预览与还原，并单独验证绿点全屏覆盖程序坞。
 
 ## 用版本标签自动发布
 
@@ -24,6 +26,8 @@ Nexus OS 通过 [GitHub Releases](https://github.com/RJL816/NexusOS/releases) �
 
 1. `node tests/update-feed.cjs --packaged` 在当前发行版点击「设置 → 关于 → 检查更新」，确认可以连接公开发布源。
 2. `npx --no-install electron tests/update-download.cjs` 在单独进程中模拟较低版本，下载正式包并校验。测试环境使用临时缓存目录。若本机 release 下有同一版本的安装包，会额外逐字节对比，请使用实际发布的那份构建。
+
+3. 保留前一个版本的免安装目录后，可执行 `node tests/update-from-installed.cjs .tests/previous --cached`，把 `.tests/previous` 替换为该目录。先核对 `release` 下旧版安装包和 blockmap 与已发布文件的散列。没有旧包可省略 `--cached`。测试会在临时工作区创建研究笔记，下载并逐字节比对新版，取消重启，再用新版打开同一工作区验证内容。不会更新日用安装版。
 
 ## 客户端
 

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
+import { noteChecks } from "./noteChecks";
 import { Marked } from "marked";
 import DOMPurify from "dompurify";
 import katex from "katex";
@@ -11,7 +12,8 @@ const inline = /^\$(?![\s$])((?:\\[^\n]|[^\\$\n])+)(?<!\s)\$(?![\d$])/;
 const display =
   /^ {0,3}\$\$(?!\$)((?:\\[^\n]|[^\\$]|\\(?=\n))+)\$\$[ \t]*(?:\n|$)/;
 
-function mathFragment(text, notes, policy) {
+function mathFragment(text, notes, policy, checklist) {
+  const checks = noteChecks(text, checklist);
   const formulas = new Map();
   const prefix = crypto.randomUUID();
   function extension(block) {
@@ -43,7 +45,7 @@ function mathFragment(text, notes, policy) {
   const parser = new Marked({
     breaks: notes,
     extensions: [extension(true), extension(false)],
-    renderer: { checkbox: ({ checked }) => (checked ? "☑ " : "☐ ") },
+    renderer: { checkbox: checks.checkbox },
   });
   const fragment = DOMPurify.sanitize(parser.parse(text), {
     ...policy,
@@ -76,13 +78,14 @@ function mathFragment(text, notes, policy) {
     }
     marker.replaceWith(slot);
   }
+  checks.mount(fragment, parser);
   return fragment;
 }
 
-export default function MathMarkdown({ text, notes, policy }) {
+export default function MathMarkdown({ text, notes, policy, checklist }) {
   const root = useRef(null);
   useLayoutEffect(() => {
-    root.current.replaceChildren(mathFragment(text, notes, policy));
-  }, [text, notes, policy]);
+    root.current.replaceChildren(mathFragment(text, notes, policy, checklist));
+  }, [text, notes, policy, checklist]);
   return <div className="markdown" ref={root} />;
 }

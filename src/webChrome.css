@@ -1,0 +1,785 @@
+/* Browser and Studio share the same quiet, compact window toolbars. */
+.win .content > :is(.webBrowser, .studioWorkspace) {
+  background: var(--chrome-panel);
+  color: var(--chrome-text);
+}
+.win .content > .col.webBrowser > .bar.webBar:first-child,
+.win .content > .col.studioWorkspace > .bar.studioBar:first-child {
+  gap: 4px;
+  flex-wrap: nowrap;
+  overflow: visible;
+  padding-right: 13px;
+  border-bottom: 1px solid var(--chrome-line);
+}
+.win .webBrowser .bar.webBar .btn,
+.win .studioWorkspace .bar.studioBar .btn {
+  min-width: 29px;
+  height: 29px;
+  padding: 0 6px;
+  margin: 0;
+  gap: 5px;
+  box-shadow: none;
+  border-radius: 8px;
+}
+.win .webBrowser .bar.webBar .btn:hover:not(:disabled) {
+  background: var(--chrome-hover);
+}
+.win .webBrowser .bar.webBar .btn[aria-pressed="true"]:not(.star) {
+  background: var(--chrome-selected);
+  color: var(--chrome-active);
+}
+.win .webBrowser .bar.webBar .star svg {
+  fill: #f7ae1a;
+  color: #d08d0f;
+}
+.webField,
+.webMore {
+  position: relative;
+  z-index: 4;
+  min-width: 0;
+}
+.webField {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 10px;
+}
+.webAddress {
+  height: 31px;
+  padding: 0 4px 0 10px;
+  gap: 6px;
+  border-radius: 10px;
+  background: var(--chrome-fill);
+  box-shadow:
+    var(--chrome-rule),
+    0 1px 2px #111b2906;
+  color: var(--chrome-muted);
+}
+.webAddress:focus-within {
+  box-shadow:
+    0 0 0 2.6px var(--chrome-focus),
+    var(--chrome-rule);
+}
+.win
+  .content
+  .webBrowser
+  .bar.webBar
+  .webAddress
+  input.flex:not([type="checkbox"]),
+.win .content .webBrowser .pageFind input.flex:not([type="checkbox"]) {
+  height: 28px;
+  padding: 0;
+  border: 0;
+  color: var(--chrome-text);
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  font:
+    400 13px/1.4 "Segoe UI Variable",
+    "Microsoft YaHei UI",
+    sans-serif;
+  text-overflow: ellipsis;
+}
+.win .webBrowser .bar.webBar .webAddress .btn {
+  padding: 0;
+  min-width: 24px;
+  height: 24px;
+}
+.win .webBrowser .bar.webBar .webAddress svg {
+  width: 14px;
+  height: 14px;
+}
+.webBrowser kbd {
+  font:
+    500 11.5px/1.5 "Segoe UI Variable",
+    sans-serif;
+  letter-spacing: 0.01em;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 5px;
+  box-shadow: var(--chrome-rule);
+  color: var(--chrome-muted);
+  background: var(--chrome-field);
+}
+.webBrowser .pageFind {
+  margin: 0;
+  align-self: flex-end;
+  flex: none;
+  width: 100%;
+  justify-content: end;
+  background: var(--chrome-fill);
+  padding: 5px 13px;
+  gap: 5px;
+  border-bottom: 1px solid var(--chrome-line);
+  color: var(--chrome-muted);
+}
+.win .content .webBrowser .pageFind input.flex:not([type="checkbox"]) {
+  max-width: 232px;
+}
+.webBrowser .pageFind [role="status"] {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  min-width: 42px;
+  text-align: right;
+}
+.win .webBrowser .pageFind .btn {
+  padding: 0 5px;
+  height: 25px;
+  border-radius: 6px;
+  color: var(--chrome-text);
+  background: transparent;
+  box-shadow: none;
+}
+.win .webBrowser .pageFind .btn:hover:not(:disabled) {
+  background: var(--chrome-hover);
+}
+.webBrowser .pageFind .btn svg {
+  width: 15px;
+}
+.webBrowser .pageFind:focus-within > svg {
+  color: var(--chrome-active);
+}
+.webMatches,
+.webMenu {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 7px;
+  right: 7px;
+  z-index: 8;
+  backdrop-filter: blur(30px) saturate(140%);
+  background: var(--chrome-lens);
+  border-radius: 13px;
+  box-shadow: var(--chrome-float);
+  padding: 5px;
+  max-height: min(230px, 45vh);
+  overflow: auto;
+}
+.webMenu {
+  left: auto;
+  right: 0;
+  width: 175px;
+  top: calc(100% + 4px);
+}
+.win .content .webBar .webMatches button,
+.win .content .webBar .webMenu button {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  width: 100%;
+  height: 30px;
+  color: var(--chrome-text);
+  font: inherit;
+  font-size: 13px;
+  padding: 0 9px;
+  border-radius: 8px;
+  text-align: left;
+  outline: none;
+}
+.webMatches button small {
+  font-size: 11.5px;
+  margin-left: 8px;
+  max-width: 39%;
+}
+.win .webBar .webMatches button:is(:hover, [aria-selected="true"]),
+.win .webBar .webMenu button:is(:focus-visible, :hover) {
+  background: #087bf2;
+  color: #fff;
+}
+.webStart {
+  display: flex;
+  background: var(--chrome-panel);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(17px, 5cqw, 52px);
+}
+.webStartInner {
+  width: min(616px, 100%);
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.webStartInner h2 {
+  font-size: 20px;
+  line-height: 1.3;
+  margin: 0 0 8px;
+  font-weight: 640;
+  letter-spacing: -0.03em;
+}
+.webShortcuts + h2 {
+  margin-top: 18px;
+}
+.savedHead h2 {
+  margin: 0;
+}
+.savedHead button {
+  font-size: 12px;
+  color: var(--chrome-active);
+}
+.webReturn {
+  width: 100%;
+  margin: 0 0 25px;
+  text-align: left;
+  gap: 5px;
+  color: var(--chrome-active);
+  font-size: 13px;
+}
+.webReturn:hover span {
+  text-decoration: underline;
+}
+.webReturn span {
+  max-width: 77%;
+  margin-left: 3px;
+}
+.webStartInner:not(:has(.savedHead, .webSaved)) {
+  width: min(378px, 100%);
+}
+.webShortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(97px, 100%), 1fr));
+  gap: 8px;
+}
+.webShortcuts button {
+  display: flex;
+  flex-direction: column;
+  justify-content: start;
+  border-radius: 13px;
+  align-items: center;
+  padding: 8px 3px;
+  gap: 3px;
+  background: none;
+  box-shadow: none;
+  transition:
+    background-color 0.16s,
+    transform 0.16s var(--chrome-ease);
+}
+.webShortcuts button:is(:hover, [aria-current="true"]) {
+  background: var(--chrome-hover);
+  transform: translateY(-2px);
+}
+.webShortcuts button .ell {
+  font-size: 13px;
+  font-weight: 500;
+  max-width: 100%;
+}
+.webShortcuts button[aria-current="true"] {
+  outline: 2px solid var(--chrome-focus);
+  outline-offset: 1px;
+}
+.webShortcuts button small.ell {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--chrome-muted);
+  opacity: 1;
+}
+.webTileMark {
+  display: grid;
+  place-items: center;
+  font-size: 21px;
+  font-weight: 640;
+  margin-bottom: 6px;
+  width: 52px;
+  height: 52px;
+  color: white;
+  border-radius: 14px;
+  background: linear-gradient(#ffffff26, #ffffff00 85%), var(--mark);
+  box-shadow:
+    inset 0 1px 1px #fff6,
+    inset 0 0 0 0.65px #0001,
+    0 1px 2px #16213c24,
+    0 4px 8px #16213c0e;
+}
+.webTileMark svg {
+  width: 29px;
+  height: 29px;
+  stroke-width: 1.65;
+  filter: drop-shadow(0 1px 1px #0a122920);
+}
+
+.webHint,
+.webNoSites {
+  color: var(--chrome-muted);
+  font-size: 12px;
+  align-self: flex-start;
+}
+.webHint {
+  margin: 20px 2px 0;
+}
+.webHint:hover {
+  color: var(--chrome-active);
+}
+.webError {
+  gap: 10px;
+}
+.webError h3,
+.webError p {
+  margin: 0;
+}
+.webError p {
+  font-size: 13px;
+  color: var(--chrome-muted);
+}
+@container (width<650px) {
+  .win .content > .col.webBrowser > .bar.webBar:first-child {
+    padding: 6px 8px;
+    min-height: 43px;
+    gap: 2px;
+  }
+  .webField {
+    padding: 0 5px;
+  }
+  .webStartInner {
+    max-width: 466px;
+  }
+  .webShortcuts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .webShortcuts button .ell {
+    font-size: 12px;
+  }
+  .webTileMark {
+    height: 45px;
+    width: 45px;
+    border-radius: 12px;
+  }
+  .webTileMark svg {
+    width: 25px;
+    height: 25px;
+  }
+
+  .webShortcuts button small.ell {
+    font-size: 10.5px;
+  }
+  .webStartInner h2 {
+    font-size: 17px;
+  }
+  .win .webBrowser .bar.webBar .btn {
+    min-width: 26px;
+    padding-inline: 4px;
+  }
+}
+@container (width<485px) {
+  .webMatches {
+    left: -36px;
+    right: -38px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .webShortcuts button {
+    transition: none;
+  }
+  .webShortcuts button:is(:hover, [aria-current="true"]) {
+    transform: none;
+  }
+}
+
+.webSaved {
+  margin-top: 23px;
+}
+.webSaved h2 {
+  font-size: 17px;
+  margin-bottom: 6px;
+}
+.webSaved > .line {
+  height: 41px;
+}
+.webSaved > .line + .line {
+  border-top: 1px solid var(--chrome-line);
+}
+.webSaved .line.flex {
+  padding: 4px 2px;
+  font-size: 13px;
+  text-align: left;
+}
+.webSaved .line.flex:hover {
+  color: var(--chrome-active);
+}
+.webSaved .line.flex svg {
+  color: var(--chrome-muted);
+}
+.webSaved .line.flex small {
+  max-width: 37%;
+  font-size: 11.5px;
+  color: var(--chrome-muted);
+}
+.webSaved .btn {
+  box-shadow: none;
+  color: var(--chrome-muted);
+  background: transparent;
+}
+.webSaved .btn:hover {
+  color: var(--chrome-active);
+  background: var(--chrome-hover);
+}
+
+/* The same toolbar and editor stay mounted as the available width changes. */
+.win .studioWorkspace .studioBar .studioSwitch {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+  z-index: 3;
+  gap: 2px;
+  flex: none;
+  margin: 0;
+  border: 0;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--chrome-hover);
+}
+.win .studioWorkspace .studioSwitch button {
+  min-width: 49px;
+  height: 24px;
+  border: 0;
+  border-radius: 7px;
+  padding: 0 9px;
+  color: var(--chrome-text);
+  font-size: 12.5px;
+}
+.win .studioWorkspace .studioSwitch button:hover:not(:disabled, .sel) {
+  background: var(--chrome-hover);
+}
+.win .studioWorkspace .studioSwitch button.sel {
+  background: var(--chrome-fill);
+  box-shadow:
+    var(--chrome-rule),
+    0 1px 3px #0c203924;
+  font-weight: 550;
+}
+.win .content .studioWorkspace .bar.studioPrompt {
+  display: flex;
+  flex-wrap: nowrap;
+  padding: 6px 14px;
+  gap: 7px;
+  min-height: 44px;
+  background: var(--chrome-fill);
+}
+.win
+  .content
+  .studioWorkspace
+  .bar.studioPrompt
+  input.flex:not([type="checkbox"]) {
+  background: var(--chrome-field);
+  border: 0;
+  border-radius: 8px;
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  order: 0;
+}
+.win .content .studioWorkspace .bar.studioPrompt select {
+  flex: none;
+  max-width: 26%;
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 8px;
+  box-shadow: var(--chrome-rule);
+}
+.win .content .studioWorkspace .bar.studioPrompt .btn {
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+.win .content .studioWorkspace .bar .studioBuild {
+  background: var(--chrome-hover);
+  color: var(--chrome-text);
+  box-shadow: none;
+}
+.win .content .studioWorkspace .bar .studioBuild:hover:not(:disabled) {
+  background: var(--chrome-selected);
+  color: var(--chrome-active);
+}
+.win .studioWorkspace .studioHint {
+  padding: 5px 14px;
+  flex: none;
+  background: var(--chrome-fill);
+}
+.studioWorkspace .studioBody {
+  position: relative;
+}
+.studioBody.mode-preview .code,
+.studioBody.mode-source .studioPreview {
+  display: none;
+}
+.studioBody.mode-split .code.flex {
+  flex: 0 0 var(--editor-share);
+  overflow: hidden;
+}
+.studioBody .code.flex {
+  background: #1e2229;
+  color: #e7eaf0;
+}
+.studioBody .code.flex textarea {
+  color: #e7eaf0;
+  background: #1e2229;
+  caret-color: #8bc1ff;
+  line-height: 1.6;
+  padding: 11px 14px;
+}
+.win .content .studioBody .bar.studioCodeBar {
+  height: 36px;
+  min-height: 36px;
+  padding: 4px 9px 4px 14px;
+  gap: 4px;
+  flex-wrap: nowrap;
+  background: #252a31;
+  border-color: #ffffff12;
+  color: #dadddf;
+  font-size: 12px;
+}
+.win .content .studioBody .bar.studioCodeBar select {
+  max-width: 45%;
+  width: 119px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 7px;
+  box-shadow: none;
+  font-size: 12px;
+  color: #f0f2f6;
+  background: #ffffff17;
+  color-scheme: dark;
+}
+.win .content .studioBody .bar.studioCodeBar select:disabled {
+  opacity: 0.69;
+}
+.win .content .studioCodeBar .btn {
+  padding: 0;
+  width: 27px;
+  height: 26px;
+  border-radius: 7px;
+  color: #e7eaf0;
+  background: none;
+  box-shadow: none;
+}
+.win .content .studioCodeBar .btn:not(:disabled):hover {
+  background: #ffffff1e;
+}
+.studioCodeBar .btn svg {
+  width: 15px;
+  height: 15px;
+}
+.studioGrip {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 10px;
+  margin: 0 -5px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.studioGrip:before {
+  content: "";
+  position: absolute;
+  inset: 0 3px;
+  background: var(--blue);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.studioGrip:after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 13px);
+  height: 26px;
+  width: 4px;
+  left: 3px;
+  border-radius: 4px;
+  background: #939aa7;
+  box-shadow: 0 0 0 1px #31394455;
+}
+.studioGrip:hover:before,
+.studioGrip:focus-visible:before,
+.studioGrip[data-drag]:before {
+  opacity: 1;
+}
+.studioGrip:hover:after,
+.studioGrip:focus-visible:after,
+.studioGrip[data-drag]:after {
+  background: #fff;
+}
+.studioGrip[data-drag] + .studioPreview iframe {
+  pointer-events: none;
+}
+.win .content .studioStatus {
+  justify-content: space-between;
+  overflow: visible;
+  padding: 3px 14px;
+  min-height: 29px;
+  flex: none;
+  color: var(--chrome-muted);
+  background: var(--chrome-fill);
+  font-size: 12px;
+}
+.studioChecks {
+  position: relative;
+}
+.studioChecks button {
+  line-height: 22px;
+  color: var(--chrome-active);
+  font-variant-numeric: tabular-nums;
+  gap: 5px;
+}
+.studioChecks .tests {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: -6px;
+  z-index: 4;
+  box-shadow: var(--chrome-float);
+  border-radius: 13px;
+  color: var(--chrome-text);
+  background: var(--chrome-lens);
+  backdrop-filter: blur(26px) saturate(150%);
+  padding: 8px 11px;
+  min-width: 200px;
+  overflow: auto;
+}
+.studioChecks .tests > .line {
+  min-height: 26px;
+  gap: 6px;
+}
+.studioChecks .tests > .line small {
+  margin-left: auto;
+}
+.studioWorkspace .studioWelcome {
+  display: flex;
+  padding: clamp(16px, 6cqw, 45px);
+  background: var(--chrome-panel);
+}
+.studioWelcome > div {
+  width: min(580px, 100%);
+  margin: auto;
+}
+.studioWelcome h2 {
+  font-size: 23px;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.studioWelcome h3 {
+  font-size: 13px;
+  color: var(--chrome-muted);
+  margin: 20px 0 10px;
+  font-weight: 550;
+}
+.starterList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+}
+.starterList button {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: center;
+  gap: 3px 12px;
+  min-height: 76px;
+  padding: 12px 15px;
+  background: var(--chrome-fill);
+  border-radius: 15px;
+  text-align: left;
+  box-shadow:
+    var(--chrome-rule),
+    0 2px 3px #111c2c06;
+}
+.starterList button:hover {
+  box-shadow:
+    var(--chrome-rule),
+    0 3px 9px #08112712;
+  background: color-mix(in srgb, var(--chrome-fill) 95%, var(--chrome-active));
+}
+.starterList svg {
+  grid-row: 1 / span 2;
+  width: 34px;
+  height: 34px;
+  padding: 7px;
+  border-radius: 10px;
+  background: var(--chrome-selected);
+  color: var(--chrome-active);
+}
+.starterList button:nth-child(2) svg {
+  background: #ff961521;
+  color: #d38724;
+}
+.starterList button:nth-child(3) svg {
+  background: #00ae8e1f;
+  color: #10a388;
+}
+.starterList button:nth-child(4) svg {
+  background: #995ce520;
+  color: #9557e1;
+}
+.starterList button span {
+  font-size: 14px;
+  font-weight: 600;
+}
+.starterList button small {
+  font-size: 12px;
+  color: var(--chrome-muted);
+  opacity: 1;
+}
+@container (width<720px) {
+  .win .studioWorkspace .studioBar .studioSwitch button {
+    min-width: 43px;
+  }
+  .win .content .studioWorkspace .bar.studioPrompt {
+    gap: 5px;
+    padding: 5px 9px;
+    min-height: 41px;
+  }
+  .win .content .studioWorkspace .bar.studioPrompt .btn {
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+  .win .studioWorkspace .studioBar .btn,
+  .win .studioWorkspace .studioPrompt .btn {
+    padding-inline: 4px;
+    min-width: 26px;
+  }
+  .win .content .studioWorkspace .bar .docPick {
+    max-width: 29%;
+  }
+}
+@container (width<580px) {
+  .win .content .studioWorkspace .bar.studioPrompt select {
+    width: 22%;
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+  .win
+    .content
+    .studioWorkspace
+    .bar.studioPrompt
+    .btn:is(.studioRun, .studioBuild)
+    svg {
+    display: none;
+  }
+  .win
+    .content
+    .studioWorkspace
+    .bar.studioPrompt
+    input.flex:not([type="checkbox"]) {
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+  .win .content .studioWorkspace .bar.studioPrompt input::placeholder {
+    text-overflow: ellipsis;
+  }
+  .win .content .studioStatus {
+    font-size: 11.5px;
+    padding-inline: 9px;
+  }
+  .win .content .studioWorkspace .bar.studioBar {
+    padding: 5px 9px;
+    gap: 2px;
+    min-height: 40px;
+  }
+  .starterList button {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 12px;
+  }
+  .starterList button small {
+    max-width: 100%;
+  }
+  .studioWelcome h2 {
+    font-size: 19px;
+  }
+}

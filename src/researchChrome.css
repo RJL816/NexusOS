@@ -1,0 +1,368 @@
+.researchWindow {
+  --pr-surface: var(--chrome-panel, var(--sheet));
+  --pr-divider: var(--chrome-line, var(--line));
+  --pr-hover: var(--chrome-hover, var(--hover));
+  --pr-subtle: var(--chrome-muted, var(--muted));
+}
+.win[data-app="research"] > .content:has(> .researchWindow) {
+  background: transparent;
+}
+.researchWindow > .bar .projectToggle {
+  padding-inline: 6px;
+}
+.researchWindow .projectSpace {
+  container: research-space / size;
+}
+@container (width < 625px) {
+  .win .content > .researchWindow > .bar {
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .win .content > .researchWindow > .bar > .docPick {
+    flex: 1 1 170px;
+    min-width: 62px;
+    max-width: 45%;
+  }
+  .win .content > .researchWindow > .bar > .btn {
+    min-width: 28px;
+    padding-inline: 5px;
+  }
+}
+.researchWindow .projectNav {
+  box-sizing: border-box;
+  width: var(--pane-width, clamp(170px, 17cqw, 210px));
+  flex: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 7px 10px 14px;
+  border-right: 1px solid var(--pr-divider);
+  background:
+    var(--chrome-side, none),
+    color-mix(in srgb, var(--pr-surface) 62%, transparent);
+  color: var(--chrome-text, var(--ink));
+  scrollbar-color: transparent transparent;
+}
+.researchWindow .projectNav:is(:hover, :focus-within) {
+  scrollbar-color: color-mix(in srgb, var(--muted) 38%, transparent) transparent;
+}
+.researchWindow .projectNav[hidden] {
+  display: none;
+}
+.projectNav section + section {
+  margin-top: 8px;
+}
+.projectNav .projectModules {
+  display: grid;
+  gap: 1px;
+}
+.projectNav .projectGroup[aria-expanded="false"] + .projectModules {
+  display: none;
+}
+.researchWindow .projectNav button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  width: 100%;
+  padding: 0 10px;
+  height: 31px;
+  border-radius: var(--chrome-radius, 8px);
+  font-size: 13px;
+}
+.projectNav button:hover {
+  background: var(--pr-hover);
+}
+.projectNav .projectModules svg {
+  stroke-width: 1.8;
+  color: var(--blue);
+}
+.projectNav .projectModules [aria-current] {
+  font-weight: 550;
+  background: var(--blue);
+  color: white;
+}
+.win:not(.front) .projectNav .projectModules [aria-current] {
+  color: inherit;
+  background: var(--pr-hover);
+}
+.projectNav button[aria-current] svg {
+  color: inherit;
+}
+.projectNav em {
+  margin-left: auto;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-style: normal;
+  color: var(--pr-subtle);
+}
+.projectNav [aria-current] em {
+  color: inherit;
+  opacity: 0.9;
+}
+.researchWindow .projectNav .projectGroup {
+  color: var(--pr-subtle);
+  font-size: 11px;
+  font-weight: 600;
+  height: 25px;
+  margin-bottom: 2px;
+}
+.projectGroup small {
+  font-size: 11px;
+  color: var(--blue);
+  opacity: 1;
+}
+.projectGroup svg {
+  margin-left: auto;
+  opacity: 0.65;
+}
+.projectGroup:hover svg,
+.projectGroup[aria-expanded="false"] svg {
+  opacity: 1;
+}
+.projectGroup[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .projectGroup svg {
+    transition:
+      transform 145ms ease,
+      opacity 145ms ease;
+  }
+}
+@container research-space (height < 605px) {
+  .researchWindow .projectNav button {
+    height: 29px;
+  }
+  .researchWindow .projectNav .projectGroup {
+    height: 21px;
+  }
+  .projectNav section + section {
+    margin-top: 4px;
+  }
+}
+@container (width < 780px) {
+  .researchWindow .projectNav {
+    width: 51px;
+    padding: 8px 5px;
+    scrollbar-width: thin;
+  }
+  .researchWindow .projectNav span,
+  .researchWindow .projectNav em,
+  .researchWindow .projectNav .projectGroup,
+  .researchWindow .projectTitle {
+    display: none;
+  }
+  .projectNav .projectGroup[aria-expanded="false"] + .projectModules {
+    display: grid;
+  }
+  .researchWindow .projectNav button {
+    padding-inline: 0;
+    justify-content: center;
+  }
+  .projectNav section + section {
+    margin-top: 7px;
+    border-top: 1px solid var(--pr-divider);
+    padding-top: 7px;
+  }
+}
+.researchWindow .projectNav button:focus-visible,
+.researchWindow .projectBody :is(button, summary):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--blue) 78%, var(--bg));
+  outline-offset: 1px;
+}
+.researchWindow .projectNav button[aria-current]:focus-visible {
+  outline-offset: 2px;
+}
+.researchWindow .projectBody {
+  overscroll-behavior: contain;
+}
+.researchWindow .projectBody :is(.prHead, .researchTabs) {
+  gap: 7px;
+  margin-bottom: 17px;
+}
+.researchWindow :is(.prHead, .researchTabs) > .flex > small:first-child {
+  display: none;
+}
+.researchWindow :is(.prHead, .researchTabs) h2 {
+  font-size: 21px;
+  line-height: 1.4;
+  letter-spacing: -0.35px;
+  margin: 0;
+}
+.researchWindow :is(.prHead, .researchTabs) > button {
+  min-height: 29px;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 9px;
+  border-radius: var(--chrome-radius, 8px);
+}
+.researchWindow .researchTabs > .flex {
+  min-width: 90px;
+}
+.researchWindow .projectMetric label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--pr-subtle);
+}
+.researchWindow .projectMetric :is(input, select) {
+  color: var(--ink);
+  font-size: 13px;
+}
+.researchWindow .prPlot {
+  background: color-mix(in srgb, var(--soft) 55%, transparent);
+  box-shadow: none;
+}
+.researchWindow .prTrack {
+  padding-inline: 6px;
+  margin-inline: -6px;
+  border-radius: 6px;
+}
+.researchWindow .prTrack:hover {
+  background: var(--pr-hover);
+}
+.researchWindow .prLegend small {
+  color: var(--pr-subtle);
+  opacity: 1;
+}
+.researchWindow .projectBody :is(.prRow, .prTrack) :is(small, em) {
+  font-variant-numeric: tabular-nums;
+}
+.researchWindow .projectBody .prPage.ph {
+  padding-top: clamp(18px, 2.8cqw, 32px);
+}
+.researchWindow .phHeading h2 {
+  font-size: clamp(20px, 2.8cqw, 26px);
+}
+.researchWindow .phStats {
+  padding: 3px;
+  border: 0;
+  border-radius: 0;
+  border-block: 1px solid var(--pr-divider);
+  box-shadow: none;
+  background: transparent;
+}
+.researchWindow .phStats button {
+  padding: 10px;
+  gap: 10px;
+}
+.researchWindow .phStats i {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+}
+.researchWindow .phStats strong {
+  font-size: 18px;
+}
+.researchWindow .phBest {
+  background: color-mix(in srgb, var(--soft) 64%, transparent);
+  border-radius: 12px;
+}
+.researchWindow .phLabel {
+  margin-bottom: 6px;
+}
+.researchWindow .phLabel h3 {
+  font-size: 15px;
+}
+.researchWindow .ph .phEmpty {
+  border: 0;
+  background: var(--soft);
+  padding: 12px;
+}
+.researchWindow .ph .phEmpty:hover {
+  background: var(--pr-hover);
+}
+.researchWindow .phPlan .prLine {
+  border: 1px solid var(--pr-divider);
+  background: var(--chrome-field, var(--soft));
+  border-radius: 10px;
+}
+.win .researchWindow .phPlan .prLine input {
+  border: 0;
+  padding-inline: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.researchWindow .phPlan .prLine:focus-within {
+  border-color: var(--blue);
+}
+.researchWindow .phPlan .prLine button {
+  color: var(--blue);
+}
+.researchWindow .phPlan .prLine button:disabled {
+  color: var(--pr-subtle);
+}
+.researchWindow .deskPrompt {
+  background: var(--bg);
+  border-color: var(--pr-divider);
+  padding: 14px 16px 12px;
+  border-radius: 14px;
+  box-shadow: 0 1px 3px #1827570b;
+}
+.researchWindow .deskPrompt:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 12%, transparent);
+}
+.researchWindow .deskPrompt textarea {
+  min-height: 68px;
+  font-size: 14px;
+}
+.researchWindow .deskSource {
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--pr-divider);
+  border-radius: 0;
+  padding: 11px 4px;
+  font-variant-numeric: tabular-nums;
+}
+.researchWindow .deskSource[data-cited] {
+  background: color-mix(in srgb, var(--blue) 7%, var(--bg));
+  box-shadow: inset 3px 0 var(--blue);
+  border-radius: 8px;
+}
+.researchWindow .deskSource > .sourceExcerpt:last-child {
+  max-height: none;
+  overflow: visible;
+  padding: 0 7px;
+  margin-top: 2px;
+  white-space: pre-wrap;
+  user-select: text;
+  color: var(--pr-subtle);
+}
+.researchWindow .deskSource:has(input) > .sourceExcerpt:last-child {
+  padding-left: 35px;
+}
+.researchWindow .sourceExcerpt[data-expanded="false"] span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow: hidden;
+}
+.researchWindow .sourceExcerpt button {
+  padding: 3px 0;
+  display: flex;
+  width: fit-content;
+  font-size: 12px;
+}
+.researchWindow .sourceExcerpt[data-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+@container (width < 530px) {
+  .researchWindow .phStats button {
+    padding: 6px 0;
+    font-size: 11px;
+  }
+  .researchWindow .projectBody :is(.prHead, .researchTabs) {
+    gap: 4px;
+  }
+  .researchWindow .projectBody :is(.prHead, .researchTabs) > button {
+    font-size: 12px;
+    padding: 5px 6px;
+  }
+  .researchWindow .prHead > .flex:has(+ button:last-child) {
+    flex-basis: auto;
+    min-width: 94px;
+  }
+}

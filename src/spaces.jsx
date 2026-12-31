@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect } from "react";
 import {
   S,
   apps,
@@ -16,7 +16,11 @@ import {
 } from "./model";
 import { Icon } from "./ui";
 import {
-  classroom, settings as classSettings, pairPlayer, fittedPairWidth, changeLayout
+  classroom,
+  settings as classSettings,
+  pairPlayer,
+  fittedPairWidth,
+  changeLayout,
 } from "./classLayout";
 import { Plus, X, PenLine, Save, RotateCcw } from "lucide-react";
 import "./spaces.css";
@@ -131,7 +135,10 @@ export const ratio = () =>
 export const dividerX = () =>
   Math.max(
     Math.min(360, innerWidth / 2),
-    Math.min(fittedPairWidth() ?? Math.round(innerWidth * ratio()), innerWidth - 360),
+    Math.min(
+      fittedPairWidth() ?? Math.round(innerWidth * ratio()),
+      innerWidth - 360,
+    ),
   );
 function setRatio(value) {
   const edge = Math.min(0.5, Math.max(0.3, 360 / innerWidth));
@@ -173,7 +180,17 @@ export function SplitHandle({ drag }) {
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         e.currentTarget.focus({ preventScroll: true });
-        drag(e, (dx) => adjust((left + dx) / innerWidth));
+        const start = ratio();
+        const adaptive = pairPlayer() && classSettings().pairAuto;
+        drag(
+          e,
+          (dx) => adjust((left + dx) / innerWidth),
+          (commit) => {
+            if (commit) return;
+            setRatio(start);
+            if (adaptive) changeLayout({ pairAuto: true });
+          },
+        );
       }}
       onDoubleClick={() => adjust(0.5)}
       onKeyDown={(e) => {

@@ -8,56 +8,6 @@
   font-size: 12px;
   margin-left: 6px;
 }
-.projectNav {
-  width: 174px;
-  flex-shrink: 0;
-  overflow: auto;
-  padding: 10px 10px 25px;
-  background: var(--soft);
-  border-right: 1px solid var(--line);
-}
-.projectNav section > small {
-  font-size: 11px;
-  font-weight: 600;
-  display: block;
-  color: var(--muted);
-  margin: 14px 12px 6px;
-}
-.projectNav section:first-child > small {
-  margin-top: 4px;
-}
-.projectNav button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 9px 11px;
-  font-size: 13px;
-  border-radius: 9px;
-  color: inherit;
-  white-space: nowrap;
-  margin-bottom: 2px;
-}
-.projectNav button svg {
-  color: var(--blue);
-}
-.projectNav button:hover {
-  background: var(--hover);
-}
-.projectNav button[aria-current] {
-  color: white;
-  background: var(--blue);
-  box-shadow: 0 2px 6px #1376ff22;
-}
-.projectNav button[aria-current] svg {
-  color: white;
-}
-.projectNav em {
-  margin-left: auto;
-  font-size: 11px;
-  opacity: 0.7;
-  font-style: normal;
-}
 .projectBody {
   position: relative;
   flex: 1;
@@ -245,23 +195,6 @@
 .projectBody .study th {
   padding: 10px 7px;
 }
-@container (width<780px) {
-  .projectNav {
-    width: 54px;
-    padding: 8px;
-  }
-  .projectNav span,
-  .projectNav em,
-  .projectNav small,
-  .projectTitle {
-    display: none !important;
-  }
-  .projectNav section + section {
-    margin-top: 10px;
-    border-top: 1px solid var(--line);
-    padding-top: 10px;
-  }
-}
 @container (width<610px) {
   .projectBody .researchTabs > div {
     flex-basis: 100%;
@@ -367,8 +300,5 @@
   .prTrack i {
     height: 43px;
     top: -21px;
-  }
-  .projectNav {
-    width: 205px;
   }
 }

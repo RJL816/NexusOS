@@ -2,7 +2,6 @@ import { openSource } from "./sourceLinks";
 import { useState, useRef, useEffect, useMemo } from "react";
 import {
   S,
-  show,
   openFile,
   create,
   patch,
@@ -10,7 +9,6 @@ import {
   item,
   toast,
   content,
-  add,
   live,
   rename,
   trashed,
@@ -23,10 +21,10 @@ import {
   B,
   Icon,
   SelectDoc,
+  documentPickerEvents,
   Actions,
   Empty,
   newDoc,
-  toBoard,
   attach,
 } from "./ui";
 import { drag } from "./main";
@@ -274,6 +272,9 @@ function Canvas({ i, w }) {
         </B>
         <select
           className="docPick"
+          data-reference-picker=""
+          aria-label="引用资料"
+          {...documentPickerEvents}
           value=""
           onChange={(e) => center(item(e.target.value))}
         >
