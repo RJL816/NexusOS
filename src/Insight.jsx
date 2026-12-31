@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect } from "react";
-import { ask, show, item, trashed, toast, windowPatch } from "./model";
+import { S, ask, show, item, trashed, toast, windowPatch } from "./model";
 import { blob } from "./storage";
 import { original, Icon } from "./ui";
 import {
@@ -13,9 +13,10 @@ import {
 } from "lucide-react";
 import "./insight.css";
 
-import { HandoutPeek } from "./handoutReader";
+import { CompanionReader } from "./CompanionReader";
+import { projectSections, lastPage } from "./workTrail";
 
-function OriginalReader({ paperRef }) {
+function OriginalReader({ paperRef, project, width }) {
   const [state, set] = useState({});
   useEffect(() => {
     let active = true;
@@ -38,15 +39,13 @@ function OriginalReader({ paperRef }) {
   return (
     <div className="piOriginal">
       {state.file ? (
-        <>
-          <strong className="ell" title={state.title}>
-            {state.title}
-          </strong>
-          <HandoutPeek
-            previewFile={state.file}
-            i={{ id: paperRef.key, page: paperRef.page }}
-          />
-        </>
+        <CompanionReader
+          project={project}
+          paperRef={paperRef}
+          width={width}
+          file={state.file}
+          title={state.title}
+        />
       ) : (
         <p role="status">{state.error || "正在读取原库 PDF…"}</p>
       )}
@@ -75,8 +74,16 @@ export async function openInsight(pdf) {
 }
 
 export function openProjectPaper(projectId, ref, page) {
+  const origin = S.wins.find(
+    (w) => w.id === "research" && w.file === projectId,
+  );
+  if (ref && page == null && S.cfg.rememberWork !== false)
+    page = lastPage(projectId, ref.key);
   show("insight", "", {
     projectId,
+    returnTab: origin?.projectTab || "papers",
+    returnAnchor: origin?.graphAnchor,
+    returnFocus: origin?.inquiryFocus,
     paperRef: ref ? { id: ref.id, key: ref.key, page } : null,
     pdfId: "",
     request: Date.now(),
@@ -303,7 +310,11 @@ export function Insight({ w }) {
   }, [state.url, serial]);
   const back = () => {
     if (fromProject)
-      return show("research", project.id, { projectTab: "papers" });
+      return show("research", project.id, {
+        projectTab: w.returnTab || "papers",
+        graphAnchor: w.returnAnchor,
+        inquiryFocus: w.returnFocus,
+      });
     const f = item(source);
     if (f && !trashed(f)) show("paper", source);
     else show("paper");
@@ -317,7 +328,11 @@ export function Insight({ w }) {
           onClick={back}
         >
           <ChevronLeft />
-          <span>{fromProject ? "科研项目" : "论文阅读"}</span>
+          <span>
+            {fromProject
+              ? projectSections[w.returnTab] || "科研项目"
+              : "论文阅读"}
+          </span>
         </button>
         <b>PaperInsight</b>
         <small
@@ -327,7 +342,7 @@ export function Insight({ w }) {
               : state.libraryPath || "存放在 Nexus 本机数据目录"
           }
         >
-          {standalone ? "原库 · 只读" : "独立文献库"}
+          {standalone ? "原库 PDF" : "独立文献库"}
         </small>
         <div className="flex" />
         {(standalone || state.url) && (
@@ -352,7 +367,12 @@ export function Insight({ w }) {
         </button>
       </div>
       {standalone && (
-        <OriginalReader key={w.request + ":" + retry} paperRef={w.paperRef} />
+        <OriginalReader
+          key={w.request + ":" + retry}
+          paperRef={w.paperRef}
+          width={w.w}
+          project={fromProject ? project : null}
+        />
       )}
       <div className="insightViewport" hidden={standalone}>
         <div className="insightHost">

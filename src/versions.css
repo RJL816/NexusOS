@@ -1,0 +1,171 @@
+dialog.versions {
+  width: min(790px, 94vw);
+  max-width: 94vw;
+  max-height: 91vh;
+  padding: 0;
+  border-radius: 19px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  box-shadow: 0 22px 85px #0d193956;
+  margin: auto;
+  overflow: hidden;
+  font-size: 13px;
+  text-align: left;
+  white-space: normal;
+}
+dialog.versions::backdrop {
+  background: #0b112444;
+  backdrop-filter: blur(5px);
+}
+.versions > section {
+  padding: 18px 21px 16px;
+  display: flex;
+  flex-direction: column;
+  max-height: 90vh;
+}
+.versions :is(.verHead, .verFoot, form, .verText > div) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.versions .verHead strong {
+  font-size: 16px;
+}
+.versions .verHead > span,
+.versions small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 400;
+}
+.versions .verHead > svg {
+  color: var(--blue);
+}
+.versions form {
+  margin: 14px 0 15px;
+  flex-shrink: 0;
+}
+.versions form input {
+  font: inherit;
+  min-width: 0;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  padding: 9px 12px;
+  color: var(--ink);
+}
+.versions .verSplit {
+  min-height: 130px;
+  height: 54vh;
+  flex-shrink: 1;
+  display: grid;
+  grid-template-columns: clamp(145px, 24%, 206px) minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+}
+.versions .verText {
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.versions .verText > div {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+  min-height: 46px;
+  flex-shrink: 0;
+}
+.versions .verText small svg {
+  vertical-align: middle;
+  margin-right: 5px;
+}
+.versions .verText pre {
+  white-space: pre-wrap;
+  user-select: text;
+  font:
+    13px/1.86 system-ui,
+    sans-serif;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  margin: 0;
+  background: none;
+  padding: 16px 18px;
+}
+.versions .verFoot {
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.versions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 8px;
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--blue);
+  border-radius: 9px;
+}
+.versions button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.versions .verDelete {
+  color: #e54c45;
+}
+.versions .verPrimary,
+.versions .verPrimary:hover:not(:disabled) {
+  padding: 8px 12px;
+  background: var(--blue);
+  color: white;
+}
+.versions .verPrimary:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+.versions nav {
+  background: var(--soft);
+  border-right: 1px solid var(--line);
+  padding: 8px;
+  overflow: auto;
+}
+.versions nav > small {
+  display: block;
+  padding: 12px 7px;
+}
+.versions nav button {
+  display: flex;
+  width: 100%;
+  align-items: stretch;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  color: var(--ink);
+  padding: 10px;
+  margin-bottom: 4px;
+}
+.versions nav button[aria-current],
+.versions nav button[aria-current]:hover {
+  background: var(--blue);
+  color: white;
+}
+.versions nav button[aria-current] small {
+  color: #ffffffdd;
+}
+.versions .verFoot small {
+  min-width: 150px;
+}
+@media (max-width: 610px) {
+  .versions > section {
+    padding: 12px;
+  }
+  .versions .verSplit {
+    grid-template-columns: 120px 1fr;
+  }
+  .versions nav small {
+    font-size: 11px;
+  }
+  .versions .verFoot small {
+    flex-basis: 100%;
+  }
+}

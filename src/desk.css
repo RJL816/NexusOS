@@ -347,3 +347,21 @@
     text-overflow: ellipsis;
   }
 }
+
+.deskDraft {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 5px 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.deskDraft span {
+  flex: 1;
+  min-width: 130px;
+}
+.deskDraft button {
+  padding: 3px 6px;
+  font-size: 12px;
+}

@@ -8,6 +8,8 @@ import {
   useRef,
 } from "react";
 import { Pin, Tag, ListTree, ListChecks, Layers, Sigma } from "lucide-react";
+import { Versions, useSaveVersion } from "./Versions";
+import { useEditorPosition } from "./editorPosition";
 import { HandoutLinks } from "./handout";
 import { LectureLinks, pairLesson } from "./lecture";
 import { cell } from "./notebookFormat";
@@ -28,6 +30,10 @@ import DOMPurify from "dompurify";
 import { marked } from "marked";
 import {
   S,
+  clearWorkHistory,
+  linkedStep,
+  planStep,
+  unscheduleUndo,
   list,
   live,
   create,
@@ -615,6 +621,8 @@ export function Notes({ i, w }) {
   const narrow = width < 760,
     compact = width < 600;
   const view = compact && mode === 2 ? 0 : mode;
+  useEditorPosition(ref, i?.id, "notes", view !== 1);
+  useSaveVersion(i, "text", i?.text);
   const search = q.trim().toLowerCase();
   const matches = useMemo(() => {
     if (!term || !i) return [];
@@ -1407,6 +1415,12 @@ export function Notes({ i, w }) {
             )}
             {panel === "more" && i && (
               <>
+                <Versions
+                  doc={i}
+                  field="text"
+                  value={i.text}
+                  onRestored={close}
+                />
                 <B
                   c="noteBoardCompact"
                   n="Shapes"
@@ -1485,14 +1499,13 @@ export function Tasks({ w }) {
     update({ tasks: S.tasks.filter((other) => other.id !== t.id) });
   }
   function rollback() {
-    const tasks = S.tasks.slice();
-    tasks.splice(undo.index, 0, undo.task);
-    update({ tasks });
-    select(undo.task.date);
+    if (unscheduleUndo(undo.task, undo.index)) select(undo.task.date);
     remember(null);
   }
   async function revise(t) {
-    const name = await ask("编辑任务", t.name);
+    const step = linkedStep(t);
+    const name = await ask("编辑任务", step?.step.name || t.name);
+    if (step && name) return planStep(step.project, step.step, { name });
     if (name)
       update({
         tasks: S.tasks.map((task) =>
@@ -1566,8 +1579,29 @@ export function Tasks({ w }) {
             <span className="flex" onDoubleClick={() => revise(t)}>
               {t.name}
             </span>
+            {linkedStep(t) && (
+              <B
+                n="ArrowUpRight"
+                t="查看项目任务"
+                fn={() =>
+                  show("research", t.projectId, {
+                    projectTab: "home",
+                    destination: {
+                      kind: "plan",
+                      key: t.stepId,
+                      tab: "home",
+                      stamp: uid(),
+                    },
+                  })
+                }
+              />
+            )}
             <B n="Pencil" t="编辑任务" fn={() => revise(t)} />
-            <B n="X" t="删除" fn={() => del(t)} />
+            <B
+              n="X"
+              t={linkedStep(t) ? "从日程移除，保留项目任务" : "删除"}
+              fn={() => del(t)}
+            />
           </div>
         ))}
         {undo && (
@@ -1704,6 +1738,34 @@ export function Settings({ w }) {
             {toggleCfg("still", "关闭程序坞放大")}
             {toggleCfg("widgets", "显示日历组件")}
             {toggleCfg("clock", "显示模拟时钟")}
+            {c.rememberWork && toggleCfg("continueWidget", "显示继续工作组件")}
+            <div className="pref line">
+              <span className="flex">记住最近打开的资料与科研位置</span>
+              <button
+                aria-label="记住工作位置"
+                aria-pressed={!!c.rememberWork}
+                className={"switch " + (c.rememberWork ? "on" : "")}
+                onClick={() => {
+                  if (c.rememberWork) clearWorkHistory();
+                  config({ rememberWork: !c.rememberWork });
+                }}
+              />
+            </div>
+            {c.rememberWork && (
+              <div className="pref line">
+                <small className="flex">
+                  仅在当前设备保存。关闭记忆会清除最近工作位置。
+                </small>
+                <B
+                  fn={() => {
+                    clearWorkHistory();
+                    toast("最近工作位置已清空");
+                  }}
+                >
+                  清空记录
+                </B>
+              </div>
+            )}
             {toggleCfg("hideFiles", "隐藏桌面文件")}
             {toggleCfg("singleClick", "单击打开桌面文件")}
           </>

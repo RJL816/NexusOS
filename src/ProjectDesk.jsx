@@ -1,6 +1,6 @@
 import { projectGraph } from "./graphData.mjs";
 import { makeSlides } from "./ProjectWriting";
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useMemo } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -222,24 +222,110 @@ function reveal(i, id) {
     graphAnchor: { project: i.id, id },
   });
 }
-export function ResearchAssistant({ i, rows, set, focus }) {
-  const [q, edit] = useState(focus?.q || ""),
+// Retain explicit selections in this process. Never duplicate source text in a
+// persisted draft or silently reselect newly ranked sources after a restart.
+const localChoices = new WeakMap();
+function resumeInquiry(i, requested) {
+  const store = i.inquiryDraft || {};
+  const same =
+    requested &&
+    JSON.stringify(requested.ids) === JSON.stringify(store.graph?.focus?.ids) &&
+    requested.path === store.graph?.focus?.path;
+  const draft = requested ? (same ? store.graph : null) : store[store.active];
+  const memory = draft && localChoices.get(draft);
+  const focus = requested || draft?.focus || null;
+  const review = !!draft && !memory && !!draft.q;
+  return {
+    focus,
+    q: draft?.q ?? focus?.q ?? "",
+    filter: draft?.filter || "",
+    query: draft?.query || "",
+    more: draft?.more || 10,
+    allowed: review ? new Set() : (memory?.allowed ?? null),
+    pinned: memory?.pinned || null,
+    review,
+  };
+}
+function useSources(i, focus, rows) {
+  const cache = useRef(null);
+  const deps = [
+    focus,
+    i.name,
+    i.text,
+    i.metric,
+    i.low,
+    i.base,
+    i.runs,
+    i.evidence,
+    i.papers,
+    i.questions,
+    i.graphLinks,
+    i.conclusion,
+    i.refs,
+    ...(i.refs || []).map((id) => {
+      const f = item(id);
+      return f && !trashed(f) ? f : null;
+    }),
+  ];
+  if (
+    !cache.current ||
+    cache.current.deps.length !== deps.length ||
+    deps.some((v, n) => v !== cache.current.deps[n])
+  ) {
+    cache.current = { deps, rows: focus ? scoped(i, focus) : collect(i, rows) };
+  }
+  return cache.current.rows;
+}
+export function ResearchAssistant({
+  i,
+  rows,
+  set,
+  focus: requested,
+  destination,
+}) {
+  const [initial] = useState(() => resumeInquiry(i, requested));
+  const [focus, scope] = useState(initial.focus);
+  const [q, edit] = useState(initial.q),
     [busy, run] = useState(false),
     [err, fail] = useState(""),
-    [omit, exclude] = useState([]),
-    [saved, view] = useState(false),
-    [filter, filterBy] = useState(""),
-    [query, search] = useState(""),
-    [history, pick] = useState(0),
+    [allowed, permit] = useState(initial.allowed),
+    [saved, view] = useState(!!destination && !!i.lastInquiry),
+    [filter, filterBy] = useState(initial.filter),
+    [query, search] = useState(initial.query),
+    [history, pick] = useState(destination?.pos || 0),
     [citation, highlight] = useState(0),
-    [more, expand] = useState(10),
-    [pinned, pin] = useState(null);
+    [more, expand] = useState(initial.more),
+    [pinned, pin] = useState(initial.pinned);
   const ctrl = useRef();
+  const slot = focus ? "graph" : "main";
   useEffect(() => () => ctrl.current?.abort(), []);
-  const all = useMemo(
-    () => (focus ? scoped(i, focus) : collect(i, rows)),
-    [i, focus, S.items],
-  );
+  useLayoutEffect(() => {
+    if (saved) return;
+    const store = item(i.id)?.inquiryDraft || {};
+    if (!q && !query && !filter && !pinned && !store[slot]) return;
+    const old = store[slot];
+    const same =
+      old &&
+      old.q === q &&
+      old.focus === focus &&
+      old.query === query &&
+      old.filter === filter &&
+      old.more === more;
+    if (same && store.active === slot) {
+      localChoices.set(old, { allowed, pinned });
+      return;
+    }
+    const draft = { q, focus, filter, query, more };
+    localChoices.set(draft, { allowed, pinned });
+    patch(i.id, {
+      inquiryDraft: {
+        ...store,
+        active: slot,
+        [slot]: q || query || filter || pinned ? draft : null,
+      },
+    });
+  }, [q, focus, filter, query, more, allowed, pinned, saved]);
+  const all = useSources(i, focus, rows);
   const records = [i.lastInquiry, ...(i.inquiries || [])].filter(Boolean);
   const last = records[history] || records[0];
   const filtered = useMemo(
@@ -261,7 +347,16 @@ export function ResearchAssistant({ i, rows, set, focus }) {
   const sources = saved
     ? last.sources
     : pinned || matches.slice(0, focus ? matches.length : more);
-  const selected = sources.filter((s) => !omit.includes(sourceKey(s)));
+  const selected =
+    allowed && !saved
+      ? sources.filter((s) => allowed.has(sourceKey(s)))
+      : sources;
+  function selectOne(s, checked) {
+    const keys = new Set(selected.map(sourceKey));
+    if (checked) keys.add(sourceKey(s));
+    else keys.delete(sourceKey(s));
+    permit(keys);
+  }
   function refine() {
     edit("请进一步核对上述回答中的证据和局限。");
     pin([
@@ -272,19 +367,26 @@ export function ResearchAssistant({ i, rows, set, focus }) {
       },
       ...last.sources.filter((s) => s.tab !== 11),
     ]);
-    exclude([]);
+    permit(null);
     view(false);
     fail("");
   }
   function reset() {
+    const main = focus ? item(i.id)?.inquiryDraft?.main : null;
+    const memory = main && localChoices.get(main);
     windowPatch("research", { inquiryFocus: null });
-    edit("");
-    pin(null);
+    scope(null);
+    edit(main?.q || "");
+    pin(memory?.pinned || null);
     view(false);
-    exclude([]);
-    search("");
-    filterBy("");
-    expand(10);
+    permit(main && !memory ? new Set() : (memory?.allowed ?? null));
+    search(main?.query || "");
+    filterBy(main?.filter || "");
+    expand(main?.more || 10);
+    if (focus && !main && item(i.id)?.inquiryDraft)
+      patch(i.id, {
+        inquiryDraft: { ...item(i.id).inquiryDraft, active: "main" },
+      });
     fail("");
   }
   let host;
@@ -325,13 +427,18 @@ export function ResearchAssistant({ i, rows, set, focus }) {
       );
       if (c.signal.aborted) return;
       patch(i.id, {
+        inquiryDraft: {
+          ...item(i.id)?.inquiryDraft,
+          [slot]: null,
+          active: "main",
+        },
         lastInquiry: { q, text, sources: selected, model, at: Date.now() },
         inquiries: records.slice(0, 9),
       });
       pick(0);
       highlight(0);
       view(true);
-      exclude([]);
+      permit(null);
     } catch (e) {
       if (!c.signal.aborted) fail(e.message + "。可先在下方查看本地资料。");
     } finally {
@@ -358,7 +465,7 @@ export function ResearchAssistant({ i, rows, set, focus }) {
               pick(+e.target.value);
               view(true);
               highlight(0);
-              exclude([]);
+              permit(null);
               fail("");
             }}
           >
@@ -379,7 +486,7 @@ export function ResearchAssistant({ i, rows, set, focus }) {
               pick(0);
               highlight(0);
               view(true);
-              exclude([]);
+              permit(null);
               fail("");
             }}
           >
@@ -395,7 +502,7 @@ export function ResearchAssistant({ i, rows, set, focus }) {
           <button
             onClick={() => {
               pin(last.sources);
-              exclude([]);
+              permit(null);
               change(last.q);
             }}
           >
@@ -404,7 +511,7 @@ export function ResearchAssistant({ i, rows, set, focus }) {
           <button onClick={refine}>基于回答追问</button>
           <button onClick={reset}>新提问</button>
           <h3>{last.q}</h3>
-          <article className="deskAnswer">
+          <article className="deskAnswer" data-spot="answer">
             {last.text.split(/(\[\d+\])/g).map((v, j) =>
               /^\[\d+\]$/.test(v) && sources[+v.slice(1, -1) - 1] ? (
                 <button
@@ -516,6 +623,27 @@ export function ResearchAssistant({ i, rows, set, focus }) {
               )}
             </div>
           </div>
+          {(q || allowed) && (
+            <div className="deskDraft">
+              <span>
+                {initial.review && allowed && !selected.length
+                  ? "问题已恢复，请重新勾选发送资料"
+                  : allowed
+                    ? "仅发送手动勾选的资料"
+                    : "问题草稿保存在本机"}
+              </span>
+              {allowed && (
+                <button disabled={busy} onClick={() => permit(null)}>
+                  恢复自动匹配
+                </button>
+              )}
+              {!!q && (
+                <button disabled={busy} onClick={() => change("")}>
+                  清空问题
+                </button>
+              )}
+            </div>
+          )}
           <div className="deskChips">
             {[
               "比较各实验均值与基线",
@@ -579,13 +707,7 @@ export function ResearchAssistant({ i, rows, set, focus }) {
             <button
               disabled={busy || !sources.length}
               onClick={() =>
-                exclude(
-                  selected.length
-                    ? [...new Set([...omit, ...sources.map(sourceKey)])]
-                    : omit.filter(
-                        (k) => !sources.some((s) => sourceKey(s) === k),
-                      ),
-                )
+                permit(new Set(selected.length ? [] : sources.map(sourceKey)))
               }
             >
               {selected.length ? "全不选" : "全选"}
@@ -622,14 +744,8 @@ export function ResearchAssistant({ i, rows, set, focus }) {
                 type="checkbox"
                 aria-label={"发送资料 " + (j + 1)}
                 disabled={busy}
-                checked={!omit.includes(sourceKey(s))}
-                onChange={(e) =>
-                  exclude(
-                    e.target.checked
-                      ? omit.filter((n) => n !== sourceKey(s))
-                      : [...omit, sourceKey(s)],
-                  )
-                }
+                checked={!allowed || allowed.has(sourceKey(s))}
+                onChange={(e) => selectOne(s, e.target.checked)}
               />
             )}
             <button disabled={s.tab === 11} onClick={() => origin(i, s, set)}>
@@ -648,10 +764,7 @@ export function ResearchAssistant({ i, rows, set, focus }) {
         <button
           disabled={busy}
           onClick={() => {
-            exclude([
-              ...omit,
-              ...matches.slice(more, more + 10).map(sourceKey),
-            ]);
+            permit(new Set(selected.map(sourceKey)));
             expand(more + 10);
           }}
         >
@@ -670,8 +783,13 @@ function week(offset) {
   d.setDate(d.getDate() + 6);
   return [start, day(d)];
 }
-export function Weekly({ i, set, rows }) {
-  const [offset, move] = useState(0),
+export function Weekly({ i, set, rows, destination }) {
+  const [offset, move] = useState(() => {
+      const d = Date.parse(destination?.start);
+      return Number.isFinite(d)
+        ? Math.round((d - Date.parse(week(0)[0])) / 604800000)
+        : 0;
+    }),
     [start, end] = week(offset);
   const within = (x) => x >= start && x <= end;
   const logs = i.weekly || {},
@@ -821,6 +939,8 @@ export function Weekly({ i, set, rows }) {
             <label key={key}>
               {title}
               <textarea
+                data-spot={key}
+                aria-label={title}
                 value={entry[key] || ""}
                 placeholder={
                   key === "next" && !offset

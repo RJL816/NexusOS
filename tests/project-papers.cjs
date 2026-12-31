@@ -104,6 +104,8 @@ require("./launch.cjs")(async (p, shot, resize, app) => {
     assert.deepEqual(state.slice(0, 2), [true, "2"]);
     await shot("project-paper-reader");
     await p.getByTitle("返回科研项目", { exact: true }).click();
+    await q(".front .researchEvidence .ell").first().waitFor();
+    await nav("论文库");
     await q(".front .projectPapers .piName").waitFor();
     await pi.getByTitle("保存为独立项目笔记").click();
     assert.match(await q(".front .write").inputValue(), /相同评测协议/);

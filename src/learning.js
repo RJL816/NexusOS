@@ -124,11 +124,12 @@ export function openLessonReview(v) {
     reviewCourse: studyCourse(lesson.parent) || "@episode",
   });
 }
-export function makeCard({ sourceId, question, answer, videoAt }) {
+export function makeCard({ sourceId, question, answer, videoAt, markerId }) {
   if (!question?.trim() || !answer?.trim()) return toast("请填写问题和答案");
   const card = {
     sourceId,
     ...(Number.isInteger(videoAt) ? { videoAt } : {}),
+    ...(markerId ? { markerId } : {}),
     question: question.trim(),
     answer: answer.trim(),
     id: uid(),

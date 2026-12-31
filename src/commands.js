@@ -3,6 +3,9 @@ import {
   config,
   active,
   windowPatch,
+  list,
+  item,
+  trashed,
   results,
   recentSuggestions,
   ui,
@@ -16,6 +19,31 @@ import {
   overlay,
 } from "./model";
 
+import { searchWork } from "./workSearch";
+import { projectSections } from "./workTrail";
+function preferredProject() {
+  const open = S.wins.find((w) => w.id === "research");
+  const project =
+    item(open?.file) ||
+    S.trail
+      .map((t) => item(t.id))
+      .find((f) => f?.type === "research" && !trashed(f));
+  return project && !trashed(project) ? project : list("research")[0];
+}
+function openMatch(hit) {
+  const f = item(hit.project);
+  if (!f || trashed(f)) return toast("资料已移除");
+  if (f.type === "lecture")
+    return import("./lecture").then((m) => m.seekLessonClip(f, hit.meta.time));
+  show("research", f.id, {
+    projectTab: hit.tab,
+    destination: { ...hit.meta, tab: hit.tab, stamp: crypto.randomUUID() },
+    ...(hit.tab === "graph"
+      ? { graphAnchor: { project: f.id, id: "q:" + hit.meta.key } }
+      : {}),
+    ...(hit.tab === "assistant" ? { inquiryFocus: null } : {}),
+  });
+}
 import { parseCourse } from "./videoDirectory";
 function quickActions(word) {
   const toggle = (key) => {
@@ -27,6 +55,7 @@ function quickActions(word) {
     windowPatch(win.id, { tile, max });
     ui({ overlay: "" });
   };
+  const project = preferredProject();
   const cmds = [
     ["打开 B 站课程", "lecture", "哔哩哔哩 · bilibili", () => show("lecture")],
     ["窗口总览", "files", "桌面空间 · Ctrl ↑", () => overlay("overview")],
@@ -89,6 +118,18 @@ function quickActions(word) {
       () => show("settings", "", { page: 2 }),
     ],
     ["应用启动台", "launch", "所有应用", () => overlay("launch")],
+    ...(project
+      ? Object.entries(projectSections).map(([tab, name]) => [
+          name,
+          "research",
+          "科研项目 · " + project.name,
+          () =>
+            show("research", project.id, {
+              projectTab: tab,
+              destination: null,
+            }),
+        ])
+      : []),
     ...(win
       ? [
           ["平铺到左侧", "files", "当前窗口", () => place("left")],
@@ -144,6 +185,35 @@ export function suggestions(query) {
   if (!q) return recentSuggestions();
   if (q.startsWith(">")) return quickActions(q.slice(1).trim().toLowerCase());
   const found = results(q);
+  const work = searchWork([...list("research"), ...list("lecture")], q);
+  const locations = new Set(work.map((r) => r.project));
+  const first = [],
+    rest = [];
+  for (const r of found) {
+    if (r.name.toLowerCase().includes(q.toLowerCase())) first.push(r);
+    else if (!locations.has(r.file)) rest.push(r);
+  }
+  const matches = [
+    ...first,
+    ...work.map((hit) => ({ ...hit, click: () => openMatch(hit) })),
+    ...rest,
+  ];
+  if (!matches.length) {
+    const current = preferredProject();
+    if (current)
+      for (const [tab, label] of Object.entries(projectSections))
+        if (label.toLowerCase().includes(q.toLowerCase()))
+          matches.push({
+            id: "research",
+            name: label,
+            sub: current.name,
+            click: () =>
+              show("research", current.id, {
+                projectTab: tab,
+                destination: null,
+              }),
+          });
+  }
   const top = [];
   if (parseCourse(q))
     top.push({
@@ -208,5 +278,5 @@ export function suggestions(query) {
       sub: q,
       click: () => show("browser", "", { url: q, stamp: Date.now() }),
     });
-  return [...top, ...found.slice(0, 50)];
+  return [...top, ...matches.slice(0, 50)];
 }

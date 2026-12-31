@@ -1,3 +1,4 @@
+import { ContinueWork } from "./ContinueWork";
 import { useState, useEffect, useRef } from "react";
 import {
   S,
@@ -272,6 +273,7 @@ export function Islands({ now }) {
   const [offset, set] = useState(0);
   return (
     <div className="islands">
+      <ContinueWork />
       {S.cfg.clock && <Clock />}
       {S.cfg.widgets && (
         <div className="calendarTile glass" onPointerMove={gleam}>
@@ -490,7 +492,13 @@ export function DesktopFiles({ popup }) {
     cols = Math.max(
       1,
       Math.floor(
-        (innerWidth - (S.cfg.widgets || S.cfg.clock ? 410 : 30)) / 106,
+        (innerWidth -
+          (S.cfg.widgets ||
+          S.cfg.clock ||
+          (S.cfg.continueWidget && S.trail.length)
+            ? 430
+            : 30)) /
+          106,
       ),
     );
   const count = rows * cols;

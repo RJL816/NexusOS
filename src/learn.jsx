@@ -325,7 +325,7 @@ function Courses({ w }) {
   );
   const parent = course?.id || "";
   const quick = lessonFor(item(w.quickReview));
-  const single = quick && !studyCourse(quick.parent);
+  const single = quick;
   const episode = review && single && w.reviewCourse === "@episode";
   const reviewTarget =
     review &&
@@ -783,6 +783,7 @@ function Courses({ w }) {
         {review ? (
           <StudyReview
             key={episode ? quick.id : parent}
+            lesson={reviewTarget ? quick : null}
             course={course}
             cards={cards}
             createNote={createNote}

@@ -150,44 +150,6 @@
 .prPage summary {
   cursor: pointer;
 }
-.prIntro {
-  background:
-    radial-gradient(ellipse at 95% 10%, #71f2e233, transparent 48%),
-    linear-gradient(116deg, #143c6d, #0c636b);
-  padding: 24px;
-  border-radius: 16px;
-  color: white;
-}
-.prIntro strong {
-  font-size: 21px;
-  overflow-wrap: anywhere;
-}
-.prIntro p {
-  font-size: 14px;
-  color: #ffffffe0;
-  white-space: pre-line;
-  max-height: 150px;
-  overflow: auto;
-}
-.prIntro button {
-  background: #ffffff21;
-  color: white;
-}
-.prCounts {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  padding: 17px 0;
-  border-bottom: 1px solid var(--line);
-}
-.prCounts button {
-  flex-direction: column;
-  font-size: 12px;
-  color: var(--muted);
-}
-.prCounts b {
-  font-size: 23px;
-  color: var(--ink);
-}
 .projectMetric {
   display: flex;
   gap: 12px;

@@ -3,6 +3,7 @@ import {
   S,
   active,
   config,
+  ui,
   item,
   openFile,
   add,
@@ -156,6 +157,72 @@ export function pairLesson(video, target, explicit = false, preferredBook) {
     show("notes");
   } else windowPatch("lecture", { classFiles: null });
 }
+// Seeking a bookmark should not rebuild the lesson layout or unload a kernel.
+export function seekLessonClip(video, position) {
+  const lesson = item(video?.id);
+  if (
+    !lesson ||
+    trashed(lesson) ||
+    !Number.isSafeInteger(position) ||
+    position < 0 ||
+    position >= 604800
+  )
+    return;
+  const player = S.wins.find((w) => w.id === "lecture");
+  if (
+    player?.file === lesson.id &&
+    player.space === S.space &&
+    !player.min &&
+    player.lessonLayout &&
+    !S.appFull
+  ) {
+    ui({ overlay: "" });
+    windowPatch("lecture", {
+      jump: position,
+      stamp: uid(),
+      resumeStudy: false,
+    });
+    toast("已定位到 " + clock(position));
+    return;
+  }
+  returnToLesson(lesson, position);
+}
+export async function markerCard(video, m, available = () => true) {
+  const question = /[?？]$/.test(m.body.trim());
+  const text = await ask(
+    question ? "填写复习卡答案" : "为这段笔记出一道题",
+    "",
+    clock(m.at) +
+      "　" +
+      m.body.slice(0, 130) +
+      (m.body.length > 130 ? "…" : ""),
+  );
+  const v = item(video.id);
+  if (
+    !text ||
+    !available() ||
+    !v ||
+    trashed(v) ||
+    !v.markers?.some((r) => r.id === m.id)
+  )
+    return;
+  const src = noteOf(v) || newNote(v);
+  const q = question ? m.body : text;
+  if (
+    S.cards.some(
+      (c) =>
+        c.sourceId === src.id && c.videoAt === m.at && c.question === q.trim(),
+    )
+  )
+    return toast("这个时间点已有同题复习卡");
+  return makeCard({
+    sourceId: src.id,
+    videoAt: m.at,
+    markerId: m.id,
+    question: q,
+    answer: question ? text : m.body,
+  });
+}
 export function returnToLesson(video, position) {
   const v = item(video?.id);
   if (!v || v.type !== "lecture" || trashed(v)) return;
@@ -219,7 +286,7 @@ export function LectureLinks({ note }) {
         <button
           key={m.id}
           title={m.body}
-          onClick={() => returnToLesson(video, m.at)}
+          onClick={() => seekLessonClip(video, m.at)}
         >
           {clock(m.at)}
         </button>
@@ -990,26 +1057,7 @@ function Player({ w, i, wide, expand }) {
         ?.scrollIntoView({ block: "nearest", container: "nearest" }),
     );
   }
-  async function addReview(m) {
-    const question = /[?？]$/.test(m.body.trim());
-    const text = await ask(
-      question ? "填写复习卡答案" : "为这段笔记出一道题",
-      "",
-      clock(m.at) +
-        "　" +
-        m.body.slice(0, 130) +
-        (m.body.length > 130 ? "…" : ""),
-    );
-    if (!text || left.current) return;
-    const v = item(id);
-    if (!v || trashed(v)) return;
-    makeCard({
-      sourceId: (noteOf(v) || newNote(v)).id,
-      videoAt: m.at,
-      question: question ? m.body : text,
-      answer: question ? text : m.body,
-    });
-  }
+  const addReview = (m) => markerCard(i, m, () => !left.current);
   async function removeMark(m) {
     if (!(await ask("移除时间点？", null, "随堂笔记中的文字会保留。"))) return;
     patch(id, { markers: item(id).markers.filter((x) => x.id !== m.id) });

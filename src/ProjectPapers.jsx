@@ -397,7 +397,7 @@ export function ProjectPapers({ project }) {
       {papers.map((p) => {
         const saved = linked.some((row) => row.key === p.key);
         return (
-          <article key={p.key} className="piRecord">
+          <article key={p.key} data-spot={p.key} className="piRecord">
             <div className="piHeading">
               <button
                 className="piName"
@@ -458,26 +458,26 @@ export function ProjectPapers({ project }) {
                 "题录待补充"}
             </small>
             {p.abstract && (
-              <details>
+              <details data-part="abstract">
                 <summary>摘要</summary>
                 <p>{p.abstract}</p>
               </details>
             )}
             {!library && p.source === "original" ? (
-              <details>
+              <details data-part="notes">
                 <summary>阅读笔记</summary>
                 <PaperEditor project={project} paper={p} />
               </details>
             ) : (
               p.notes && (
-                <details>
+                <details data-part="notes">
                   <summary>阅读笔记</summary>
                   <p>{p.notes}</p>
                 </details>
               )
             )}
             {!!p.highlights?.length && (
-              <details>
+              <details data-part="highlights">
                 <summary>高亮与批注 · {p.highlights.length}</summary>
                 {p.highlights.map((h, k) => (
                   <blockquote

@@ -14,26 +14,20 @@ import {
   Presentation,
   FolderOpen,
   SquareTerminal,
-  ArrowUpRight,
   Plus,
   ChevronRight,
-  Check,
-  Trash2,
 } from "lucide-react";
 import {
-  S,
   add,
   item,
   patch,
   uid,
   openFile,
   live,
-  day,
   show,
   toast,
   ask,
   trashed,
-  task,
 } from "./model";
 import { pick, ingest } from "./storage";
 import { cell } from "./notebookFormat";
@@ -108,129 +102,7 @@ function Head({ i, title, children }) {
     </div>
   );
 }
-export function ProjectOverview({ i, rows, set }) {
-  const [text, edit] = useState("");
-  const todo = i.plan || [];
-  return (
-    <div className="prPage">
-      <Head i={i} title="项目概览">
-        <button onClick={() => set(13)}>
-          <CalendarDays size={16} />
-          本周进展
-        </button>
-        <button onClick={() => set(8)}>
-          准备组会 <ArrowUpRight size={16} />
-        </button>
-      </Head>
-      <div className="prIntro">
-        <strong>{i.name}</strong>
-        <p>{i.text?.trim() || "先在研究笔记中写下要验证的问题与实验设计。"}</p>
-        <button onClick={() => set(2)}>
-          编辑研究计划 <ChevronRight size={15} />
-        </button>
-        <button style={{ marginLeft: 8 }} onClick={() => set(10)}>
-          <Network size={15} />
-          查看知识图谱
-        </button>
-      </div>
-      <div className="prCounts">
-        {[
-          [5, i.papers?.length],
-          [3, i.evidence?.length],
-          [6, linked(i).filter((f) => f.type === "notebook").length],
-          [1, i.runs?.length],
-        ].map(([k, n]) => (
-          <button key={k} onClick={() => set(k)}>
-            <b>{n || 0}</b>
-            {tabs[k][1]}
-          </button>
-        ))}
-      </div>
-      {rows.length > 0 && (
-        <button className="prRow" onClick={() => set(0)}>
-          <ChartNoAxesCombined />
-          <span className="flex">当前最优 · {rows[0].name}</span>
-          {i.metric || "Accuracy"}　{rows[0].stats}
-          <ChevronRight />
-        </button>
-      )}
-      <h3>下一步</h3>
-      <form
-        className="prLine"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (text.trim()) {
-            patch(i.id, { plan: [...todo, { id: uid(), name: text.trim() }] });
-            edit("");
-          }
-        }}
-      >
-        <input
-          className="flex"
-          placeholder="添加项目任务，按回车保存"
-          value={text}
-          onChange={(e) => edit(e.target.value)}
-        />
-        <button type="submit">
-          <Plus size={16} />
-          添加
-        </button>
-      </form>
-      {todo.map((t) => (
-        <div key={t.id} className="prRow">
-          <input
-            aria-label="标记完成"
-            type="checkbox"
-            checked={!!t.done}
-            onChange={() =>
-              patch(i.id, {
-                plan: todo.map((p) =>
-                  p === t
-                    ? { ...t, done: !t.done, completed: t.done ? null : day() }
-                    : p,
-                ),
-              })
-            }
-          />
-          <span
-            className="flex"
-            style={{ textDecoration: t.done ? "line-through" : "" }}
-          >
-            {t.name}
-          </span>
-          <button
-            onClick={() => {
-              task(i.name + " · " + t.name);
-              toast("已加入今日待办");
-            }}
-          >
-            加入今日
-          </button>
-          <button
-            aria-label="删除任务"
-            onClick={() => patch(i.id, { plan: todo.filter((p) => p !== t) })}
-          >
-            <Trash2 size={15} />
-          </button>
-        </div>
-      ))}
-      <h3>最近资料</h3>
-      {linked(i)
-        .sort((a, b) => b.updated - a.updated)
-        .slice(0, 4)
-        .map((f) => (
-          <button className="prRow" key={f.id} onClick={() => openFile(f.id)}>
-            <FolderOpen />
-            <span className="flex ell">{f.name}</span>
-            <ChevronRight />
-          </button>
-        ))}
-      <button onClick={() => set(9)}>
-        关联项目资料 <Plus size={16} />
-      </button>
-    </div>
-  );
-}
+export { ProjectOverview } from "./ProjectOverview";
 const link = (id, ids) =>
   patch(id, { refs: [...new Set([...ids, ...(item(id).refs || [])])] });
 function importFiles(i, lab = false) {

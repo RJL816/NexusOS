@@ -15,6 +15,9 @@ import {
   Eye,
 } from "lucide-react";
 import { patch, ask } from "./model";
+import { useEditorPosition } from "./editorPosition";
+import { Versions } from "./Versions";
+import { useTeXSession } from "./texSession";
 import { saveAs } from "./storage";
 import "./texPdf.css";
 const Preview = lazy(() => import("./TexPreview"));
@@ -113,25 +116,23 @@ export function Latex({ i, rows }) {
     [size, resize] = useState(50);
   const source = i.latex ?? template(i, rows);
   const deferred = useDeferredValue(source);
-  const [pdf, setPdf] = useState(null),
-    [result, setResult] = useState(null),
-    [mode, choose] = useState("live"),
-    [busy, setBusy] = useState(false);
-  const running = useRef(null),
-    trusted = useRef(false);
-  function stop() {
-    if (running.current)
-      window.desktop("tex:stop", { id: running.current }).catch(() => {});
-  }
-  useEffect(
-    () => () => {
-      stop();
-      running.current = null;
-    },
-    [],
-  );
+  const { pdf, result, busy, onPage, build, stop } = useTeXSession(i.id);
+  const [mode, choose] = useState(pdf ? "pdf" : "live");
+  const trusted = useRef(false);
+  const shown = useRef(pdf?.id);
+  useEditorPosition(editor, i.id, "latex");
+  useEffect(() => {
+    if (pdf && pdf.id !== shown.current) {
+      shown.current = pdf.id;
+      choose(
+        editor.current?.closest(".projectBody")?.clientWidth < 720
+          ? "read"
+          : "pdf",
+      );
+    }
+  }, [pdf]);
   async function compile() {
-    if (!window.desktop || running.current || !source.trim()) return;
+    if (!window.desktop || busy || !source.trim()) return;
     if (!trusted.current) {
       const consent = await ask(
         "在本机运行 XeLaTeX？",
@@ -142,38 +143,7 @@ export function Latex({ i, rows }) {
         return;
       trusted.current = true;
     }
-    const id = (running.current = crypto.randomUUID());
-    setBusy(true);
-    setResult(null);
-    try {
-      const r = await window.desktop("tex:compile", { id, source });
-      if (running.current !== id) return;
-      if (!r?.bytes) {
-        setResult({
-          source,
-          error: r?.error || "未生成 PDF",
-          line: r?.line,
-          detail: r?.detail,
-        });
-        return;
-      }
-      const file = new Blob([r.bytes], { type: "application/pdf" });
-      setPdf({ id, file, source });
-      choose(
-        editor.current?.closest(".projectBody")?.clientWidth < 720
-          ? "read"
-          : "pdf",
-      );
-      setResult({ source, detail: r.detail });
-    } catch {
-      if (running.current === id)
-        setResult({ source, error: "编译服务未响应，请重试。" });
-    } finally {
-      if (running.current === id) {
-        running.current = null;
-        setBusy(false);
-      }
-    }
+    await build(source);
   }
   function locate(n) {
     if (mode === "read") choose("pdf");
@@ -211,6 +181,15 @@ export function Latex({ i, rows }) {
           <small>{i.name}</small>
           <h2>LaTeX</h2>
         </div>
+        <Versions
+          doc={i}
+          field="latex"
+          value={source}
+          onRestored={() => {
+            trusted.current = false;
+            choose("live");
+          }}
+        />
         <button onClick={() => saveAs(source, i.name + ".tex")}>
           <Download size={15} />
           导出 .tex
@@ -301,7 +280,7 @@ export function Latex({ i, rows }) {
         {busy ? (
           <>
             <LoaderCircle className="texSpin" size={14} />
-            XeLaTeX 排版中…
+            XeLaTeX 排版中，可切换到其他页面…
           </>
         ) : result?.error && source === result.source ? (
           <>
@@ -334,6 +313,7 @@ export function Latex({ i, rows }) {
         <textarea
           className="texCode"
           ref={editor}
+          data-spot="latex"
           aria-label="LaTeX 源码"
           spellCheck={false}
           onKeyDown={(e) => {
@@ -389,7 +369,13 @@ export function Latex({ i, rows }) {
             <Suspense fallback="正在渲染 PDF…">
               <Pdf
                 key={pdf.id}
-                i={{ id: pdf.id, mime: "application/pdf" }}
+                i={{
+                  id: pdf.id,
+                  mime: "application/pdf",
+                  page: pdf.page,
+                  scale: pdf.scale,
+                }}
+                onPage={onPage}
                 previewFile={pdf.file}
               />
             </Suspense>

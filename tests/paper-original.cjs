@@ -253,6 +253,22 @@ if (process.argv.includes("--bridge")) {
           (await read("/notes")).content,
           "独立版刚刚写入\n\n我写的评论",
         );
+        await pi.locator(".piName").first().click();
+        const companion = q(".front .crAside");
+        await companion.getByText("编辑阅读笔记", { exact: true }).click();
+        await companion.getByLabel("原库阅读笔记").fill("在阅读器中核对结果");
+        await companion.getByText(/已与原库同步/).waitFor();
+        assert.equal((await read("/notes")).content, "在阅读器中核对结果");
+        await companion.getByLabel("项目证据解读").fill("只属于项目的批注");
+        await companion.getByText("保存证据", { exact: true }).click();
+        await companion
+          .locator(".crList")
+          .getByText("只属于项目的批注")
+          .waitFor();
+        assert.equal((await read("/notes")).content, "在阅读器中核对结果");
+        console.log(
+          "PASS reader edits sync to the original library, project clips stay local",
+        );
         console.log(
           "PASS automatic pull, editor writes notes and highlights, concurrent remote changes protected, merge",
         );
@@ -263,6 +279,73 @@ if (process.argv.includes("--bridge")) {
       const jump = q('.piOriginal [aria-label="跳转页码"]');
       assert.equal(await jump.inputValue(), "2");
       await shot("original-page");
+      const reader = q(".piOriginal"),
+        side = reader.locator(".crAside");
+      await side.waitFor();
+      await p.keyboard.press("Control+f");
+      await side.getByLabel("查找 PDF 全文").fill("Transfer");
+      await side.locator(".crHits button").first().click();
+      assert.equal(await jump.inputValue(), "1");
+      await side.getByLabel("清除查找").click();
+      const span = reader
+        .locator(".pdfSelectable span")
+        .filter({ hasText: "Transfer" })
+        .first();
+      await span.waitFor();
+      const box = await span.boundingBox();
+      const center = box.y + box.height / 2;
+      await p.mouse.move(box.x + 1, center);
+      await p.mouse.down();
+      await p.mouse.move(box.x + box.width - 1, center, { steps: 16 });
+      await p.mouse.up();
+      await reader.getByText("摘录选段", { exact: true }).click();
+      const quote = side.getByLabel("证据选段");
+      assert.match(await quote.inputValue(), /Transfer Learning/);
+      const notes = side.getByLabel("项目证据解读");
+      await notes.fill("对照起点与迁移目标");
+      await reader.getByTitle("预览下一页").click();
+      await side.locator(".crForm").getByText("第 1 页").waitFor();
+      await reader
+        .getByRole("button", { name: "论文伴读", exact: true })
+        .click();
+      await reader
+        .getByRole("button", { name: "论文伴读", exact: true })
+        .click();
+      assert.match(await notes.inputValue(), /迁移目标/);
+      await side.getByText("保存证据", { exact: true }).click();
+      await side.locator(".crList").getByText("对照起点与迁移目标").click();
+      assert.equal(await jump.inputValue(), "1");
+      await shot("companion-clip");
+      await p.getByTitle("返回科研项目", { exact: true }).click();
+      await q(".front .projectPapers .piName").first().click();
+      await reader.locator("canvas").waitFor();
+      assert.equal(await jump.inputValue(), "1");
+      await p.getByTitle("返回科研项目", { exact: true }).click();
+      await q('.projectNav [aria-label="文献证据"]').click();
+      await q(".researchEvidence section button")
+        .filter({ hasText: "第 2 页" })
+        .first()
+        .click();
+      await q(".front .piOriginal canvas").waitFor();
+      assert.equal(await jump.inputValue(), "2");
+      await p.getByTitle("返回科研项目", { exact: true }).click();
+      await q(".front .researchEvidence").waitFor();
+      assert.equal(await q(".researchEvidence section").count(), 2);
+      await q('.projectNav [aria-label="论文库"]').click();
+      await q(".front .projectPapers .piName").first().click();
+      await q(".front .piOriginal canvas").waitFor();
+      assert.equal(await jump.inputValue(), "2");
+      await p.keyboard.press("Control+w");
+      await p.keyboard.press("Control+Shift+t");
+      await q(".front .piOriginal canvas").waitFor();
+      assert.equal(await jump.inputValue(), "2");
+      await p.keyboard.press("Control+Shift+d");
+      await q(".resumeEntry").first().getByText("Transfer Learning").waitFor();
+      await q(".resumeEntry").first().click();
+      await q(".front .piOriginal canvas").waitFor();
+      console.log(
+        "PASS original library reader selection, evidence page integrity, drafts, full-text search, resume and contextual return",
+      );
       await jump.fill("1");
       await jump.press("Enter");
       await q(".piOriginal").getByTitle("放大原文").click();

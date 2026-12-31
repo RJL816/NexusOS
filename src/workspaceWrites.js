@@ -7,6 +7,18 @@ const key = "workspace:edits";
 const fieldsByKind = {
   notes: ["name", "text"],
   studio: ["name", "code"],
+  research: [
+    "text",
+    "conclusion",
+    "manuscript",
+    "latex",
+    "weekly",
+    "planDraft",
+    "inquiryDraft",
+    "paperClips",
+    "paperDrafts",
+    "meetingSlides",
+  ],
   paper: ["annotation", "page"],
   lecture: ["position", "duration", "page", "part", "draft"],
   slides: ["page", "annotation"],
@@ -94,12 +106,13 @@ function record(edits, { prior, next, fields, cell }) {
   return true;
 }
 
-export function workspaceWrites(error) {
+export function workspaceWrites(error, recovered) {
   let edits = new Map(),
     timer,
     latest,
     restoring = false,
-    failed = false;
+    failed = false,
+    pending = Promise.resolve();
   const failure = () => {
     failed = true;
     error();
@@ -108,12 +121,15 @@ export function workspaceWrites(error) {
     clearTimeout(timer);
     if (!latest || restoring) return;
     edits = new Map();
+    const retry = failed;
     failed = false;
     // Clear the journal and replace the snapshot in the same transaction.
-    setMany([
+    pending = setMany([
       ["workspace", latest],
       [key, null],
-    ]).catch(failure);
+    ]).then(() => {
+      if (retry && !failed) recovered?.();
+    }, failure);
   }
   function flush() {
     if (edits.size) checkpoint();
@@ -123,6 +139,17 @@ export function workspaceWrites(error) {
     if (document.hidden) flush();
   });
   return {
+    async drain() {
+      if (restoring) return false;
+      // A checkpoint includes all preceding edits even if a journal write failed.
+      if (edits.size || failed) checkpoint();
+      for (;;) {
+        const saving = pending;
+        await saving;
+        if (saving === pending) return !failed && !restoring;
+        if (edits.size) checkpoint();
+      }
+    },
     async beforeRestart(data) {
       if (restoring) throw Error("请等数据恢复完成后再安装");
       await setMany([
@@ -144,7 +171,7 @@ export function workspaceWrites(error) {
       if (restoring) return;
       if (!hasBase || failed || !change || !record(edits, change))
         return checkpoint();
-      set(key, new Map(edits)).catch(failure);
+      pending = set(key, new Map(edits)).catch(failure);
       clearTimeout(timer);
       timer = setTimeout(checkpoint, 1800);
     },

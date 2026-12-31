@@ -1,3 +1,4 @@
+import { clearWorkHistory } from "./model";
 import { get, set, del, setMany } from "idb-keyval";
 import {
   S,
@@ -249,6 +250,7 @@ export async function restore([file]) {
     resume();
     throw error;
   }
+  clearWorkHistory();
   if (window.desktop) await window.desktop("refresh");
   else location.reload();
 }

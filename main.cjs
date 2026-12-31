@@ -174,7 +174,7 @@ function findApp(id) {
   );
 }
 const isWeb = (url) => /^https?:\/\//i.test(url);
-function create() {
+function create(updates) {
   const { width, height } = screen.getPrimaryDisplay().workAreaSize;
   win = new BrowserWindow({
     width: Math.min(width, 1470),
@@ -195,6 +195,10 @@ function create() {
     },
   });
   const wc = win.webContents;
+  require("./closeGuard.cjs").guardWorkspace(
+    win,
+    () => updates.state()?.status === "installing",
+  );
   const currentKernel = (python = createKernel({ app, dialog, win }));
   const dispose = () => {
     currentKernel.dispose();
@@ -515,7 +519,7 @@ else {
         }
       }
     });
-    create();
+    create(updates);
     if (app.isPackaged && !process.env.NEXUS_TEST_DIR) {
       const refresh = () => {
         if (["idle", "current", "error"].includes(updates.state().status))

@@ -247,3 +247,102 @@
     }
   }
 }
+
+.reviewPage .lessonRecap {
+  margin: 8px 0 15px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 4px 10px;
+  flex-shrink: 0;
+  min-width: 0;
+  font-size: 13px;
+}
+.lessonRecap button,
+.recapMoment,
+.recapTools,
+.recapTools label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lessonRecap button {
+  color: var(--blue);
+  border-radius: 8px;
+  padding: 6px;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.lessonRecap button:hover {
+  background: var(--hover);
+}
+.lessonRecap button svg,
+.recapTools svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.lessonRecap .recapSummary {
+  width: 100%;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 34px;
+}
+.recapSummary small {
+  margin-left: auto;
+  color: var(--muted);
+  font-weight: 400;
+}
+.recapTools {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 4px 5px 10px;
+  justify-content: space-between;
+}
+.recapTools span {
+  min-width: 0;
+}
+.recapTools label {
+  border-radius: 8px;
+  background: var(--bg);
+  padding: 0 6px;
+}
+.recapTools input {
+  padding: 6px 0;
+  width: 91px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+}
+.recapMoment {
+  padding: 8px 0;
+  align-items: baseline;
+  border-top: 1px solid var(--line);
+}
+.recapMoment > span {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.65;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.recapMoment > button:first-child {
+  font-variant-numeric: tabular-nums;
+}
+@container (width<460px) {
+  .lessonRecap .recapMoment {
+    display: grid;
+    grid-template-columns: auto 1fr;
+  }
+  .recapMoment > span {
+    grid-column: 1/-1;
+    grid-row: 1;
+    padding: 0 6px;
+  }
+  .recapMoment > button:last-child {
+    justify-self: end;
+  }
+}

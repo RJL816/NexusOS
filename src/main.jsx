@@ -16,6 +16,9 @@ import {
   create,
   add,
   close,
+  reopenDocument,
+  resumeFile,
+  trashed,
   ui,
   overlay,
   config,
@@ -222,6 +225,7 @@ const menus = {
     ],
     ["新建 Python 笔记本", () => create("notebook"), "Ctrl Shift N"],
     ["新建文件夹", folder],
+    ["重新打开刚关闭的文档", reopenDocument, "Ctrl Shift T"],
     ["新建画布", () => create("board")],
     ["导入文件", () => pick((f) => ingest(f))],
   ],
@@ -388,6 +392,19 @@ function Menu() {
     }
     if (["notes", "research", "board", "studio", "notebook"].includes(id))
       items.push(["新建", () => create(id)]);
+    const recent = S.trail
+      .map((t) => item(t.id))
+      .filter((f) => f && f.type === id && !trashed(f))
+      .slice(0, 4);
+    if (recent.length)
+      recent.forEach((f, n) =>
+        items.push([
+          f.name,
+          () => resumeFile(f.id),
+          null,
+          { first: n === 0, file: f },
+        ]),
+      );
     if (id === "files")
       items.push(
         ["打开桌面", () => show("files", "")],
@@ -427,17 +444,31 @@ function Menu() {
           : { left: S.px, top: S.py, maxHeight: innerHeight - S.py - 6 }
       }
     >
-      {items.map(([name, fn, hot], index) => (
-        <button
-          key={name + index}
-          onClick={() => {
-            ui({ overlay: "" });
-            fn();
-          }}
-        >
-          {name}
-          <small>{hot}</small>
-        </button>
+      {items.map(([name, fn, hot, entry], index) => (
+        <React.Fragment key={name + index}>
+          {entry?.first && <div className="recentHead">最近打开</div>}
+          <button
+            className={entry ? "recentMenu" : undefined}
+            title={entry ? name : undefined}
+            key={name + index}
+            onClick={() => {
+              ui({ overlay: "" });
+              fn();
+            }}
+          >
+            {entry ? (
+              <>
+                <FIcon i={entry.file} size={18} />
+                <span className="flex ell">{name}</span>
+              </>
+            ) : (
+              <>
+                {name}
+                <small>{hot}</small>
+              </>
+            )}
+          </button>
+        </React.Fragment>
       ))}
     </div>
   );
@@ -562,6 +593,40 @@ function Launcher() {
     />
   );
 }
+const locationIcons = {
+  notes: ["NotebookPen", "#cc7816"],
+  writing: ["Pencil", "#2881ed"],
+  latex: ["Braces", "#147eaf"],
+  home: ["CalendarCheck", "#da6d30"],
+  graph: ["Blend", "#9a68da"],
+  raw: ["Database", "#2d939d"],
+  evidence: ["Quote", "#8b66c7"],
+  papers: ["BookOpen", "#4073de"],
+  meeting: ["AppWindow", "#e07a22"],
+  weekly: ["CalendarDays", "#dc585c"],
+  assistant: ["Sparkles", "#9660db"],
+  marks: ["GraduationCap", "#d4507e"],
+};
+function LocationIcon({ tab }) {
+  const [icon, color] = locationIcons[tab] || ["FileText", "#397de1"];
+  return (
+    <i className="locationGlyph" style={{ "--hue": color }}>
+      <I n={icon} size={18} />
+    </i>
+  );
+}
+function Matched({ text, word }) {
+  const at = text.toLowerCase().indexOf(word.toLowerCase());
+  return at < 0 ? (
+    text
+  ) : (
+    <>
+      {text.slice(0, at)}
+      <mark>{text.slice(at, at + word.length)}</mark>
+      {text.slice(at + word.length)}
+    </>
+  );
+}
 function Search() {
   const [q, set] = state(S.query);
   const matches = React.useMemo(() => {
@@ -603,7 +668,8 @@ function Search() {
         <input
           autoFocus
           className="flex"
-          placeholder="搜索应用、文件，或输入算式"
+          aria-label="全局搜索"
+          placeholder="搜索文件、文献、实验和课程，或输入算式"
           value={q}
           onChange={(e) => {
             set(e.target.value);
@@ -642,16 +708,36 @@ function Search() {
         {matches.map((m, k) => (
           <button
             key={k}
-            className={"result line " + (index === k ? "sel" : "")}
+            className={
+              "result line " +
+              (index === k ? "sel" : "") +
+              (m.excerpt ? " locationHit" : "")
+            }
             onClick={m.click}
           >
-            {m.file && item(m.file) ? (
+            {m.excerpt ? (
+              <LocationIcon tab={m.tab} />
+            ) : m.file && item(m.file) ? (
               <FIcon i={item(m.file)} size={30} />
             ) : (
               <Icon id={m.id} size={30} />
             )}
-            <b className="ell">{m.name}</b>
-            <small className="ell flex">{m.sub}</small>
+            {m.excerpt ? (
+              <div className="where flex">
+                <div className="line">
+                  <b className="ell">{m.name}</b>
+                  <small className="ell">{m.sub}</small>
+                </div>
+                <span className="ell">
+                  <Matched text={m.excerpt} word={q.trim()} />
+                </span>
+              </div>
+            ) : (
+              <>
+                <b className="ell">{m.name}</b>
+                <small className="ell flex">{m.sub}</small>
+              </>
+            )}
             <I n="CornerDownLeft" size={14} />
           </button>
         ))}
@@ -916,7 +1002,7 @@ function Window({ w, index, layout }) {
             cfg={S.cfg}
             credential={id === "settings" ? S.key : undefined}
             cards={id === "notebook" ? S.cards : null}
-            tasks={id === "tasks" ? S.tasks : null}
+            tasks={id === "tasks" || id === "research" ? S.tasks : null}
             today={day()}
           />
         </Catch>
@@ -1181,7 +1267,8 @@ function Desktop() {
     };
     window.addEventListener("keydown", switchKey, true);
     window.onkeydown = (e) => {
-      if (e.isComposing) return;
+      if (e.isComposing || document.querySelector("dialog.versions[open]"))
+        return;
       if (
         S.overlay === "overview" &&
         !e.ctrlKey &&
@@ -1326,6 +1413,7 @@ function Desktop() {
         return;
       }
       const fn = {
+        t: e.shiftKey && !S.overlay && reopenDocument,
         k: () => overlay("search"),
         j: () => show("ai"),
         ",": () => show("settings"),
@@ -1400,6 +1488,7 @@ function Desktop() {
         )}
       <Top now={now} />
       <Home
+        trail={S.trail}
         now={now}
         items={S.items}
         tasks={S.tasks}

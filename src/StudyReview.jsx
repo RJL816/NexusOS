@@ -14,7 +14,8 @@ import {
 } from "./model";
 import { Markdown } from "./library";
 import { clock } from "./videoLinks";
-import { reviewCard, gaps, openStudy, visitVideo } from "./learning";
+import { seekLessonClip, markerCard } from "./lecture";
+import { reviewCard, gaps, openStudy } from "./learning";
 import {
   ArrowUpRight,
   Play,
@@ -29,6 +30,8 @@ import {
   Plus,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  Search,
   Eye,
   X,
 } from "lucide-react";
@@ -159,14 +162,118 @@ function Replay({ card }) {
     <button
       className="reviewReplay"
       title={"回看视频 " + clock(card.videoAt)}
-      onClick={() => visitVideo(video, card.videoAt)}
+      onClick={() => seekLessonClip(video, card.videoAt)}
     >
       <Play />
       {clock(card.videoAt)}
     </button>
   );
 }
+function LessonRecap({ lesson, cards, practice }) {
+  const [open, toggle] = useState(!cards.length),
+    [query, filter] = useState(""),
+    [limit, more] = useState(12);
+  const marks = lesson.markers;
+  const byId = new Map();
+  const byTime = new Map();
+  for (const c of cards) {
+    if (c.sourceId !== lesson.sourceId || c.videoAt == null) continue;
+    if (c.markerId) byId.set(c.markerId, c);
+    else byTime.set(c.videoAt, c);
+  }
+  const card = (m) => {
+    if (byId.has(m.id)) return byId.get(m.id);
+    const old = byTime.get(m.at);
+    if (old && (old.question === m.body.trim() || old.answer === m.body.trim()))
+      return old;
+  };
+  const term = query.trim().toLowerCase();
+  const matches = term
+    ? marks.filter((m) =>
+        (m.body + " " + clock(m.at)).toLowerCase().includes(term),
+      )
+    : marks;
+  const ready = marks.filter((m) => card(m)).length;
+  return (
+    <section className="lessonRecap">
+      <button
+        className="recapSummary"
+        aria-expanded={open}
+        onClick={() => toggle(!open)}
+      >
+        <span>本节回顾</span>
+        <small>
+          {marks.length} 个时间点 · {ready} 个已制卡
+        </small>
+        {open ? <ChevronDown /> : <ChevronRight />}
+      </button>
+      {open && (
+        <>
+          <div className="recapTools">
+            <span className="ell" title={lesson.name}>
+              {lesson.name}
+            </span>
+            {marks.length > 4 && (
+              <label>
+                <Search />
+                <input
+                  aria-label="筛选时间点"
+                  placeholder="搜索时间点"
+                  value={query}
+                  onChange={(e) => {
+                    filter(e.target.value);
+                    more(12);
+                  }}
+                />
+              </label>
+            )}
+          </div>
+          {matches.slice(0, limit).map((m) => {
+            const saved = card(m);
+            return (
+              <div key={m.id} className="recapMoment">
+                <button
+                  title={"定位视频 " + clock(m.at)}
+                  onClick={() => seekLessonClip(lesson, m.at)}
+                >
+                  <Play />
+                  {clock(m.at)}
+                </button>
+                <span>{m.body}</span>
+                {saved ? (
+                  <button
+                    title="练习这张卡，不改变复习进度"
+                    onClick={() => practice(saved)}
+                  >
+                    <Layers />
+                    自测
+                  </button>
+                ) : (
+                  <button
+                    onClick={async () => {
+                      if (await markerCard(lesson, m)) toggle(false);
+                    }}
+                  >
+                    <Plus />
+                    制卡
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          {!matches.length && <p>没有匹配的时间点</p>}
+          {matches.length > limit && (
+            <button onClick={() => more(limit + 20)}>
+              继续显示 · 剩余 {matches.length - limit} 个
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
 export default function StudyReview({
+  lesson,
   cards,
   course,
   createNote,
@@ -387,6 +494,14 @@ export default function StudyReview({
           )
         )}
       </div>
+      {!!lesson?.markers?.length && !browse && !preview && (
+        <LessonRecap
+          key={lesson.id}
+          lesson={lesson}
+          cards={cards}
+          practice={practiceCard}
+        />
+      )}
       {browse && (
         <div hidden={preview}>
           {!list.length && (
@@ -560,7 +675,8 @@ export default function StudyReview({
           )}
         </div>
       ) : (
-        !browsing && (
+        !browsing &&
+        (cards.length > 0 || !lesson?.markers?.length) && (
           <div className="studyFlash reviewDone" ref={flash} tabIndex={-1}>
             <CheckCircle2 size={44} color="var(--learnColor)" />
             <h2>{cards.length ? "今日复习完成" : "把重要知识做成复习卡"}</h2>

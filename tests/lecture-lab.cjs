@@ -33,6 +33,26 @@ require("./launch.cjs")(async (p, shot, resize, app) => {
       web = q(".lecSurface webview"),
       stamp = q(".lecCapture input"),
       field = q(".lecCapture textarea");
+    async function checkSplitVideo() {
+      const body = await q(".lecWork").boundingBox(),
+        player = await web.boundingBox();
+      assert.ok(
+        Math.abs(body.width - player.width) <= 1 &&
+          Math.abs(body.x - player.x) <= 1,
+        "The player must occupy the full split width",
+      );
+      assert.equal(await q(".lecWork aside:not(.lecShelfCapture)").count(), 0);
+      const shelf = q(".lecShelfCapture");
+      if (await shelf.count()) {
+        const box = await shelf.boundingBox();
+        assert.ok(
+          box.y >= player.y + player.height - 1 &&
+            box.y + box.height <= body.y + body.height + 1,
+          "The quick note shelf must fit entirely below the player",
+        );
+        assert.ok(await field.isVisible());
+      }
+    }
     const tab = (t) => q(".lecTabs").getByText(t).first().click();
     const content = q(".lecWrite"),
       notes = q(".front .write"),
@@ -107,7 +127,7 @@ require("./launch.cjs")(async (p, shot, resize, app) => {
     const left = await lecture.boundingBox(),
       right = await q('.win[data-app="notes"]').boundingBox();
     assert.ok(left.x + left.width <= right.x);
-    assert.equal(await q(".lecWork aside").count(), 0);
+    await checkSplitVideo();
     if (live) {
       const waitMedia = (expression) =>
         p.waitForFunction(
@@ -144,7 +164,7 @@ require("./launch.cjs")(async (p, shot, resize, app) => {
     await q(".lecCapture textarea:focus").waitFor();
     await capture();
     await q(".front .write:focus").waitFor();
-    assert.equal(await q(".lecWork aside").count(), 0);
+    await checkSplitVideo();
     await capture();
     await q(".lecCapture textarea:focus").waitFor();
     await field.fill("布尔逻辑运算练习");

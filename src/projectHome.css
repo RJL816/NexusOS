@@ -1,0 +1,369 @@
+.projectBody .prPage.ph {
+  max-width: 1220px;
+  padding-top: clamp(19px, 3.6cqw, 46px);
+  font-size: 13px;
+}
+.ph button {
+  font-size: inherit;
+}
+.phHeading,
+.phHeading > div,
+.phLabel,
+.phTask,
+.phUndo,
+.phDate,
+.phCompare {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.phHeading,
+.phLabel,
+.phCompare {
+  justify-content: space-between;
+}
+.phHeading {
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+}
+.phHeading h2 {
+  margin: 0;
+  font-size: clamp(21px, 2.8cqw, 29px);
+  letter-spacing: -0.6px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.phHeading button:last-child {
+  padding-inline: 11px;
+  background: color-mix(in srgb, var(--blue) 10%, transparent);
+}
+.phHeading button:last-child:hover {
+  background: color-mix(in srgb, var(--blue) 17%, transparent);
+}
+.ph .phPrompt {
+  color: var(--muted);
+  padding: 5px 2px;
+  gap: 9px;
+  margin-top: 3px;
+  text-align: left;
+  line-height: 1.6;
+  max-width: 100%;
+}
+.phPrompt span {
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.ph svg {
+  flex-shrink: 0;
+}
+.phStats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  margin: clamp(12px, 2.4cqw, 24px) 0 4px;
+  padding: 6px;
+  box-shadow: 0 3px 12px #20325a05;
+  background: linear-gradient(108deg, var(--soft), transparent);
+}
+.phStats button {
+  gap: clamp(8px, 1.3cqw, 16px);
+  padding: 10px clamp(9px, 1.6cqw, 22px);
+  position: relative;
+  color: var(--muted);
+  text-align: left;
+  font-size: 12px;
+}
+.phStats button + button:before {
+  content: "";
+  height: 52%;
+  width: 1px;
+  position: absolute;
+  left: 0;
+  top: 24%;
+  background: var(--line);
+}
+.phStats i {
+  color: var(--ph-hue);
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, currentColor 11%, transparent);
+  border-radius: 12px;
+}
+.phStats strong {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  font-size: 20px;
+}
+.phStats button > svg,
+.phGraph svg:last-child,
+.phEmpty svg:last-child {
+  margin-left: auto;
+  opacity: 0.6;
+}
+.phGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(235px, 1fr);
+  gap: clamp(20px, 4.8cqw, 65px);
+}
+.phGrid section {
+  margin-top: 20px;
+}
+.phLabel {
+  font-size: 12px;
+  color: var(--muted);
+  min-height: 32px;
+  margin-bottom: 8px;
+}
+.phLabel h3 {
+  font-size: 16px;
+  margin: 0;
+  color: var(--ink);
+}
+.phPlan .prLine {
+  border-radius: 10px;
+  padding: 4px 6px 4px 12px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+}
+.phPlan .prLine:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px #1a8cff18;
+}
+.phPlan .prLine input {
+  font-size: 13px;
+  padding: 4px 0;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+  color: var(--ink);
+  box-shadow: none;
+}
+.phPlan button:disabled {
+  opacity: 0.5;
+}
+.phPlan ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.phPlan li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.phTask {
+  min-height: 31px;
+  gap: 3px;
+}
+.phTask > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+.phTask > button {
+  padding: 6px;
+  color: var(--muted);
+}
+.phTask .phDone {
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  justify-content: center;
+  color: white;
+  margin: 0 7px 0 2px;
+}
+.phTask .phDone:hover {
+  border-color: var(--blue);
+}
+.done .phDone {
+  background: var(--blue);
+  border-color: var(--blue);
+}
+.done .phTask > span {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.phWhen {
+  display: flex;
+  align-items: center;
+  margin: 0 5px;
+}
+.phWhen button {
+  font-size: 12px;
+  padding: 5px 3px;
+  white-space: nowrap;
+}
+.phWhen.planned button {
+  color: var(--muted);
+}
+.phWhen.late button {
+  color: #d67523;
+}
+.phDate {
+  justify-content: end;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+.phDate input {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg);
+}
+.phUndo {
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 6px 9px;
+  margin-top: 7px;
+}
+.ph .phDoc,
+.ph .phEmpty,
+.ph .phGraph {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  line-height: 1.65;
+  padding: 10px 5px;
+  color: var(--ink);
+}
+.ph .phEmpty {
+  color: var(--muted);
+  border: 1px dashed var(--line);
+  padding: 16px;
+  border-radius: 12px;
+}
+.ph .phGraph {
+  color: var(--blue);
+  margin-top: 10px;
+}
+.ph .phBest {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  text-align: left;
+  gap: 4px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  background: linear-gradient(145deg, #13a59b12, transparent 88%);
+  border-radius: 15px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  padding: 18px;
+  font-size: 12px;
+}
+.ph .phBest:hover {
+  border-color: color-mix(in srgb, var(--blue) 38%, var(--line));
+}
+.phBest > strong {
+  font-size: clamp(20px, 3cqw, 32px);
+  line-height: 1.35;
+  letter-spacing: -0.7px;
+  margin: 5px 0;
+  color: var(--ink);
+}
+.phBest > b {
+  color: var(--ink);
+  font-size: 14px;
+}
+.phCompare {
+  margin-top: 5px;
+}
+.phCompare:first-of-type {
+  margin-top: 12px;
+}
+.phBest > span + .phCompare {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 13px;
+}
+.phCompare b {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+}
+@container (width<770px) {
+  .phStats button > svg {
+    display: none;
+  }
+  .phGrid {
+    gap: 20px;
+  }
+  .phStats i {
+    width: 31px;
+    height: 31px;
+  }
+}
+@container (width<680px) {
+  .phGrid {
+    grid-template-columns: 100%;
+    gap: 0;
+  }
+  .phStats button {
+    justify-content: center;
+  }
+  .phStats i {
+    display: none;
+  }
+}
+@container (width<430px) {
+  .phStats button {
+    padding: 7px 2px;
+  }
+  .phTask {
+    flex-wrap: wrap;
+  }
+  .phTask > span {
+    flex: 1 1 calc(100% - 37px);
+  }
+  .phWhen {
+    margin-left: 24px;
+  }
+  .phHeading {
+    display: block;
+  }
+}
+
+.projectHistory {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+.projectHistory button {
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+.projectHistory button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.projectHistory button:disabled {
+  opacity: 0.3;
+}
+@container (width<625px) {
+  .projectHistory {
+    display: none;
+  }
+}
+.win[data-app="research"] .phPlan .prLine input:focus {
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent;
+}

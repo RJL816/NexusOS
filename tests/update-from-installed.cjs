@@ -32,7 +32,9 @@ async function start(dir) {
   try {
     const prev = (await state()).currentVersion;
     assert.notEqual(prev, version);
-    await page.locator('.dock [aria-label="实验对比"]').click();
+    await page
+      .locator('.dock [aria-label="实验对比"],.dock [aria-label="科研项目"]')
+      .click();
     await page.getByRole("button", { name: "研究笔记", exact: true }).click();
     await page.locator(".study textarea").first().fill("验证升级保留旧版项目");
     await page.locator('.dock [aria-label="设置"]').click();

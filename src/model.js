@@ -1,3 +1,10 @@
+import {
+  readTrail,
+  storeTrail,
+  resumeProject,
+  visit,
+  lastPage,
+} from "./workTrail";
 import { del } from "idb-keyval";
 import { workspaceWrites } from "./workspaceWrites";
 import { useSyncExternalStore } from "react";
@@ -100,6 +107,8 @@ const initial = (created = Date.now()) => ({
   cfg: {
     wall: 4,
     widgets: true,
+    rememberWork: true,
+    continueWidget: true,
     clock: true,
     dark: false,
     endpoint: "http://localhost:11434/v1",
@@ -122,6 +131,8 @@ export let S = {
   dialog: null,
   notice: "",
   ready: false,
+  trail: readTrail(),
+  recentlyClosed: [],
 };
 export const useOS = () =>
   useSyncExternalStore(
@@ -132,11 +143,49 @@ export const useOS = () =>
     () => S,
   );
 export function ui(v) {
+  const previous = S;
   S = { ...S, ...v };
+  if (
+    v.wins &&
+    S.ready &&
+    v.wins.length >= previous.wins.length &&
+    S.cfg.rememberWork !== false
+  ) {
+    const win = v.wins.findLast((w) => !w.min && currentSpace(w));
+    const before = previous.wins.findLast(
+      (w) => !w.min && (w.space || "home") === previous.space,
+    );
+    if (
+      win &&
+      (before?.file !== win.file ||
+        before?.id !== win.id ||
+        before?.projectTab !== win.projectTab ||
+        before?.graphAnchor !== win.graphAnchor ||
+        before?.paperRef !== win.paperRef ||
+        before?.projectId !== win.projectId)
+    ) {
+      const trail = visit(win, S.trail, item);
+      if (trail !== S.trail) S = { ...S, trail };
+    }
+  }
   for (const f of subs) f();
 }
-const writes = workspaceWrites(() =>
-  ui({ failure: "保存失败，请检查磁盘空间并导出备份" }),
+const writes = workspaceWrites(
+  () => ui({ failure: "保存失败，请检查磁盘空间并导出备份" }),
+  () => {
+    if (S.failure?.startsWith("保存失败")) ui({ failure: "" });
+  },
+);
+window.onWorkspaceClose?.(
+  async () => {
+    document.activeElement?.blur?.();
+    document.body.inert = true;
+    window.dispatchEvent(new Event("nexus-save-position"));
+    return writes.drain();
+  },
+  () => {
+    document.body.inert = false;
+  },
 );
 export const workspaceSnapshot = () => data;
 export const saveBeforeRestart = () => writes.beforeRestart(data);
@@ -210,9 +259,21 @@ export function patch(id, fields) {
   const prior = item(id);
   if (!prior) return;
   const next = { ...prior, ...fields, updated: Date.now() };
+  const projectRename = prior.type === "research" && prior.name !== next.name;
   update(
-    { items: S.items.map((i) => (i === prior ? next : i)) },
-    { prior, next, fields },
+    {
+      items: S.items.map((i) => (i === prior ? next : i)),
+      ...(projectRename
+        ? {
+            tasks: S.tasks.map((t) => {
+              const r =
+                t.projectId === id && next.plan?.find((p) => p.id === t.stepId);
+              return r ? { ...t, name: next.name + " · " + r.name } : t;
+            }),
+          }
+        : {}),
+    },
+    projectRename ? undefined : { prior, next, fields },
   );
 }
 export function patchCell(id, key, values) {
@@ -245,10 +306,124 @@ export function task(name, date = day()) {
       tasks: [...S.tasks, { id: uid(), name: name.trim(), date, done: false }],
     });
 }
-export const toggle = (id) =>
+// A scheduled project step has one identity. Save both views in one transaction.
+export function linkedStep(t) {
+  const project = item(t?.projectId);
+  const step =
+    project?.type === "research" &&
+    !trashed(project) &&
+    project.plan?.find((r) => r.id === t.stepId);
+  return step ? { project, step } : null;
+}
+export function scheduledStep(project, step) {
+  return S.tasks.find(
+    (t) => t.projectId === project.id && t.stepId === step.id,
+  );
+}
+export function planStep(project, step, fields) {
+  const prior = item(project.id);
+  if (!prior || trashed(prior) || !prior.plan?.some((r) => r.id === step.id))
+    return;
+  const plan = prior.plan.map((r) =>
+    r.id === step.id ? { ...r, ...fields } : r,
+  );
+  const next = { ...prior, plan, updated: Date.now() };
+  const tasks = S.tasks.map((t) =>
+    t.projectId === prior.id && t.stepId === step.id
+      ? {
+          ...t,
+          ...("done" in fields ? { done: fields.done } : {}),
+          ...("name" in fields
+            ? { name: prior.name + " · " + fields.name }
+            : {}),
+        }
+      : t,
+  );
+  update({ items: S.items.map((p) => (p === prior ? next : p)), tasks });
+}
+export function completeStep(project, step) {
+  planStep(project, step, {
+    done: !step.done,
+    completed: step.done ? null : day(),
+  });
+}
+export function scheduleStep(project, step, date = day()) {
+  const link = scheduledStep(project, step);
+  if (link && link.date === date) return show("tasks", "", { date });
+  const entry = {
+    id: link?.id || uid(),
+    name: project.name + " · " + step.name,
+    projectId: project.id,
+    stepId: step.id,
+    date,
+    done: !!step.done,
+  };
+  update({
+    tasks: link
+      ? S.tasks.map((t) => (t === link ? entry : t))
+      : [...S.tasks, entry],
+  });
+  toast(date === day() ? "已加入今日待办" : "已安排到 " + date);
+}
+export function unscheduleUndo(task, index) {
+  if (S.tasks.some((t) => t.id === task.id)) return;
+  const link = linkedStep(task);
+  if (task.stepId && !link) return toast("项目任务已移除");
+  if (link && scheduledStep(link.project, link.step))
+    return toast("这项任务已重新安排");
+  const tasks = S.tasks.slice();
+  tasks.splice(
+    index,
+    0,
+    link
+      ? {
+          ...task,
+          done: !!link.step.done,
+          name: link.project.name + " · " + link.step.name,
+        }
+      : task,
+  );
+  update({ tasks });
+  return true;
+}
+export function removeStep(project, step) {
+  const index = project.plan.indexOf(step);
+  const scheduled = scheduledStep(project, step);
+  const modify = (p, plan, tasks) =>
+    update({
+      items: S.items.map((f) =>
+        f === p ? { ...p, plan, updated: Date.now() } : f,
+      ),
+      tasks,
+    });
+  modify(
+    project,
+    project.plan.filter((p) => p.id !== step.id),
+    S.tasks.filter((t) => t !== scheduled),
+  );
+  return () => {
+    const latest = item(project.id);
+    if (!latest || trashed(latest) || latest.plan.some((r) => r.id === step.id))
+      return;
+    const plan = latest.plan.slice();
+    plan.splice(index, 0, step);
+    modify(
+      latest,
+      plan,
+      scheduled
+        ? [...S.tasks, { ...scheduled, name: latest.name + " · " + step.name }]
+        : S.tasks,
+    );
+  };
+}
+export function toggle(id) {
+  const t = S.tasks.find((t) => t.id === id),
+    link = linkedStep(t);
+  if (link) return completeStep(link.project, link.step);
   update({
     tasks: S.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
   });
+}
 export function overlay(name, query = "") {
   ui({ overlay: S.overlay === name ? "" : name, query, searchSelection: null });
 }
@@ -275,7 +450,23 @@ export function showDockApp(id) {
   } else show(id);
 }
 export function close(id) {
-  ui({ wins: S.wins.filter((w) => w.id !== id), overlay: "" });
+  const win = S.wins.find((w) => w.id === id);
+  const original =
+    id === "insight" &&
+    S.trail.some(
+      (t) =>
+        t.id === win?.projectId && t.paper && t.paper === win?.paperRef?.key,
+    );
+  const file = original ? win.projectId : win?.file;
+  const note = item(file);
+  const recentlyClosed =
+    S.cfg.rememberWork !== false &&
+    note &&
+    (original || note.type === id) &&
+    !trashed(note)
+      ? [file, ...S.recentlyClosed.filter((k) => k !== file)].slice(0, 12)
+      : S.recentlyClosed;
+  ui({ wins: S.wins.filter((w) => w.id !== id), overlay: "", recentlyClosed });
 }
 export function show(id, file, extra = {}) {
   if (["launch", "search"].includes(id)) return overlay(id);
@@ -284,30 +475,45 @@ export function show(id, file, extra = {}) {
     file = "bin";
   }
   const old = S.wins.find((w) => w.id === id);
-  if (id === "notebook" && file !== undefined && old?.quickReview)
-    extra = { quickReview: null, ...extra };
+  if (id === "notebook" && file !== undefined)
+    extra = {
+      quickReview: null,
+      ...(file !== old?.file ? { projectId: null } : {}),
+      ...extra,
+    };
   const space = file === undefined && old ? old.space || "home" : S.space;
+  if (
+    file === undefined &&
+    !old &&
+    id === "research" &&
+    S.cfg.rememberWork !== false
+  )
+    file = S.trail.find(
+      (r) => r.kind === id && item(r.id)?.type === id && !trashed(item(r.id)),
+    )?.id;
   if (file === undefined)
     file =
       old?.file ??
       (["notebook", "lecture"].includes(id) ? "" : list(id)[0]?.id) ??
       "";
   const [width, height] =
-    id === "research" ? [1140, 742] : id === "ai"
-      ? [458, 640]
-      : id === "tasks"
-        ? [760, 528]
-        : id === "settings"
-          ? [790, 552]
-          : id === "insight"
-            ? [1270, 790]
-            : id === "lecture"
-              ? [1184, 730]
-              : id === "notebook"
-                ? [1100, 730]
-                : id === "studio"
-                  ? [1140, 735]
-                  : [980, 646];
+    id === "research"
+      ? [1140, 742]
+      : id === "ai"
+        ? [458, 640]
+        : id === "tasks"
+          ? [760, 528]
+          : id === "settings"
+            ? [790, 552]
+            : id === "insight"
+              ? [1270, 790]
+              : id === "lecture"
+                ? [1184, 730]
+                : id === "notebook"
+                  ? [1100, 730]
+                  : id === "studio"
+                    ? [1140, 735]
+                    : [980, 646];
   const w = Math.min(innerWidth - 30, width),
     h = Math.min(innerHeight - 140, height),
     k = (S.wins.length % 4) * 18;
@@ -318,6 +524,9 @@ export function show(id, file, extra = {}) {
     w,
     h,
     ...old,
+    ...(id === "research" && old?.file !== file
+      ? resumeProject(S.cfg.rememberWork === false ? [] : S.trail, file)
+      : {}),
     space,
     file,
     min: false,
@@ -356,6 +565,43 @@ export function openFile(id) {
   const i = item(id);
   if (i && !trashed(i)) show(i.type === "folder" ? "files" : i.type, id);
   else toast("文件已移除");
+}
+export function clearWorkHistory() {
+  ui({ trail: storeTrail([]), recentlyClosed: [] });
+}
+export function resumeFile(id) {
+  const f = item(id),
+    ref = S.trail.find((t) => t.id === id);
+  if (!f || trashed(f)) return toast("资料已移除");
+  const paper = ref?.paper && f.papers?.find((p) => p.key === ref.paper);
+  if (paper) {
+    const reader = S.wins.find((w) => w.id === "insight");
+    if (reader?.projectId === id && reader.paperRef?.key === paper.key)
+      return show("insight");
+    return show("insight", "", {
+      projectId: id,
+      paperRef: { key: paper.key, id: paper.id, page: lastPage(id, paper.key) },
+      pdfId: "",
+      request: Date.now(),
+      returnTab: ref.tab,
+      returnAnchor: resumeProject([ref], id).graphAnchor,
+      returnFocus: null,
+    });
+  }
+  const open = S.wins.find((w) => w.id === f.type && w.file === id);
+  if (open && !open.quickReview) return show(f.type);
+  if (f.type === "notebook" && ref?.project) {
+    const pr = item(ref.project);
+    if (pr?.type === "research" && !trashed(pr) && pr.refs?.includes(id))
+      return show("notebook", id, { projectId: pr.id });
+  }
+  return openFile(id);
+}
+export function reopenDocument() {
+  const id = S.recentlyClosed.find((k) => item(k) && !trashed(item(k)));
+  if (!id) return toast("没有刚关闭的文档");
+  ui({ recentlyClosed: S.recentlyClosed.filter((k) => k !== id) });
+  resumeFile(id);
 }
 export function create(type, parent = "", extra = {}) {
   if (type === "notebook" && !extra.cells)
@@ -405,6 +651,11 @@ export async function purge(i) {
   }
   update({
     items: S.items.filter((f) => !ids.has(f.id)),
+    tasks: S.tasks.map((t) => {
+      if (!ids.has(t.projectId)) return t;
+      const { projectId, stepId, ...rest } = t;
+      return rest;
+    }),
     cards: S.cards.filter((c) => !ids.has(c.sourceId)),
     cfg: {
       ...S.cfg,
@@ -415,6 +666,10 @@ export async function purge(i) {
         ),
       ),
     },
+  });
+  ui({
+    trail: storeTrail(S.trail.filter((t) => !ids.has(t.id))),
+    recentlyClosed: S.recentlyClosed.filter((id) => !ids.has(id)),
   });
   for (const id of ids) await del("blob:" + id);
 }
@@ -461,13 +716,20 @@ function fileResult(i, text, idx = -1) {
       idx > i.name.length
         ? text.slice(Math.max(0, idx - 12), idx + 45)
         : names[i.type],
-    click: () => openFile(i.id),
+    click: () => resumeFile(i.id),
   };
 }
 export function recentSuggestions() {
   return [
-    ...recentFiles()
-      .slice(0, 4)
+    ...[
+      ...new Set([
+        ...S.trail
+          .map((entry) => item(entry.id))
+          .filter((f) => f && !trashed(f)),
+        ...recentFiles(),
+      ]),
+    ]
+      .slice(0, S.trail.length ? 8 : 4)
       .map((i) => fileResult(i)),
     ...appResults().slice(0, 4),
   ];

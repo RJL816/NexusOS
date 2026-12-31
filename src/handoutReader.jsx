@@ -20,7 +20,7 @@ export const isSlides = (i) =>
   i?.mime ===
     "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
-async function pdfText(doc, n) {
+export async function pdfText(doc, n) {
   const page = await doc.getPage(n);
   const t = await page.getTextContent();
   return t.items
@@ -114,12 +114,12 @@ function useDocument(i, slides, preview = false, previewFile) {
   return { doc, error };
 }
 
-export function HandoutPeek({ i, previewFile }) {
+export function HandoutPeek({ i, previewFile, onPage, onSelectText }) {
   const slides = isSlides(i),
     { doc, error } = useDocument(i, slides, true, previewFile),
     pane = useRef(null);
   const [n, page] = useState(Number.isInteger(i.page) ? i.page : 1),
-    [scale, zoom] = useState(1),
+    [scale, zoom] = useState(i.scale || 1),
     [result, set] = useState(null);
   const total = doc?.numPages || 1,
     at = Math.max(1, Math.min(n, total));
@@ -140,6 +140,9 @@ export function HandoutPeek({ i, previewFile }) {
       gone = true;
     };
   }, [doc, at]);
+  useEffect(() => {
+    if (doc && onPage) onPage({ doc, at, total, go: page, scale });
+  }, [onPage, doc, at, total, scale]);
   if (!doc) return <p>{error || "正在打开课件…"}</p>;
   return (
     <div className="quickPaper col">
@@ -224,13 +227,70 @@ export function HandoutPeek({ i, previewFile }) {
             "载入中…"
           )
         ) : (
-          <PDFPage doc={doc} page={at} scale={scale} pane={pane} />
+          <PDFPage
+            doc={doc}
+            page={at}
+            scale={scale}
+            pane={pane}
+            onSelectText={onSelectText}
+          />
         )}
       </div>
     </div>
   );
 }
-function PDFPage({ doc, page, scale, pane }) {
+// Keep the canvas in physical pixels and the selectable text in CSS pixels.
+function PDFText({ doc, page, scale, width, onSelectText }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const node = ref.current;
+    let stale = false,
+      layer;
+    async function render() {
+      const [{ TextLayer }, source] = await Promise.all([
+        import("pdfjs-dist"),
+        doc.getPage(page),
+      ]);
+      if (stale) return;
+      const factor =
+        (scale * Math.max(160, width - 4)) /
+        source.getViewport({ scale: 1 }).width;
+      node.style.setProperty("--total-scale-factor", factor);
+      layer = new TextLayer({
+        container: node,
+        textContentSource: source.streamTextContent(),
+        viewport: source.getViewport({ scale: factor }),
+      });
+      await layer.render();
+    }
+    if (width)
+      render().catch(() => {
+        if (!stale) node.replaceChildren();
+      });
+    return () => {
+      stale = true;
+      layer?.cancel();
+      node.replaceChildren();
+    };
+  }, [doc, page, scale, width]);
+  return (
+    <div
+      ref={ref}
+      className="pdfSelectable"
+      onMouseUp={() => {
+        const pick = window.getSelection();
+        const text =
+          pick &&
+          ref.current.contains(pick.anchorNode) &&
+          ref.current.contains(pick.focusNode)
+            ? pick.toString().trim()
+            : "";
+        onSelectText(text ? { page, text } : null);
+      }}
+    />
+  );
+}
+function PDFPage({ doc, page, scale, pane, onSelectText }) {
   const ref = useRef();
   const [width, size] = useState(0);
   const [error, fail] = useState(false);
@@ -284,7 +344,20 @@ function PDFPage({ doc, page, scale, pane }) {
   return (
     <>
       {error && <div>本页显示失败，请翻页或导出原件。</div>}
-      <canvas ref={ref} aria-label={"PDF 第 " + page + " 页"} />
+      {onSelectText ? (
+        <div className="pdfSurface">
+          <canvas ref={ref} aria-label={"PDF 第 " + page + " 页"} />
+          <PDFText
+            page={page}
+            doc={doc}
+            scale={scale}
+            width={width}
+            onSelectText={onSelectText}
+          />
+        </div>
+      ) : (
+        <canvas ref={ref} aria-label={"PDF 第 " + page + " 页"} />
+      )}
     </>
   );
 }

@@ -113,11 +113,13 @@ require("./launch.cjs")(async (p, shot, resize, app) => {
     assert.match(await q(".front .write").inputValue(), /内存与硬盘/);
     await q(".lecLinks").getByText(mark, { exact: true }).click();
     await p.waitForFunction(
-      (value) =>
-        document.querySelector(".front .lecCapture input")?.value === value,
+      (value) => document.querySelector(".lecCapture input")?.value === value,
       mark,
     );
-    await q(".lecTabs").getByText("随堂笔记").click();
+    await q(".front[data-app=notes] .lecLinks")
+      .getByText("继续看课", { exact: true })
+      .click();
+    await q(".front[data-app=lecture] .lecTabs").getByText("随堂笔记").click();
     assert.match(await q(".lecWrite").inputValue(), /CPU/);
     await key("Control+w");
     await key("Control+w");

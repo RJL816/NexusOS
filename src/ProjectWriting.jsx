@@ -1,4 +1,7 @@
 import { useState, useRef, useEffect } from "react";
+import { Versions, saveWithUndo } from "./Versions";
+import { useEditorPosition } from "./editorPosition";
+import { position, putPosition } from "./workTrail";
 import { createPortal, flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import {
@@ -194,13 +197,18 @@ export function makeSlides(p, rows) {
     });
   return slides;
 }
-export function ProjectWriting({ project, report, rows, mode }) {
+export function ProjectWriting({ project, report, rows, mode, destination }) {
   return (
     <div className="projectWriting">
       {mode === "writing" ? (
         <Writer key={project.id} p={project} report={report} rows={rows} />
       ) : (
-        <Meeting key={project.id} p={project} rows={rows} />
+        <Meeting
+          key={project.id}
+          p={project}
+          rows={rows}
+          destination={destination}
+        />
       )}
     </div>
   );
@@ -209,6 +217,7 @@ function Writer({ p, report, rows }) {
   const draft = p.manuscript ?? outline(p, rows);
   const [view, change] = useState("编辑");
   const editor = useRef(null);
+  useEditorPosition(editor, p.id, "manuscript", view === "编辑");
   function save(v) {
     patch(p.id, { manuscript: v });
   }
@@ -257,11 +266,11 @@ function Writer({ p, report, rows }) {
       !(await ask(
         "按当前项目重建草稿？",
         null,
-        "当前稿件将被替换。需要保留时，请先导出 Markdown。",
+        "当前稿件将自动保留在版本历史中，可以随时恢复。",
       ))
     )
       return;
-    save(outline(p, rows));
+    saveWithUndo(p, "manuscript", draft, outline(p, rows), "重建前");
     change("编辑");
   }
   return (
@@ -296,6 +305,12 @@ function Writer({ p, report, rows }) {
           </label>
         )}
         <span className="flex" />
+        <Versions
+          doc={p}
+          field="manuscript"
+          value={draft}
+          onRestored={() => change("编辑")}
+        />
         <button title="从项目重建草稿" onClick={reset}>
           <RefreshCcw size={15} />
         </button>
@@ -313,6 +328,7 @@ function Writer({ p, report, rows }) {
         {view === "编辑" ? (
           <textarea
             ref={editor}
+            data-spot="manuscript"
             aria-label="论文草稿"
             value={draft}
             onChange={(e) => save(e.target.value)}
@@ -436,17 +452,26 @@ function Presentation({ slides, n, go, exit }) {
     document.body,
   );
 }
-function Meeting({ p, rows }) {
+function Meeting({ p, rows, destination }) {
   const slides = p.meetingSlides?.length
     ? p.meetingSlides
     : makeSlides(p, rows);
-  const [index, go] = useState(p.weekSlide ?? 0),
+  const [index, go] = useState(
+      () =>
+        destination?.pos ??
+        p.weekSlide ??
+        (S.cfg.rememberWork ? position(p.id, "meeting")?.page : 0) ??
+        0,
+    ),
     [show, play] = useState(false);
   useEffect(() => {
     if (p.weekSlide != null) patch(p.id, { weekSlide: null });
   }, []);
   const n = Math.min(index, slides.length - 1),
     s = slides[n];
+  useEffect(() => {
+    if (S.cfg.rememberWork) putPosition(p.id, "meeting", { page: n });
+  }, [n, p.id]);
   const strip = useRef(null);
   const save = (meetingSlides) => patch(p.id, { meetingSlides });
   const edit = (update) =>
@@ -469,16 +494,22 @@ function Meeting({ p, rows }) {
       !(await ask(
         "重新生成组会汇报？",
         null,
-        "将根据最新稿件和实验数据替换整套汇报，手工编辑会被覆盖。",
+        "将根据最新稿件和实验数据重建汇报。现有页面会自动保留在版本历史中。",
       ))
     )
       return;
-    save(makeSlides(p, rows));
+    saveWithUndo(p, "meetingSlides", slides, makeSlides(p, rows), "重新生成前");
     go(0);
   }
   async function erase() {
     if (await ask("移除当前页？", null, s.title)) {
-      save(slides.filter((_, i) => i !== n));
+      saveWithUndo(
+        p,
+        "meetingSlides",
+        slides,
+        slides.filter((_, i) => i !== n),
+        "删除页面前",
+      );
       go(Math.max(0, n - 1));
     }
   }
@@ -521,6 +552,12 @@ function Meeting({ p, rows }) {
           重新生成
         </button>
         <span className="flex" />
+        <Versions
+          doc={p}
+          field="meetingSlides"
+          value={slides}
+          onRestored={() => go(0)}
+        />
         <button onClick={download}>
           <Download size={14} />
           离线 HTML
@@ -574,12 +611,14 @@ function Meeting({ p, rows }) {
             </button>
           </div>
           <input
+            data-spot="title"
             aria-label="汇报页标题"
             placeholder="标题"
             value={s.title}
             onChange={(e) => edit({ title: e.target.value })}
           />
           <textarea
+            data-spot="body"
             aria-label="汇报页正文"
             placeholder="写下要点或下一步计划"
             value={s.body}

@@ -1,7 +1,11 @@
 import { ProjectGraph } from "./ProjectGraph.jsx";
 import { ResearchAssistant, Weekly } from "./ProjectDesk";
 import { Latex } from "./Latex";
-import { useState } from "react";
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { active } from "./model";
+import { scrollEditorTo } from "./noteTools";
+import { projectSections, sectionOf } from "./workTrail";
 import { Evidence, Reproduce, sourceName } from "./ResearchTools";
 import {
   ProjectNav,
@@ -65,10 +69,75 @@ export function summary(runs, base, low) {
     })
     .sort((a, b) => (a.mean - b.mean) * (low ? 1 : -1));
 }
+function ProjectHistory({ w }) {
+  const tab = sectionOf(w.projectTab);
+  const [trail, record] = useState(() => ({ list: [tab], at: 0 }));
+  const { list, at } = trail;
+  useLayoutEffect(() => {
+    if (list[at] === tab) return;
+    const next = [...list.slice(0, at + 1), tab].slice(-48);
+    record({ list: next, at: next.length - 1 });
+  }, [tab, trail]);
+  function move(step) {
+    const index = at + step;
+    if (!list[index]) return;
+    record({ list, at: index });
+    windowPatch("research", { projectTab: list[index], destination: null });
+  }
+  useEffect(() => {
+    function keys(e) {
+      if (
+        active() !== "research" ||
+        S.dialog ||
+        S.overlay ||
+        e.defaultPrevented ||
+        e.isComposing ||
+        !e.altKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.metaKey ||
+        e.target.closest?.("input,textarea,select,[contenteditable=true]")
+      )
+        return;
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        move(e.key === "ArrowLeft" ? -1 : 1);
+      }
+    }
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+  }, [trail]);
+  return (
+    <div className="projectHistory">
+      {[
+        [-1, "后退", ChevronLeft, "←"],
+        [1, "前进", ChevronRight, "→"],
+      ].map(([offset, label, Icon, arrow]) => (
+        <button
+          key={label}
+          aria-label={label}
+          title={
+            label +
+            (list[at + offset]
+              ? "至" + projectSections[list[at + offset]]
+              : "") +
+            "  Alt + " +
+            arrow
+          }
+          disabled={!list[at + offset]}
+          onClick={() => move(offset)}
+        >
+          <Icon size={17} />
+        </button>
+      ))}
+    </div>
+  );
+}
 export function Research({ w, i }) {
   return (
     <div className="col full">
       <div className="bar">
+        {i && <ProjectHistory key={i.id} w={w} />}
         <SelectDoc w={w} />
         <strong className="projectTitle">科研项目</strong>
         <div className="flex" />
@@ -98,82 +167,151 @@ export function Research({ w, i }) {
     </div>
   );
 }
+function useDestination(target) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    if (!target || target.tab === "graph") return;
+    const frame = requestAnimationFrame(() => {
+      const root = ref.current;
+      if (!root) return;
+      let el = Array.from(root.querySelectorAll("[data-spot]")).find(
+        (e) => e.dataset.spot === String(target.key),
+      );
+      if (!el) return;
+      if (target.details) {
+        const part = el.querySelector(
+          'details[data-part="' + target.details + '"]',
+        );
+        if (part) {
+          part.open = true;
+          el = part.querySelectorAll("blockquote")[target.pos] || part;
+        }
+      }
+      el.scrollIntoView({ block: "center", inline: "nearest" });
+      if (el.matches("input,textarea") && target.term) {
+        const start = el.value.toLowerCase().indexOf(target.term);
+        if (start >= 0) {
+          if (el.matches("textarea")) scrollEditorTo(el, start);
+          else el.focus();
+          el.setSelectionRange(start, start + target.term.length);
+        }
+      } else {
+        el.classList.add("workHit");
+        el.addEventListener(
+          "animationend",
+          () => el.classList.remove("workHit"),
+          { once: true },
+        );
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [target]);
+  return ref;
+}
+const empty = [];
 function Study({ i, w }) {
   const tab = Math.max(
       0,
       tabs.findIndex((t) => t[0] === w.projectTab),
     ),
-    set = (k) => windowPatch("research", { projectTab: tabs[k][0] });
+    set = (k) =>
+      windowPatch("research", { projectTab: tabs[k][0], destination: null });
+  const destination =
+    w.destination?.tab === tabs[tab][0] ? w.destination : null;
+  const body = useDestination(destination);
   const ProjectPapers = modules.papers,
     ProjectWriting = modules.writing;
   const [name, n] = useState(""),
     [value, v] = useState(""),
     [batch, importing] = useState(null);
   const {
-    runs = [],
-    refs = [],
+    runs = empty,
+    refs = empty,
     low = false,
     metric = "Accuracy",
     text = "",
     conclusion = "",
   } = i;
-  const base = runs.find((r) => r.name === i.base)?.name || runs[0]?.name;
-  const rows = summary(runs, base, low);
+  const base = useMemo(
+    () => runs.find((r) => r.name === i.base)?.name || runs[0]?.name,
+    [runs, i.base],
+  );
+  const rows = useMemo(() => summary(runs, base, low), [runs, base, low]);
   const change = (v) => patch(i.id, v);
-  const report = [
-    "# " + i.name,
-    text,
-    "## " + metric + "（" + (low ? "越低越好" : "越高越好") + "）",
-    "基线为 " +
-      (base || "未指定") +
-      "。差值为各方法均值减去基线均值，单位与原指标相同。",
-    "| 方法 | 次数 | 均值 ± 样本标准差 | 差值 |\n|---|---:|---:|---:|\n" +
-      rows
-        .map(
-          (r) =>
-            "| " +
-            r.name.replaceAll("|", "\\|") +
-            " | " +
-            r.n +
-            " | " +
-            r.stats +
-            " | " +
-            r.deltaText +
-            " |",
-        )
-        .join("\n"),
-    "单次实验仅显示原值。描述性差异不能说明统计显著性。",
-    ...runs
-      .filter((r) => r.context)
-      .map((r) => "- " + r.name + " · " + r.value + " · " + r.context),
-    "## 结论与下一步",
-    conclusion || "待填写",
-    ...(i.evidence?.length
-      ? [
-          "## 文献证据",
-          ...i.evidence.map((r) =>
-            [
-              "### " + sourceName(r) + " · 第 " + r.page + " 页",
-              r.quote && "> " + r.quote.replaceAll("\n", "\n> "),
-              r.note && "解读　" + r.note,
+  const associated = refs
+    .map((id) => "- " + (item(id)?.name || "已删除"))
+    .join("\n");
+  const report = useMemo(
+    () =>
+      [
+        "# " + i.name,
+        text,
+        "## " + metric + "（" + (low ? "越低越好" : "越高越好") + "）",
+        "基线为 " +
+          (base || "未指定") +
+          "。差值为各方法均值减去基线均值，单位与原指标相同。",
+        "| 方法 | 次数 | 均值 ± 样本标准差 | 差值 |\n|---|---:|---:|---:|\n" +
+          rows
+            .map(
+              (r) =>
+                "| " +
+                r.name.replaceAll("|", "\\|") +
+                " | " +
+                r.n +
+                " | " +
+                r.stats +
+                " | " +
+                r.deltaText +
+                " |",
+            )
+            .join("\n"),
+        "单次实验仅显示原值。描述性差异不能说明统计显著性。",
+        ...runs
+          .filter((r) => r.context)
+          .map((r) => "- " + r.name + " · " + r.value + " · " + r.context),
+        "## 结论与下一步",
+        conclusion || "待填写",
+        ...(i.evidence?.length
+          ? [
+              "## 文献证据",
+              ...i.evidence.map((r) =>
+                [
+                  "### " + sourceName(r) + " · 第 " + r.page + " 页",
+                  r.quote && "> " + r.quote.replaceAll("\n", "\n> "),
+                  r.note && "解读　" + r.note,
+                ]
+                  .filter(Boolean)
+                  .join("\n\n"),
+              ),
             ]
-              .filter(Boolean)
-              .join("\n\n"),
-          ),
-        ]
-      : []),
-    ...(i.papers?.length
-      ? [
-          "## 参考文献",
-          ...i.papers.map(
-            (p) =>
-              "- " + [p.authors, p.title, p.year].filter(Boolean).join(" · "),
-          ),
-        ]
-      : []),
-    "## 关联资料",
-    refs.map((id) => "- " + (item(id)?.name || "已删除")).join("\n"),
-  ].join("\n\n");
+          : []),
+        ...(i.papers?.length
+          ? [
+              "## 参考文献",
+              ...i.papers.map(
+                (p) =>
+                  "- " +
+                  [p.authors, p.title, p.year].filter(Boolean).join(" · "),
+              ),
+            ]
+          : []),
+        "## 关联资料",
+        associated,
+      ].join("\n\n"),
+    [
+      i.name,
+      i.evidence,
+      i.papers,
+      text,
+      metric,
+      low,
+      base,
+      rows,
+      runs,
+      conclusion,
+      associated,
+    ],
+  );
   async function loadCSV([file]) {
     const csv = Papa.parse(await file.text(), {
       header: true,
@@ -219,7 +357,11 @@ function Study({ i, w }) {
   return (
     <div className="flex split projectSpace">
       <ProjectNav i={i} tab={tab} set={set} />
-      <div className="projectBody" key={tab}>
+      <div
+        className="projectBody"
+        ref={body}
+        key={tab + ":" + (destination?.stamp || "")}
+      >
         {tab === 10 ? (
           <ProjectGraph
             anchor={w.graphAnchor?.project === i.id ? w.graphAnchor.id : null}
@@ -229,6 +371,7 @@ function Study({ i, w }) {
           />
         ) : tab === 11 ? (
           <ResearchAssistant
+            destination={destination}
             focus={w.inquiryFocus?.project === i.id ? w.inquiryFocus : null}
             i={i}
             rows={rows}
@@ -237,7 +380,7 @@ function Study({ i, w }) {
         ) : tab === 12 ? (
           <Latex i={i} rows={rows} />
         ) : tab === 13 ? (
-          <Weekly i={i} set={set} rows={rows} />
+          <Weekly i={i} set={set} rows={rows} destination={destination} />
         ) : tab === 4 ? (
           <ProjectOverview i={i} rows={rows} set={set} />
         ) : tab === 5 ? (
@@ -247,6 +390,7 @@ function Study({ i, w }) {
         ) : tab === 7 || tab === 8 ? (
           ProjectWriting && (
             <ProjectWriting
+              destination={destination}
               key={tab}
               project={i}
               mode={tab === 7 ? "writing" : "meeting"}
@@ -472,7 +616,7 @@ function Study({ i, w }) {
                         </thead>
                         <tbody>
                           {runs.map((r) => (
-                            <tr key={r.id}>
+                            <tr key={r.id} data-spot={r.id}>
                               <td>{r.name}</td>
                               <td>{r.value}</td>
                               <td>{r.date}</td>
@@ -545,12 +689,16 @@ function Study({ i, w }) {
                 <>
                   <h4>问题与实验设计</h4>
                   <textarea
+                    data-spot="text"
+                    aria-label="问题与实验设计"
                     value={text}
                     onChange={(e) => change({ text: e.target.value })}
                     placeholder="数据集、参数、评价协议…"
                   />
                   <h4>结论与下一步</h4>
                   <textarea
+                    data-spot="conclusion"
+                    aria-label="结论与下一步"
                     value={conclusion}
                     onChange={(e) => change({ conclusion: e.target.value })}
                     placeholder="什么假设得到了支持？还有哪些替代解释？"

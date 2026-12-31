@@ -83,6 +83,26 @@ require("./launch.cjs")(async (p, shot, resize, app) => {
       fs.readdirSync(dir).filter((f) => /^tex-/.test(f)),
       [],
     );
+    await btn("PDF").click();
+    await q('.projectNav [aria-label="研究笔记"]').click();
+    await q('.projectNav [aria-label="LaTeX"]').click();
+    await q(".texPaper canvas").waitFor();
+    assert.equal(await q(".texPaper [aria-label=跳转页码]").inputValue(), "2");
+    assert.match(await q(".texPaper").innerText(), /120%/);
+    assert.ok(await btn("导出 PDF").isDisabled());
+    await code.fill(source);
+    assert.ok(await btn("导出 PDF").isEnabled());
+    await btn("编译 PDF").click();
+    await q(".dialog .primary").click();
+    await q('.projectNav [aria-label="论文写作"]').click();
+    await q('.projectNav [aria-label="LaTeX"]').click();
+    await q(".texFeedback")
+      .getByText("已编译 · XeLaTeX", { exact: false })
+      .waitFor({ timeout: 65000 });
+    assert.ok(await btn("导出 PDF").isEnabled());
+    console.log(
+      "PASS tab changes preserve page/zoom, stale guard, consent and active build",
+    );
     assert.deepEqual(errors, []);
     console.log(
       "PASS real XeLaTeX, Chinese citations, PDF export and zoom, compact view, stale export disabled, error line 7, cancel and cleanup",

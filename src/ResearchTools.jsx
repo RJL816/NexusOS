@@ -166,7 +166,7 @@ export function Evidence({ project }) {
         const source = item(r.source),
           gone = !r.paperRef && (source?.type !== "paper" || trashed(source));
         return (
-          <section key={r.id}>
+          <section key={r.id} data-spot={r.id}>
             <div className="line">
               <button
                 disabled={gone}

@@ -26,3 +26,15 @@ for (const [name, channel] of [
 contextBridge.exposeInMainWorld("desktop", (action, data) =>
   ipcRenderer.invoke("desktop", action, data),
 );
+
+contextBridge.exposeInMainWorld("onWorkspaceClose", (flush, resume) => {
+  ipcRenderer.on("workspace-close", async (_, id) => {
+    let saved = false;
+    try {
+      saved = (await flush()) === true;
+    } catch {}
+    ipcRenderer.send("workspace-saved", id, saved);
+  });
+  ipcRenderer.on("workspace-resume", () => resume());
+  ipcRenderer.send("workspace-ready");
+});
