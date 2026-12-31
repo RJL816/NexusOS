@@ -1,10 +1,10 @@
+import { startShare } from "./ShareSheet";
 import { useEffect, useRef, useId, useState } from "react";
 import {
   S,
   item,
   remove,
   openFile,
-  content,
   close,
   apps,
   show,
@@ -16,7 +16,7 @@ import {
   ui,
   overlay,
 } from "./model";
-import { I, B, Icon, toBoard, attach } from "./ui";
+import { I, B, Icon, attach } from "./ui";
 // A signed distance field shifts background samples only around the curved rim.
 function lens(w, h, r) {
   const c = document.createElement("canvas");
@@ -98,17 +98,30 @@ export function gleam(e) {
   el.style.setProperty("--mx", e.clientX - r.left + "px");
   el.style.setProperty("--my", e.clientY - r.top + "px");
 }
+const dropActions = {
+  research: "关联科研项目",
+  notes: "摘录到笔记",
+  tasks: "加入日程",
+  board: "放到画布",
+  ai: "附加到提问",
+  bin: "移到回收站",
+};
 export function Dock({ icons }) {
   const ref = useRef();
   function drop(e, id) {
+    delete e.currentTarget.dataset.dropping;
     const f = item(e.dataTransfer.getData("application/x-nexus"));
     if (!f) return;
     e.preventDefault();
     e.stopPropagation();
     if (id === "bin") remove(f);
     else if (id === "ai" && f.type !== "folder") attach(f);
-    else if (id === "board" && !["board", "folder"].includes(f.type))
-      toBoard(f, content(f).slice(0, 1800));
+    else if (
+      ["research", "notes", "tasks", "board"].includes(id) &&
+      !["folder", id].includes(f.type) &&
+      !f.catalog
+    )
+      startShare(id, f.id);
     else openFile(f.id);
   }
   const frame = useRef(0);
@@ -174,7 +187,25 @@ export function Dock({ icons }) {
               (["ai", "bin"].includes(id) ? "sep" : "")
             }
             aria-label={apps[id][0]}
-            onDragOver={(e) => e.preventDefault()}
+            onPointerDown={
+              id === "research"
+                ? () => {
+                    void import("./research").catch(() => {});
+                  }
+                : undefined
+            }
+            onDragOver={(e) => {
+              e.preventDefault();
+              if (e.dataTransfer.types.includes("application/x-nexus")) {
+                e.currentTarget.dataset.dropping = "true";
+                if (id !== "bin" && e.dataTransfer.effectAllowed === "all")
+                  e.dataTransfer.dropEffect = "link";
+              }
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget))
+                delete e.currentTarget.dataset.dropping;
+            }}
             onDrop={(e) => drop(e, id)}
             onContextMenu={(e) => {
               e.preventDefault();
@@ -195,6 +226,9 @@ export function Dock({ icons }) {
           >
             <Icon id={id} size="var(--dock)" />
             <span className="tip">{apps[id][0]}</span>
+            <span className="tip dockDropHint">
+              {dropActions[id] || "打开资料"}
+            </span>
           </button>
         );
       })}

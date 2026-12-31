@@ -1,3 +1,4 @@
+import { openSource } from "./sourceLinks";
 import { useState, useRef, useEffect, useMemo } from "react";
 import {
   S,
@@ -15,7 +16,7 @@ import {
   trashed,
 } from "./model";
 import { download, pick, ingest } from "./storage";
-import { summary } from "./research";
+import { summary } from "./runSummary";
 import "./workUX.css";
 import {
   I,
@@ -380,11 +381,13 @@ function Canvas({ i, w }) {
                       fn={() => expand(detail === n.id ? "" : n.id)}
                     />
                   )}
-                  {n.source && (
+                  {(n.source || n.sourceLocation) && (
                     <B
                       t="打开来源"
                       n="ExternalLink"
                       fn={() => {
+                        if (n.sourceLocation)
+                          return openSource(n.sourceLocation);
                         if (n.sourcePage)
                           patch(n.source, { page: n.sourcePage });
                         openFile(n.source);

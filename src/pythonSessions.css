@@ -1,0 +1,121 @@
+header .pythonStatus,
+.nbDesk footer .pythonStatus {
+  gap: 4px;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.win .nbDesk footer .pythonStatus {
+  padding: 0 6px;
+  height: 20px;
+  color: var(--ink);
+  flex: none;
+  border-radius: 6px;
+}
+.win .nbDesk footer .pythonStatus:hover {
+  background: var(--hover);
+}
+.pythonStatus.busy i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #38d97d;
+  box-shadow: 0 0 0 1px #142a3128;
+}
+.desktop .kernelMenu {
+  width: min(338px, 96vw);
+  box-sizing: border-box;
+  padding: 11px;
+  position: absolute;
+  top: 40px;
+  right: clamp(18px, 18vw, 260px);
+  border-radius: 21px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--sheet) 76%, transparent);
+  backdrop-filter: saturate(155%) blur(36px);
+  box-shadow:
+    0 14px 48px #14182b33,
+    0 3px 11px #09091c1a,
+    inset 0 0 0 1px var(--stroke);
+}
+.desktop[data-app-full] .kernelMenu {
+  top: 50%;
+  right: 50%;
+  transform: translate(50%, -50%);
+}
+.kernelMenu > .line:first-child {
+  padding: 0 4px 7px 9px;
+  font-size: 14px;
+}
+.kernelMenu button {
+  border-radius: 11px;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.kernelMenu button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--blue) 58%, transparent);
+  outline-offset: -1px;
+}
+.kernelMenu button:hover {
+  background: var(--hover);
+}
+.kernelMenu .kernelRow {
+  gap: 1px;
+}
+.kernelRow > button.flex {
+  padding: 9px 10px;
+  gap: 11px;
+  text-align: left;
+  font-size: 13px;
+}
+.kernelRow > button.flex span > * {
+  display: block;
+}
+.kernelRow > button.flex b {
+  font-weight: 550;
+}
+.kernelRow button[aria-current] {
+  color: var(--blue);
+}
+.kernelRow button > i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px;
+  background: #2bb874;
+  border-radius: 50%;
+}
+.kernelMenu .kernelRow button:last-child {
+  width: 32px;
+  height: 32px;
+  color: var(--muted);
+}
+.kernelMenu .kernelRow button:last-child:hover {
+  color: #ee503c;
+}
+.kernelMenu p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+  margin: 8px 7px 2px;
+  padding: 10px 3px 0;
+  border-top: 1px solid var(--line);
+}
+.kernelSpin {
+  color: var(--blue);
+  animation: kernelSpin 1s linear infinite;
+}
+@keyframes kernelSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kernelSpin {
+    animation: none;
+  }
+}

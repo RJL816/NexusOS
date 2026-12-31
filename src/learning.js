@@ -81,6 +81,8 @@ export function visitVideo(i, position, options = {}) {
   rememberStudy(i.id);
   show("lecture", i.id, {
     jump: position ?? null,
+    replayClip: !!options.replayClip,
+    resumeCapture: !!options.resumeCapture,
     resumeStudy: options.resumeStudy ?? (position == null && !options.advance),
     advance: !!options.advance,
     tab: options.tab || "",
@@ -88,7 +90,7 @@ export function visitVideo(i, position, options = {}) {
     stamp: Date.now(),
   });
 }
-export function openLessonReview(v) {
+export function openLessonReview(v, episodeOnly = false) {
   const lesson = item(v?.id);
   if (lesson?.type !== "lecture" || trashed(lesson)) return;
   const book = S.wins.find((w) => w.id === "notebook");
@@ -120,8 +122,13 @@ export function openLessonReview(v) {
       ? { tile: player.classFloating ? null : "right", max: false }
       : {}),
     quickReview: lesson.id,
+    // Opening the timeline from Notes should reveal it again even if the
+    // review window is still mounted and showing the card browser.
+    expandRecap: episodeOnly ? uid() : null,
     section: "review",
-    reviewCourse: studyCourse(lesson.parent) || "@episode",
+    reviewCourse: episodeOnly
+      ? "@episode"
+      : studyCourse(lesson.parent) || "@episode",
   });
 }
 export function makeCard({ sourceId, question, answer, videoAt, markerId }) {

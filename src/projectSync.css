@@ -1,0 +1,248 @@
+button.prSync,
+.projectWriting button.prSync {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--blue);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  background: var(--tint);
+}
+button.prSync.pending::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+button.prSync:hover:not(:disabled),
+.projectWriting button.prSync:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--blue) 17%, transparent);
+}
+dialog.prSyncSheet {
+  width: min(700px, 94vw);
+  max-width: 94vw;
+  max-height: 91vh;
+  margin: auto;
+  background: var(--bg);
+  color: var(--ink);
+  padding: 0;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 400;
+  border: 1px solid var(--line);
+  box-shadow:
+    0 26px 90px #07152d59,
+    0 4px 15px #07152d20;
+  border-radius: 20px;
+  overflow: hidden;
+}
+dialog.prSyncSheet::backdrop {
+  background: #07132546;
+  backdrop-filter: blur(6px) saturate(120%);
+}
+.prSyncSheet > section {
+  display: flex;
+  flex-direction: column;
+  max-height: 90vh;
+  overflow: auto;
+  padding: 23px 24px 18px;
+  gap: 17px;
+}
+.prSyncSheet :is(.prSyncHeader, footer, .prSyncTargets > div, strong, button) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.prSyncSheet .prSyncHeader {
+  position: static;
+  color: inherit;
+  height: auto;
+  background: none;
+  box-shadow: none;
+  justify-content: space-between;
+  flex: none;
+  padding: 0;
+}
+.prSyncSheet .prSyncHeader > div {
+  min-width: 0;
+}
+dialog.prSyncSheet .prSyncHeader h2 {
+  font-size: 20px;
+  font-weight: 650;
+  margin: 0;
+  letter-spacing: -0.4px;
+}
+.prSyncSheet .prSyncHeader p {
+  font-size: 13px;
+  margin: 5px 0 0;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.prSyncSheet
+  :is(.prSyncHeader, .prSyncTargets > div)
+  > button:not(.prSyncPreview) {
+  padding: 5px;
+  border-radius: 50%;
+  flex: none;
+  color: var(--muted);
+}
+.prSyncSheet .prSyncHeader > button {
+  background: var(--soft);
+}
+.prSyncSheet button:not(:disabled):not(.prSyncPreview):not(.prSyncApply):hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.prSyncTargets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  flex: none;
+}
+.prSyncTargets > div {
+  padding: 12px;
+  gap: 10px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+}
+.prSyncTargets > div[data-selected] {
+  background: var(--tint);
+  border-color: color-mix(in srgb, var(--blue) 58%, transparent);
+}
+.win .prSyncTargets input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--blue);
+  cursor: pointer;
+}
+.prSyncSheet .prSyncTargets .prSyncPreview {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 4px;
+  padding: 0;
+  min-width: 0;
+  font-weight: 400;
+  background: none;
+}
+.prSyncTargets strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.prSyncTargets strong svg {
+  color: var(--blue);
+}
+.prSyncTargets .prSyncPreview span {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+  white-space: normal;
+}
+.prSyncTable {
+  max-height: 46vh;
+  min-height: 100px;
+  overflow: auto;
+  border-bottom: 1px solid var(--line);
+}
+.prSyncSheet .prSyncTable table {
+  margin: 0;
+  width: 100%;
+  border: 0;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 13px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.prSyncSheet .prSyncTable table :is(th, td) {
+  padding: 10px 9px;
+  width: auto;
+  white-space: normal;
+  border: 0;
+  overflow-wrap: anywhere;
+  font-weight: 400;
+  border-bottom: 1px solid var(--line);
+}
+.prSyncSheet .prSyncTable table th {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+  z-index: 1;
+}
+.prSyncSheet .prSyncTable table :is(th, td):first-child {
+  width: 28%;
+}
+.prSyncSheet .prSyncTable table :is(th, td):last-child {
+  width: 16%;
+  text-align: right;
+}
+.prSyncSheet .prSyncTable table td:first-child {
+  font-weight: 600;
+}
+.prSyncSheet .prSyncTable table td small {
+  margin-left: 7px;
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.prSyncSheet .prSyncTable table td:nth-child(2),
+.prSyncRemoved {
+  color: var(--muted);
+}
+.prSyncSheet .prSyncTable table td.prSyncUpdated {
+  color: var(--blue);
+  font-weight: 600;
+}
+.prSyncSheet footer {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.prSyncSheet footer small {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+.prSyncSheet footer button {
+  font-size: 13px;
+  padding: 7px 14px;
+  border-radius: 9px;
+  background: var(--soft);
+}
+.prSyncSheet footer .prSyncApply {
+  color: white;
+  background: var(--blue);
+}
+.prSyncSheet footer .prSyncApply:not(:disabled):hover {
+  filter: brightness(1.1);
+}
+@media (max-width: 620px) {
+  .prSyncTargets {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .prSyncTargets > div {
+    padding: 8px 11px;
+  }
+  .prSyncSheet > section {
+    padding: 15px 14px;
+    gap: 10px;
+  }
+  .prSyncSheet .prSyncTable table :is(th, td) {
+    padding: 9px 4px;
+  }
+}

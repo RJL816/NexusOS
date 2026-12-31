@@ -20,7 +20,7 @@ const fieldsByKind = {
     "meetingSlides",
   ],
   paper: ["annotation", "page"],
-  lecture: ["position", "duration", "page", "part", "draft"],
+  lecture: ["position", "duration", "page", "part", "draft", "returnAt"],
   slides: ["page", "annotation"],
   notebook: ["position"],
 };

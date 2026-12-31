@@ -1,0 +1,740 @@
+/* Use the desktop's existing material, tint and type ramp. */
+.desktop .shareStatus {
+  padding: 0 9px;
+  display: inline-grid;
+  place-items: center;
+}
+.shareStatus svg,
+.backToProject svg {
+  filter: drop-shadow(0 1px 2px #0002);
+}
+.desktop header .backToProject {
+  max-width: clamp(90px, 15vw, 235px);
+  padding: 0 8px;
+  font-size: 12px;
+  gap: 5px;
+  font-weight: 500;
+}
+.desktop .shareShield {
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+.shareSheet,
+.desktop .kernelMenu {
+  --sInset: color-mix(in srgb, var(--bg) 69%, transparent);
+  --sHint: color-mix(in srgb, var(--ink) 68%, transparent);
+  background: color-mix(in srgb, var(--sheet) 82%, transparent);
+  color: var(--ink);
+  backdrop-filter: blur(35px) saturate(155%);
+  border: 1px solid var(--stroke);
+  box-shadow:
+    0 0 0 0.65px var(--border),
+    0 16px 72px #080d1c42,
+    0 2px 12px #0912241a,
+    inset 0 1px #ffffff30;
+}
+.shareSheet {
+  display: flex;
+  flex-direction: column;
+  width: min(434px, 95vw);
+  max-height: calc(100dvh - 58px);
+  border-radius: 25px;
+  padding: 17px 19px;
+  box-sizing: border-box;
+  font-size: 13px;
+}
+.shareSheet * {
+  box-sizing: border-box;
+}
+.shareSheet .line {
+  gap: 8px;
+}
+.shareSheet button {
+  border-radius: 9px;
+  color: inherit;
+  padding: 5px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.shareSheet button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.shareSheet button:active:not(:disabled) {
+  scale: 0.985;
+}
+.shareSheet button:focus-visible,
+.shareSheet input:focus-visible,
+.shareSheet textarea:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--blue) 70%, transparent);
+  outline-offset: 1px;
+}
+.shareHeading {
+  flex: none;
+  margin: 0 0 12px 1px;
+}
+.shareHeading strong {
+  font-size: 16px;
+  font-weight: 630;
+  letter-spacing: -0.3px;
+}
+.shareHeading button {
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  color: var(--sHint);
+  background: var(--hover);
+}
+.shareSheet .sharePreview {
+  gap: 12px;
+  flex: none;
+  padding: 2px 2px 15px;
+}
+.shareSheet b {
+  display: block;
+  font-size: 14px;
+  font-weight: 590;
+}
+.shareSheet small {
+  display: block;
+  color: var(--sHint);
+  opacity: 1;
+  font-size: 12px;
+  margin-top: 2px;
+}
+.shareChoices,
+.shareTargets,
+.sharePeers {
+  padding: 5px;
+  background: var(--sInset);
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 0.7px var(--line);
+}
+.shareSheet .shareChoices > button,
+.shareSheet .shareTargets > button {
+  padding: 8px 10px;
+  text-align: left;
+  width: 100%;
+  gap: 12px;
+  border-radius: 12px;
+}
+.shareSheet .shareChoices > button {
+  font-size: 14px;
+}
+.shareChoices button:not(:last-child),
+.shareTargets button:not(:last-child) {
+  position: relative;
+}
+.shareChoices button:not(:last-child)::after,
+.shareTargets button:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  height: 0.7px;
+  left: 51px;
+  right: 8px;
+  background: var(--line);
+  opacity: 0.75;
+}
+.shareChoices button > svg {
+  color: var(--muted);
+}
+.shareSheet .shareChoices > button:focus-visible {
+  color: var(--blue);
+  background: var(--tint);
+  outline: 0;
+}
+.shareFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  overflow-y: auto;
+  padding: 4px;
+  margin: -4px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.shareFilter,
+.shareSheet .shareText,
+.shareSheet textarea,
+.shareDate input {
+  width: 100%;
+  background: var(--sInset);
+  box-shadow: inset 0 0 0 0.7px var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  color: var(--ink);
+  font: inherit;
+}
+.shareSheet .shareFilter {
+  gap: 5px;
+  color: var(--muted);
+}
+.shareSheet .shareFilter input {
+  color: var(--ink);
+  outline: 0;
+  padding: 0;
+}
+.shareFilter:focus-within {
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--blue) 42%, transparent);
+}
+.shareSheet .shareDestination button {
+  color: var(--blue);
+  padding-inline: 8px;
+  gap: 3px;
+}
+.shareSheet .shareTargets {
+  overflow: auto;
+  max-height: min(215px, 29vh);
+  min-height: 60px;
+  scrollbar-width: thin;
+}
+.shareTargets p {
+  color: var(--sHint);
+  padding: 13px 6px;
+  margin: 0;
+  text-align: center;
+}
+.shareTargets b {
+  font-size: 13px;
+}
+.shareTargets small {
+  font-size: 11px;
+}
+.shareSheet .shareTargets > button[aria-pressed="true"],
+.shareDestination button[aria-pressed="true"],
+.shareSheet .shareDate button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--blue);
+}
+.shareSheet .shareDate button {
+  padding: 7px 13px;
+  background: var(--sInset);
+}
+.shareSheet .shareDate input {
+  flex: 1;
+  width: auto;
+}
+.shareSheet textarea {
+  min-height: 70px;
+  height: 90px;
+  max-height: 30vh;
+  resize: vertical;
+  user-select: text;
+  line-height: 1.6;
+}
+.sharePeers {
+  padding: 10px 12px;
+}
+.sharePeers strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.sharePeers label {
+  padding: 4px 0;
+}
+.shareSheet label {
+  cursor: pointer;
+  font-size: 12px;
+}
+.shareSheet input[type="checkbox"] {
+  appearance: auto;
+  width: 14px;
+  height: 14px;
+  accent-color: var(--blue);
+  cursor: pointer;
+  margin: 0;
+}
+.shareSheet .shareHint {
+  font-size: 12px;
+  gap: 5px;
+  color: var(--sHint);
+  padding: 1px 2px;
+}
+.shareSheet .shareFoot {
+  flex: none;
+  margin-top: 16px;
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+}
+.shareSheet .shareFoot button {
+  padding: 6px 14px;
+  background: var(--sInset);
+  box-shadow:
+    0 1px 3px #0e172117,
+    inset 0 0 0 0.5px var(--line);
+}
+.shareSheet .shareFoot button.primary {
+  color: white;
+  background: var(--blue);
+  box-shadow:
+    0 1px 3px #004fa336,
+    inset 0 1px #ffffff22;
+}
+.shareSheet .shareFoot button:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+.shareSheet .shareFoot label {
+  gap: 5px;
+}
+.noteSources {
+  display: flex;
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  align-items: center;
+  margin: 4px 0 6px;
+  gap: 6px;
+}
+.noteSources:empty {
+  display: none;
+}
+.noteSources .noteSource {
+  background: var(--tint);
+  flex: none;
+  max-width: min(235px, 97%);
+  color: var(--blue);
+  padding: 1px 4px 1px 7px;
+  gap: 2px;
+  border-radius: 9px;
+}
+.noteSource button {
+  height: 25px;
+  font-size: 12px;
+  gap: 4px;
+  min-width: 0;
+}
+.noteSource button:last-child {
+  flex: none;
+  color: var(--muted);
+  width: 20px;
+}
+.noteSource button:first-child:hover {
+  text-decoration: underline;
+}
+.todo:has(.sourceTask) .taskBody {
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 4px;
+}
+.taskBody button.sourceTask {
+  display: inline-flex;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  gap: 4px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--blue);
+  padding: 1px 5px 1px 0;
+  text-align: left;
+  text-decoration: none;
+  border-radius: 5px;
+}
+.taskBody button.sourceTask:hover {
+  text-decoration: underline;
+}
+.taskBody .sourceTask span {
+  min-width: 0;
+  line-height: 1.45;
+  text-decoration: none;
+}
+.taskBody small {
+  opacity: 0.7;
+}
+.win .nbDesk footer {
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding-block: 5px;
+}
+.win .nbDesk footer > button {
+  min-height: 22px;
+  height: 22px;
+}
+.win[data-class-pane="notebook"] .nbDesk footer {
+  min-height: 25px;
+  padding-block: 1px;
+}
+@container (width >= 450px) {
+  .win[data-app="notebook"] .nbDesk footer > button > span:last-child {
+    display: block;
+  }
+}
+.win .nbDesk footer .linkBook {
+  color: var(--blue);
+  font-size: 11.5px;
+  gap: 3px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  max-width: 170px;
+  white-space: nowrap;
+  min-width: 27px;
+}
+.win .nbDesk footer .linkBook:hover {
+  background: var(--hover);
+}
+.win .nbDesk footer > span[role="status"] {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container (width<800px) {
+  .win .nbDesk footer > span:last-child {
+    display: none;
+  }
+  .win .nbDesk footer .linkBook {
+    max-width: 110px;
+  }
+}
+@container (width<480px) {
+  .win .nbDesk footer .linkBook {
+    max-width: 82px;
+  }
+  .win .nbTop .metricButton span,
+  .win .nbTop .metricProject {
+    display: none;
+  }
+  .win .nbTop .metricButton {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 1040px) {
+  .desktop header .backToProject span {
+    display: none;
+  }
+  .desktop header .shareStatus,
+  .desktop header .backToProject,
+  .desktop header .pythonStatus {
+    padding: 0 6px;
+  }
+}
+@media (max-width: 935px) {
+  .desktop header .menub,
+  .desktop header .btn,
+  .desktop header .status {
+    padding-inline: 6px;
+  }
+  .desktop header .spaceStatus {
+    max-width: 72px;
+  }
+  .desktop header .pythonStatus span {
+    display: none;
+  }
+}
+@media (max-height: 670px) {
+  .shareSheet {
+    padding: 14px 16px;
+    max-height: calc(100vh - 32px);
+  }
+  .shareSheet .sharePreview {
+    padding-bottom: 9px;
+  }
+  .shareSheet .shareTargets {
+    max-height: 120px;
+  }
+  .shareSheet .shareFields {
+    gap: 9px;
+  }
+  .shareSheet .shareFoot {
+    margin-top: 12px;
+    padding-top: 9px;
+  }
+}
+
+.prFiles .fileLookup {
+  background: var(--hover);
+  color: var(--muted);
+  border-radius: 11px;
+  padding: 1px 11px;
+  gap: 6px;
+}
+.prFiles .fileLookup:focus-within {
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--blue) 42%, transparent);
+}
+.win .prFiles .fileLookup input {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  outline: 0;
+  color: var(--ink);
+  padding: 7px 1px;
+}
+.prPage .prRow.prLinkedRow {
+  padding: 3px 0;
+  gap: 6px;
+}
+.prFiles .prRow.prAddFile,
+.prFiles .prRow .attachmentOpen {
+  padding: 8px;
+  gap: 11px;
+  text-align: left;
+  color: var(--ink);
+  border-radius: 11px;
+  min-width: 0;
+}
+.prFiles .prAddFile > svg {
+  margin-right: 5px;
+}
+.prRow .fileSummary > * {
+  display: block;
+}
+.prRow .fileSummary b {
+  font-size: 13.5px;
+  font-weight: 550;
+}
+.prRow .fileSummary small {
+  font-size: 11.5px;
+  color: var(--muted);
+  opacity: 1;
+  margin-top: 2px;
+}
+.prFiles .unlinkFile {
+  color: var(--muted);
+  padding: 8px;
+}
+.prFiles .unlinkFile:hover {
+  color: #ea5c42;
+}
+.prFiles .unlinkHint {
+  font-size: 12px;
+  padding-left: 8px;
+  background: var(--hover);
+  border-radius: 10px;
+}
+.prFiles .prMoreFiles {
+  margin-top: 13px;
+}
+
+.schedule .dateSheet {
+  width: min(370px, 96vw);
+  max-height: calc(100dvh - 40px);
+  margin: auto;
+  padding: 0;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--stroke);
+  border-radius: 21px;
+  box-shadow:
+    0 1px 3px #080e2533,
+    0 19px 72px #04113042;
+}
+.schedule .dateSheet::backdrop {
+  background: #070e1c38;
+}
+.win .schedule .dateSheet form {
+  margin: 0;
+  display: block;
+  padding: 21px;
+}
+.win .schedule .dateSheet form h3 {
+  font-size: 17px;
+  margin: 0;
+  line-height: 1.35;
+}
+.schedule .dateSheet p {
+  font-size: 13.5px;
+  color: var(--muted);
+  line-height: 1.55;
+  margin: 9px 0 20px;
+  max-height: 140px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.dateSheet .shareDate {
+  gap: 6px;
+}
+.dateSheet .shareDate button {
+  background: var(--hover);
+  font-size: 13px;
+  font-weight: 530;
+  padding: 7px 12px;
+  border-radius: 9px;
+}
+.dateSheet .shareDate button:is(:hover, [aria-pressed="true"]) {
+  background: var(--tint);
+  color: var(--blue);
+}
+.dateSheet .shareDate input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  padding: 6px 8px;
+}
+.win .dateSheet .dateActions {
+  margin: 21px 0 0;
+  justify-content: end;
+  gap: 9px;
+}
+.win .dateSheet .dateActions button {
+  min-width: 75px;
+  background: var(--hover);
+  padding: 6px 15px;
+  border-radius: 9px;
+}
+.win .dateSheet .dateActions button.primary {
+  background: var(--blue);
+  color: #fff;
+}
+.win .dateSheet .dateActions button:hover {
+  filter: brightness(0.94);
+}
+.overdueAction {
+  border-radius: 10px;
+  font-size: 12px;
+  gap: 5px;
+  color: light-dark(#aa4607, #ffb885);
+  background: #ff852312;
+  padding: 6px 9px;
+  font-weight: 550;
+}
+.overdueAction:hover {
+  background: #ff852324;
+}
+.agenda .overdueAction {
+  width: 100%;
+  margin-bottom: 4px;
+}
+.content .schedule .taskBody .sourceTask span {
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.content .schedule .todo .btn {
+  padding: 5px;
+}
+.content .schedule .todo:focus-within .btn,
+.content .schedule .todo:hover .btn {
+  color: var(--ink);
+}
+.content .schedule .todo .btn:hover {
+  background: var(--hover);
+}
+@container (width<530px) {
+  .win .content .schedule .todo {
+    gap: 4px;
+  }
+  .win .content .schedule .todo .btn {
+    padding-inline: 3px;
+  }
+}
+
+.dock button .tip.dockDropHint,
+.dock button[data-dropping] .tip:not(.dockDropHint) {
+  display: none;
+}
+.dock button[data-dropping] .tip.dockDropHint {
+  display: block;
+  opacity: 1;
+  white-space: nowrap;
+}
+.dock.glass button[data-dropping] .icon {
+  transform: translateY(-8px) scale(1.13);
+  outline: 3px solid #ffffffc2;
+  outline-offset: 3px;
+  box-shadow:
+    0 0 0 6px #007aff,
+    0 8px 21px #003b9840;
+}
+.fileBrowser button[draggable="true"] .icon {
+  pointer-events: none;
+}
+
+.noteSources > .noteSource {
+  min-width: 0;
+  flex-shrink: 1;
+}
+.noteSources :is(.allSources, .undoSource) {
+  flex: none;
+  color: var(--blue);
+  font-weight: 530;
+  font-size: 12px;
+  border-radius: 8px;
+  padding: 5px 8px;
+  background: var(--tint);
+  gap: 4px;
+}
+.noteSources .undoSource {
+  background: none;
+}
+.noteSources :is(.allSources, .undoSource):hover {
+  filter: brightness(0.9);
+}
+.noteSources dialog.linkedList {
+  width: min(460px, 96vw);
+  padding: 0;
+  margin: auto;
+  border: 1px solid var(--stroke);
+  border-radius: 21px;
+  box-shadow: 0 16px 58px #07132c47;
+  color: var(--ink);
+  background: var(--bg);
+  overflow: hidden;
+}
+.noteSources dialog.linkedList:not([open]) {
+  display: none;
+}
+.linkedList::backdrop {
+  background: #0d172a36;
+}
+.noteSources .linkedList section {
+  padding: 17px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  max-height: min(62dvh, 490px);
+}
+.noteSources .linkedList section > div:first-child {
+  font-size: 15px;
+  line-height: 28px;
+  padding-left: 7px;
+}
+.linkedList section > div:first-child > button:last-child {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+  background: var(--hover);
+  color: var(--muted);
+}
+.linkedList .sourceRows {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow: auto;
+}
+.noteSources .linkedList .noteSource {
+  max-width: 100%;
+  padding: 4px 7px;
+  background: transparent;
+}
+.noteSources .linkedList .noteSource:hover {
+  background: var(--hover);
+}
+.linkedList .noteSource button:first-child {
+  flex: 1;
+  color: var(--ink);
+  font-size: 13.5px;
+  gap: 8px;
+}
+.linkedList .noteSource button:first-child svg {
+  color: var(--blue);
+}
+.linkedList .noteSource button:last-child:hover {
+  color: #e24a34;
+}
+.linkedList p {
+  margin: 16px auto;
+  color: var(--muted);
+}
+
+.win .bar .docPick {
+  text-overflow: ellipsis;
+}

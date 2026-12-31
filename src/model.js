@@ -1,3 +1,4 @@
+import { sessionFor, releaseSession } from "./pythonSessions";
 import {
   readTrail,
   storeTrail,
@@ -51,7 +52,7 @@ export const names = {
   preview: "文件",
 };
 export const welcome =
-  "# 欢迎使用 Nexus OS\n\n这里是你的本地工作空间。按 **Ctrl + K** 可以随时找到应用、文档正文、任务或画布上的卡片。\n\n## 从一个想法开始\n\n1. 在「文件」中导入 PDF、图片或文档。也可以直接拖入桌面。\n2. 在论文阅读中摘录重点，把它送到「无限画布」。\n3. 在科研项目中导入 CSV 或录入指标，用连线整理证据。\n4. 在「编程工坊」生成单页应用，运行预览并导出源码。\n\n## 学习与复习\n\n从程序坞打开「学习中心」，新建课程，拖入 PDF、PPTX 和 Jupyter 笔记本，或先试一节示例课。点击「B 站课程」粘贴视频链接，Ctrl + Enter 记下时间点。Shift + Enter 运行当前单元并前进。选中笔记重点可以制作复习卡。\n\n## 常用操作\n\n- 单击桌面文件后按空格预览，双击打开。按 F2 重命名，拖入文件夹归档。\n- 点击时钟开始专注，点击顶栏日期添加待办。\n- 按 Ctrl + K 输入「待办 阅读论文」「笔记 读书摘录」或算式「(12+3)×4」。\n- 双击标题栏最大化，拖动窗口边缘调整大小。\n- Ctrl + ↑ 查看窗口和创建桌面，Ctrl + 左右键切换桌面。Ctrl + Alt + 左右键平铺窗口，拖动分隔线调节宽度。\n- Ctrl + N 新建笔记，Ctrl + J 唤起助手，Ctrl + Shift + D 显示桌面。\n- 右击桌面打开快捷菜单。点击日期查看日程。\n- 输入「新建任务 阅读文献」「打开画布」可使用离线命令。\n\n所有工作区资料保存在当前设备。可以在设置中导出完整备份。";
+  "# 欢迎使用 Nexus OS\n\n这里是你的本地工作空间。按 **Ctrl + K** 可以随时找到应用、文档正文、任务或画布上的卡片。\n\n## 从一个想法开始\n\n1. 在「文件」中导入 PDF、图片或文档。也可以直接拖入桌面。\n2. 在论文阅读中摘录重点，把它送到「无限画布」。\n3. 在科研项目中导入 CSV 或录入指标，用连线整理证据。\n4. 在「编程工坊」生成单页应用，运行预览并导出源码。\n\n## 学习与复习\n\n从程序坞打开「学习中心」，新建课程，拖入 PDF、PPTX 和 Jupyter 笔记本，或先试一节示例课。点击「B 站课程」粘贴视频链接，Ctrl + Shift + B 速记视频时间点并关联练习。Shift + Enter 运行当前单元并前进。选中笔记重点可以制作复习卡。\n\n## 常用操作\n\n- 单击桌面文件后按空格预览，双击打开。按 F2 重命名，拖入文件夹归档。\n- 按 Ctrl + Shift + L 将当前位置加入日程、摘录到笔记或关联课题。也可以把文件拖到程序坞里的对应应用。\n- 按 Ctrl + K 输入「待办 阅读论文」「笔记 读书摘录」或算式「(12+3)×4」。\n- 双击标题栏最大化，拖动窗口边缘调整大小。\n- Ctrl + ↑ 查看窗口和创建桌面，Ctrl + 左右键切换桌面。Ctrl + Alt + 左右键平铺窗口，拖动分隔线调节宽度。\n- Ctrl + N 新建笔记，Ctrl + J 唤起助手，Ctrl + Shift + D 显示桌面。\n- 右击桌面打开快捷菜单。点时钟开始专注，点日期查看日程。\n- 输入「新建任务 阅读文献」「打开画布」可使用离线命令。\n\n所有工作区资料保存在当前设备。可以在设置中导出完整备份。";
 const initial = (created = Date.now()) => ({
   items: [
     { id: "docs", name: "我的文件", type: "folder" },
@@ -145,6 +146,7 @@ export const useOS = () =>
 export function ui(v) {
   const previous = S;
   S = { ...S, ...v };
+  if (S.overlay !== "share" && S.transfer) S.transfer = null;
   if (
     v.wins &&
     S.ready &&
@@ -300,10 +302,26 @@ export function add(type, name, parent = "", extra = {}) {
   });
   return id;
 }
-export function task(name, date = day()) {
+// Keep the mirrored task intact when its project (or an ancestor) is
+// in Trash. Purging the project detaches the task, so it becomes visible again.
+export function taskVisible(task) {
+  if (!task?.projectId) return true;
+  const project = item(task.projectId);
+  return project?.type !== "research" || !trashed(project);
+}
+export function task(name, date = day(), source) {
   if (name.trim())
     update({
-      tasks: [...S.tasks, { id: uid(), name: name.trim(), date, done: false }],
+      tasks: [
+        ...S.tasks,
+        {
+          id: uid(),
+          name: name.trim(),
+          date,
+          done: false,
+          ...(source ? { source } : {}),
+        },
+      ],
     });
 }
 // A scheduled project step has one identity. Save both views in one transaction.
@@ -314,6 +332,36 @@ export function linkedStep(t) {
     !trashed(project) &&
     project.plan?.find((r) => r.id === t.stepId);
   return step ? { project, step } : null;
+}
+export function revealStep(t) {
+  if (!linkedStep(t)) return toast("项目任务已移除");
+  show("research", t.projectId, {
+    projectTab: "home",
+    destination: { kind: "plan", key: t.stepId, tab: "home", stamp: uid() },
+  });
+}
+export function overdue() {
+  const today = day();
+  return S.tasks
+    .filter((t) => !t.done && t.date < today && taskVisible(t))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+export function reschedule(t, date) {
+  const task = S.tasks.find((other) => other.id === t.id);
+  if (
+    !task ||
+    !taskVisible(task) ||
+    task.date !== t.date ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    day(new Date(date + "T12:00")) !== date
+  ) {
+    toast("安排已改变，请重新选择日期");
+    return false;
+  }
+  update({
+    tasks: S.tasks.map((other) => (other === task ? { ...task, date } : other)),
+  });
+  return true;
 }
 export function scheduledStep(project, step) {
   return S.tasks.find(
@@ -419,6 +467,7 @@ export function removeStep(project, step) {
 export function toggle(id) {
   const t = S.tasks.find((t) => t.id === id),
     link = linkedStep(t);
+  if (!t || !taskVisible(t)) return;
   if (link) return completeStep(link.project, link.step);
   update({
     tasks: S.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
@@ -449,8 +498,69 @@ export function showDockApp(id) {
     show("files", valid ? path : "");
   } else show(id);
 }
-export function close(id) {
+function belongsToClass(player, win) {
+  if (
+    !player?.lessonLayout ||
+    !win?.file ||
+    win.quickReview ||
+    win.space !== player.space
+  )
+    return false;
+  if (win.id === "lecture") return win.file === player.file;
+  if (win.id !== "notes" && win.id !== "notebook") return false;
+  if (player.lessonPair === "triple")
+    return player.classFiles?.[win.id] === win.file;
+  const note = item(player.file)?.sourceId;
+  return (
+    !!note &&
+    player.lessonPair === win.id &&
+    (win.id === "notes" ? note === win.file : item(win.file)?.sourceId === note)
+  );
+}
+// Keep only window geometry, never an editor, its text or its Python runtime.
+function rememberClosed(win, ids) {
+  const next = new Map();
+  for (const key of ids)
+    if (S.closedFrames?.has(key)) next.set(key, S.closedFrames.get(key));
+  if (!win?.file || !ids.includes(win.file)) return next;
+  const player = S.wins.find((w) => w.id === "lecture");
+  const { x, y, w, h, max, tile, space, projectId } = win;
+  next.set(win.file, {
+    x,
+    y,
+    w,
+    h,
+    max,
+    tile,
+    space,
+    projectId,
+    player: belongsToClass(player, win) ? player.file : null,
+  });
+  return next;
+}
+export function close(id, expected) {
   const win = S.wins.find((w) => w.id === id);
+  if (id === "notebook" && win?.file) {
+    const record = sessionFor(win.file);
+    if (record?.running && !expected) {
+      const code = win.file;
+      return ask(
+        "停止运行并关闭笔记本？",
+        null,
+        "「" +
+          item(code).name +
+          "」正在执行。关闭将清空它的内核，已保存的输出会保留。",
+      ).then((ok) => {
+        if (
+          ok &&
+          S.wins.some((w) => w.id === id && w.file === code) &&
+          sessionFor(code) === record
+        )
+          close(id, true);
+      });
+    }
+    releaseSession(win.file);
+  }
   const original =
     id === "insight" &&
     S.trail.some(
@@ -466,7 +576,12 @@ export function close(id) {
     !trashed(note)
       ? [file, ...S.recentlyClosed.filter((k) => k !== file)].slice(0, 12)
       : S.recentlyClosed;
-  ui({ wins: S.wins.filter((w) => w.id !== id), overlay: "", recentlyClosed });
+  ui({
+    wins: S.wins.filter((w) => w.id !== id),
+    overlay: "",
+    recentlyClosed,
+    closedFrames: rememberClosed(win, recentlyClosed),
+  });
 }
 export function show(id, file, extra = {}) {
   if (["launch", "search"].includes(id)) return overlay(id);
@@ -475,6 +590,12 @@ export function show(id, file, extra = {}) {
     file = "bin";
   }
   const old = S.wins.find((w) => w.id === id);
+  if (
+    file !== undefined &&
+    file !== old?.file &&
+    !["research", "insight"].includes(id)
+  )
+    extra = { projectId: null, fromProject: null, ...extra };
   if (id === "notebook" && file !== undefined)
     extra = {
       quickReview: null,
@@ -537,8 +658,19 @@ export function show(id, file, extra = {}) {
   };
   if (id === "files" && file === "bin" && old?.file !== "bin")
     win.lastDirectory = old?.file || "";
-  const other = S.wins.filter((w) => w.id !== id);
+  let other = S.wins.filter((w) => w.id !== id);
   const lesson = id === "lecture" ? win : other.find((w) => w.id === "lecture");
+  // Show Desktop hides several windows at once. Opening one member of the
+  // class restores its visible peers without unhiding unrelated applications.
+  const fromDesktop = old?.min && old.wasMin === false && old.file === file;
+  if (fromDesktop && belongsToClass(lesson, win)) {
+    win.wasMin = undefined;
+    other = other.map((peer) =>
+      peer.min && peer.wasMin === false && belongsToClass(lesson, peer)
+        ? { ...peer, min: false, wasMin: undefined }
+        : peer,
+    );
+  }
   const group = lesson?.lessonPair === "triple" && lesson.classFiles;
   const grouped = (w) =>
     w.space === space &&
@@ -561,13 +693,76 @@ export function show(id, file, extra = {}) {
     overlay: "",
   });
 }
+// A notebook can belong to several projects. The live references are the
+// authority; researchId only records where a file was originally created.
+export function isProjectFile(project, fileId) {
+  return (
+    project?.type === "research" &&
+    !trashed(project) &&
+    project.refs?.includes(fileId) &&
+    !!item(fileId) &&
+    !trashed(item(fileId))
+  );
+}
+export function fileProjects(fileId) {
+  return S.items.filter((p) => isProjectFile(p, fileId));
+}
+export function currentProject(fileId, contextId) {
+  if (contextId) {
+    const chosen = item(contextId);
+    return isProjectFile(chosen, fileId) ? chosen : null;
+  }
+  // Do not infer a destination by recency or by who created a shared file.
+  let only = null;
+  for (const project of S.items) {
+    if (!isProjectFile(project, fileId)) continue;
+    if (only) return null;
+    only = project;
+  }
+  return only;
+}
+export function openProjectFile(projectId, fileId, options = {}) {
+  const project = item(projectId),
+    file = item(fileId);
+  if (!file || trashed(file)) return toast("资料已移除");
+  if (!project || trashed(project) || project.type !== "research")
+    return openFile(fileId);
+  const owner = S.wins.find((w) => w.id === "research" && w.file === projectId);
+  show(file.type === "folder" ? "files" : file.type, fileId, {
+    ...options,
+    projectId,
+    fromProject: {
+      projectId,
+      file: fileId,
+      tab: owner?.projectTab || "results",
+      graphAnchor: owner?.graphAnchor,
+      inquiryFocus: owner?.inquiryFocus,
+      focusRun: owner?.focusRun,
+    },
+  });
+}
+export function returnProject(origin) {
+  const p = item(origin?.projectId);
+  if (p?.type !== "research" || trashed(p)) return toast("该课题已移除");
+  show("research", p.id, {
+    projectTab: origin.tab || "home",
+    graphAnchor: origin.graphAnchor,
+    inquiryFocus: origin.inquiryFocus,
+    focusRun: origin.focusRun,
+    destination: null,
+  });
+}
 export function openFile(id) {
   const i = item(id);
-  if (i && !trashed(i)) show(i.type === "folder" ? "files" : i.type, id);
+  if (i && !trashed(i))
+    show(i.type === "folder" ? "files" : i.type, id, {
+      projectId: null,
+      fromProject: null,
+    });
   else toast("文件已移除");
 }
 export function clearWorkHistory() {
-  ui({ trail: storeTrail([]), recentlyClosed: [] });
+  ui({ trail: storeTrail([]), recentlyClosed: [], closedFrames: new Map() });
 }
 export function resumeFile(id) {
   const f = item(id),
@@ -589,18 +784,57 @@ export function resumeFile(id) {
     });
   }
   const open = S.wins.find((w) => w.id === f.type && w.file === id);
+  if (
+    open?.id === "lecture" &&
+    open.lessonLayout &&
+    ["triple", "notes", "notebook"].includes(open.lessonPair)
+  ) {
+    const expected =
+      open.lessonPair === "triple" ? ["notes", "notebook"] : [open.lessonPair];
+    if (
+      !expected.every((type) =>
+        S.wins.some((w) => w.id === type && belongsToClass(open, w)),
+      )
+    )
+      return show("lecture", undefined, { resumeStudy: true });
+  }
   if (open && !open.quickReview) return show(f.type);
   if (f.type === "notebook" && ref?.project) {
     const pr = item(ref.project);
     if (pr?.type === "research" && !trashed(pr) && pr.refs?.includes(id))
-      return show("notebook", id, { projectId: pr.id });
+      return openProjectFile(pr.id, id);
   }
   return openFile(id);
 }
 export function reopenDocument() {
   const id = S.recentlyClosed.find((k) => item(k) && !trashed(item(k)));
   if (!id) return toast("没有刚关闭的文档");
-  ui({ recentlyClosed: S.recentlyClosed.filter((k) => k !== id) });
+  const frame = S.closedFrames?.get(id);
+  const closedFrames = new Map(S.closedFrames);
+  closedFrames.delete(id);
+  ui({
+    recentlyClosed: S.recentlyClosed.filter((k) => k !== id),
+    closedFrames,
+  });
+  const file = item(id);
+  if (frame && ["notes", "notebook"].includes(file.type)) {
+    const player = S.wins.find(
+      (w) => w.id === "lecture" && w.file === frame.player,
+    );
+    const { player: ignored, space, ...geometry } = frame;
+    if (player && belongsToClass(player, { id: file.type, file: id, space })) {
+      if (player.min || player.space !== S.space) show("lecture");
+      return show(
+        file.type,
+        id,
+        player.classFloating
+          ? geometry
+          : { ...geometry, tile: "right", max: false },
+      );
+    }
+    if (!frame.player && space === S.space)
+      return show(file.type, id, geometry);
+  }
   resumeFile(id);
 }
 export function create(type, parent = "", extra = {}) {
@@ -670,6 +904,9 @@ export async function purge(i) {
   ui({
     trail: storeTrail(S.trail.filter((t) => !ids.has(t.id))),
     recentlyClosed: S.recentlyClosed.filter((id) => !ids.has(id)),
+    closedFrames: new Map(
+      [...(S.closedFrames || [])].filter(([key]) => !ids.has(key)),
+    ),
   });
   for (const id of ids) await del("blob:" + id);
 }
@@ -790,6 +1027,7 @@ export function results(q) {
     ...appResults().filter(matches),
     ...matchingFiles(k),
     ...S.tasks
+      .filter(taskVisible)
       .map((t) => ({
         id: "tasks",
         name: t.name,

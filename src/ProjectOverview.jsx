@@ -1,3 +1,4 @@
+import { projectAttachment } from "./sourceLinks";
 import { useState } from "react";
 import {
   CalendarDays,
@@ -26,7 +27,6 @@ import {
   day,
   show,
   patch,
-  openFile,
   ask,
   planStep,
   scheduleStep,
@@ -287,11 +287,7 @@ export function ProjectOverview({ i, rows, set }) {
               <button
                 key={f.id}
                 className="phDoc"
-                onClick={() =>
-                  f.type === "notebook"
-                    ? show("notebook", f.id, { projectId: i.id })
-                    : openFile(f.id)
-                }
+                onClick={() => projectAttachment(i, f)}
               >
                 <FIcon i={f} size={25} />
                 <span className="flex ell">{f.name}</span>

@@ -66,12 +66,15 @@ function entries(file) {
           { details: "highlights", pos },
         );
     }
-    for (const [pos, s] of (file.meetingSlides || []).entries()) {
+    const slides = Array.isArray(file.meetingSlides) ? file.meetingSlides : [];
+    for (const [pos, s] of slides.entries()) {
+      if (!s) continue;
       const name = "组会汇报 · 第 " + (pos + 1) + " 页";
       add("meeting", "title", s.title, name, { pos });
       add("meeting", "body", s.body, name, { pos });
     }
     for (const [start, w] of Object.entries(file.weekly || {})) {
+      if (!w) continue;
       add("weekly", "issue", w.issue, start + " · 遇到的问题", { start });
       add("weekly", "next", w.next, start + " · 下周计划", { start });
     }

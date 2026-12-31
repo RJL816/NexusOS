@@ -1,5 +1,7 @@
+import { projectAttachment } from "./sourceLinks";
 import { projectGraph } from "./graphData.mjs";
 import { makeSlides } from "./ProjectWriting";
+import { validDeck } from "./projectReports.mjs";
 import { useState, useEffect, useLayoutEffect, useRef, useMemo } from "react";
 import {
   ChevronLeft,
@@ -20,7 +22,7 @@ import {
   patch,
   add,
   toast,
-  openFile,
+  openProjectFile,
   show,
 } from "./model";
 import { address, generate } from "./provider";
@@ -142,14 +144,15 @@ function archive(i, name, text) {
   const id = add("notes", name, i.parent, { text });
   patch(i.id, { refs: [id, ...(i.refs || [])] });
   toast("已保存到项目资料");
-  openFile(id);
+  openProjectFile(i.id, id);
 }
 function origin(i, s, set) {
   if (s.paper) return openProjectPaper(i.id, s.paper, s.page);
   const f = item(s.source);
   if (f && !trashed(f)) {
-    if (s.page) patch(f.id, { page: s.page });
-    return openFile(f.id);
+    if (!s.page) return projectAttachment(i, f);
+    patch(f.id, { page: s.page });
+    return openProjectFile(i.id, f.id);
   }
   if (s.node) return reveal(i, s.node);
   set(s.tab);
@@ -857,6 +860,8 @@ export function Weekly({ i, set, rows, destination }) {
         </div>
         <button
           onClick={() => {
+            if (!validDeck(i.meetingSlides))
+              return toast("无法识别汇报格式，已保留原稿");
             const deck = i.meetingSlides?.length
               ? i.meetingSlides
               : makeSlides(i, rows);

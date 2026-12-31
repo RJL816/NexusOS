@@ -62,8 +62,17 @@ import {
   RotateCcw,
   RotateCw,
   PlayCircle,
+  Undo2,
+  X,
+  SquareCode,
 } from "lucide-react";
 import "./lecture.css";
+import "./lessonFlow.css";
+import {
+  pairedBook,
+  resolveExercise,
+  selectedExercise,
+} from "./lessonExercise";
 import { ClassControl } from "./ClassControls";
 import { isClassGroup, captureSpace, changeLayout } from "./classLayout";
 
@@ -161,7 +170,7 @@ export function pairLesson(video, target, explicit = false, preferredBook) {
 export function seekLessonClip(video, position) {
   const lesson = item(video?.id);
   if (
-    !lesson ||
+    lesson?.type !== "lecture" ||
     trashed(lesson) ||
     !Number.isSafeInteger(position) ||
     position < 0 ||
@@ -170,15 +179,19 @@ export function seekLessonClip(video, position) {
     return;
   const player = S.wins.find((w) => w.id === "lecture");
   if (
-    player?.file === lesson.id &&
-    player.space === S.space &&
-    !player.min &&
-    player.lessonLayout &&
-    !S.appFull
+    player?.file !== lesson.id ||
+    player.min ||
+    player.space !== S.space ||
+    (active() === "notebook" &&
+      S.wins.some((w) => w.id === "notebook" && !w.file && !w.quickReview))
   ) {
+    return visit(lesson, position, { resumeStudy: true, replayClip: true });
+  }
+  if (player.lessonLayout && !S.appFull) {
     ui({ overlay: "" });
     windowPatch("lecture", {
       jump: position,
+      replayClip: true,
       stamp: uid(),
       resumeStudy: false,
     });
@@ -186,6 +199,83 @@ export function seekLessonClip(video, position) {
     return;
   }
   returnToLesson(lesson, position);
+}
+
+// Returning from a detour should keep the mounted lesson and its layout.
+// If the player was closed during a break, restore the saved course instead.
+export function resumeLessonPoint(video, draft = false) {
+  const v = item(video?.id);
+  if (v?.type !== "lecture" || trashed(v)) return;
+  const player = S.wins.find((w) => w.id === "lecture");
+  const mounted =
+    player?.file === v.id && !player.min && player.space === S.space;
+  const inHub =
+    active() === "notebook" &&
+    S.wins.some((w) => w.id === "notebook" && !w.file && !w.quickReview);
+  let at = draft ? readTime(v.draft?.at) : v.returnAt;
+  if (
+    !Number.isSafeInteger(at) ||
+    at < 0 ||
+    at >= 604800 ||
+    (v.duration && at > v.duration)
+  )
+    at = null;
+  if (!draft) patch(v.id, { returnAt: null });
+  visit(item(v.id), at, {
+    resumeStudy: !mounted || inHub,
+    replayClip: draft,
+    resumeCapture: draft,
+  });
+}
+
+export function ExerciseLink({ video, marker, compact = false }) {
+  const found = resolveExercise(video, marker?.exercise);
+  if (!found) return null;
+  const title = "定位练习 · 第 " + found.number + " 单元";
+  const open = () => {
+    const v = item(video.id);
+    const ref = v?.markers?.find((m) => m.id === marker.id)?.exercise;
+    const target = resolveExercise(v, ref);
+    if (!target) return toast("原练习已移除或更改");
+    const current = S.wins.find((w) => w.id === "notebook");
+    if (
+      current?.file !== target.book.id &&
+      document.querySelector('.win[data-app="notebook"] .nbCell.running')
+    )
+      return toast("另一个练习正在运行，结束后再切换");
+    const player = S.wins.find((w) => w.id === "lecture");
+    const beside =
+      player?.file === v.id && player.space === S.space && !player.min;
+    if (
+      beside &&
+      player.lessonPair === "triple" &&
+      (!isClassGroup() || player.classFiles?.notebook !== target.book.id)
+    )
+      pairLesson(v, "triple", true, target.book.id);
+    else if (
+      beside &&
+      !(isClassGroup() && player.classFiles.notebook === target.book.id)
+    )
+      pairLesson(v, "notebook", true, target.book.id);
+    // Sending the existing ID focuses the original editor. It never copies,
+    // runs, or replaces a cell, even after reordering or restoring a backup.
+    if (target.book.position !== target.cell.id)
+      patch(target.book.id, { position: target.cell.id });
+    show("notebook", target.book.id, {
+      practiceCell: { file: target.book.id, id: target.cell.id },
+    });
+  };
+  return (
+    <button
+      className="lessonCodeJump"
+      title={title}
+      aria-label={title}
+      onClick={open}
+    >
+      <SquareCode />
+      {!compact && <span>单元 {found.number}</span>}
+    </button>
+  );
 }
 export async function markerCard(video, m, available = () => true) {
   const question = /[?？]$/.test(m.body.trim());
@@ -231,6 +321,7 @@ export function returnToLesson(video, position) {
   if (w?.file !== v.id) applyClassSettings(v);
   visit(v, timed ? position : undefined, {
     tab: timed ? "marks" : "",
+    replayClip: timed,
     resumeStudy: false,
   });
   windowPatch("lecture", {
@@ -280,17 +371,40 @@ export function LectureLinks({ note }) {
         onClick={() => returnToLesson(video)}
       >
         <Play size={13} fill="currentColor" />
-        继续看课
+        <span>继续看课</span>
       </button>
-      {video.markers.map((m) => (
-        <button
-          key={m.id}
-          title={m.body}
-          onClick={() => seekLessonClip(video, m.at)}
+      {video.markers.length > 0 && (
+        <div
+          className="lecPointTrack"
+          onWheel={(event) => {
+            if (event.deltaX || event.ctrlKey || event.shiftKey) return;
+            const el = event.currentTarget;
+            if (el.scrollWidth > el.clientWidth) el.scrollLeft += event.deltaY;
+          }}
         >
-          {clock(m.at)}
+          {video.markers.map((m) => (
+            <span className="lecLinkGroup" key={m.id}>
+              <button
+                title={m.body}
+                onClick={() => seekLessonClip(video, m.at)}
+              >
+                {clock(m.at)}
+              </button>
+              <ExerciseLink video={video} marker={m} compact />
+            </span>
+          ))}
+        </div>
+      )}
+      {video.markers.length > 1 && (
+        <button
+          className="lecAllPoints"
+          title={"查看本节全部 " + video.markers.length + " 个时间点"}
+          onClick={() => openLessonReview(video, true)}
+        >
+          <ListVideo size={14} />
+          {video.markers.length}
         </button>
-      ))}
+      )}
     </div>
   );
 }
@@ -398,7 +512,11 @@ function guestCommand(video, action, value) {
  // Never replace a saved position with its interim zero or an unfinished seek.
  if(action==="state"&&(v.readyState<2||v.seeking))return null
  if(action==="seek"&&v.readyState<1)return null
- if(action==="seek"){v.currentTime=value;return true}
+ if(action==="seek"){
+   const before=!v.seeking && v.readyState>=2 ? Math.floor(v.currentTime) : null
+   v.currentTime=value
+   return {before}
+ }
  if(action==="play"){return v.play().then(()=>true).catch(()=>false)}
  if(action==="toggle"){
    if(v.paused||v.ended)return v.play().then(()=>true).catch(error=>error.name==="AbortError")
@@ -439,6 +557,8 @@ function Player({ w, i, wide, expand }) {
   const web = useRef(null),
     left = useRef(false),
     last = useRef(i.position),
+    launchPoint = useRef(w.jump),
+    seekEpoch = useRef(0),
     since = useRef(0),
     loading = useRef(false);
   const [from, source] = useState(w.jump ?? i.position),
@@ -457,10 +577,23 @@ function Player({ w, i, wide, expand }) {
   const id = i.id;
   const body = i.draft?.text ?? "",
     override = i.draft?.at ?? null;
-  function draft(text, at) {
-    patch(id, { draft: text || at !== null ? { text, at } : null });
+  const [quick, setQuick] = useState(false);
+  const attached = resolveExercise(i, i.draft?.exercise);
+  function draft(text, at, exercise = i.draft?.exercise) {
+    patch(id, {
+      draft:
+        text || at !== null || exercise
+          ? { text, at, ...(exercise ? { exercise } : {}) }
+          : null,
+    });
   }
   const manual = (at) => draft(body, at);
+  function toggleExercise() {
+    const ref = attached ? null : selectedExercise(item(id));
+    if (!attached && !ref) return toast("先在配套练习中选一个有代码的单元");
+    draft(body, override ?? clock(at), ref);
+    field.current?.focus({ preventScroll: true });
+  }
   const dir = React.useMemo(
       () => directoryFor(i),
       [i.videoKey, i.part, i.parent, i.directory, S.cfg.lessonSets],
@@ -527,7 +660,12 @@ function Player({ w, i, wide, expand }) {
       return true;
     const v = item(id);
     const peer = S.wins.find((win) => win.id === active());
-    if (peer.id !== "lecture" || wide || mode !== "marks") {
+    if (
+      peer.id !== "lecture" ||
+      wide ||
+      mode !== "marks" ||
+      document.activeElement === web.current
+    ) {
       const el = document.activeElement;
       previous.current = {
         window: peer.id,
@@ -546,14 +684,22 @@ function Player({ w, i, wide, expand }) {
             : null,
       };
     }
+    const exercise =
+      peer.id === "notebook" && !v.draft ? selectedExercise(v) : null;
     if (active() !== "lecture") show("lecture");
     setMenu(false);
     select("marks");
-    expand(false);
+    // Keep a fitted split intact. A temporary editor must not resize the
+    // player or overwrite the student's remembered video layout.
+    setQuick(wide);
     // Freeze the clock on the shortcut, before typing. Never change a
     // handwritten timestamp or overwrite a draft on a second invocation.
     if (!v.draft) {
-      const frozen = { text: "", at: clock(last.current) };
+      const frozen = {
+        text: "",
+        at: clock(last.current),
+        ...(exercise ? { exercise } : {}),
+      };
       patch(id, { draft: frozen });
       const el = web.current;
       if (el?.isConnected) {
@@ -569,7 +715,7 @@ function Player({ w, i, wide, expand }) {
                 t.at <= t.duration &&
                 clock(t.at) !== frozen.at
               )
-                patch(id, { draft: { text: "", at: clock(t.at) } });
+                patch(id, { draft: { ...frozen, at: clock(t.at) } });
             })
             .catch(() => {});
         } catch {}
@@ -584,6 +730,7 @@ function Player({ w, i, wide, expand }) {
   function finishQuick() {
     const prev = previous.current;
     previous.current = null;
+    setQuick(false);
     if (!prev || active() !== "lecture") return false;
     const draft = item(id)?.draft;
     if (!prev.hadDraft && draft && !draft.text) patch(id, { draft: null });
@@ -614,11 +761,35 @@ function Player({ w, i, wide, expand }) {
   useEffect(() => {
     if (
       mode !== "marks" ||
-      wide ||
+      (wide && !quick) ||
       (!w.lessonLayout && previous.current?.window !== "lecture")
     )
       previous.current = null;
-  }, [mode, wide, w.lessonLayout]);
+    if (quick && (!wide || mode !== "marks")) setQuick(false);
+  }, [mode, wide, w.lessonLayout, quick]);
+  useEffect(() => {
+    if (!quick) return;
+    const close = (e) => {
+      if (field.current?.closest("form")?.contains(e.target)) return;
+      const draft = item(id)?.draft;
+      if (
+        previous.current &&
+        !previous.current.hadDraft &&
+        draft &&
+        !draft.text
+      )
+        patch(id, { draft: null });
+      previous.current = null;
+      setQuick(false);
+    };
+    window.addEventListener("pointerdown", close, true);
+    return () => window.removeEventListener("pointerdown", close, true);
+  }, [quick, id]);
+  useEffect(() => {
+    if (!w.resumeCapture || w.resumeStudy) return;
+    windowPatch("lecture", { resumeCapture: false });
+    if (item(id)?.draft && !w.resumeBlocked) quickCapture();
+  }, [id, w.resumeCapture, w.resumeStudy, w.resumeBlocked, quickCapture]);
   useEffect(() => {
     const key = (event) => {
       if (event.isComposing || event.defaultPrevented || event.metaKey) return;
@@ -775,6 +946,7 @@ function Player({ w, i, wide, expand }) {
   }
   const capture = async () => {
     const el = web.current;
+    const beforeSeek = seekEpoch.current;
     if (!el || loading.current || left.current) return;
     loading.current = true;
     try {
@@ -782,6 +954,7 @@ function Player({ w, i, wide, expand }) {
         guestCommand(i, "state", !!item(id)?.autoName),
       );
       if (
+        beforeSeek !== seekEpoch.current ||
         left.current ||
         web.current !== el ||
         !t ||
@@ -986,8 +1159,10 @@ function Player({ w, i, wide, expand }) {
     if (w.tab) select(w.tab);
     if (w.tab || w.advance) windowPatch("lecture", { tab: "", advance: false });
     if (Number.isInteger(w.jump)) {
-      if (w.jump !== from || last.current !== w.jump) seek(w.jump);
-      windowPatch("lecture", { jump: null });
+      if (w.jump !== from || last.current !== w.jump)
+        seek(w.jump, w.replayClip, launchPoint.current === w.jump);
+      launchPoint.current = null;
+      windowPatch("lecture", { jump: null, replayClip: false });
     }
   }, [w.stamp]);
   function refresh(point = last.current) {
@@ -998,64 +1173,119 @@ function Player({ w, i, wide, expand }) {
     reload((v) => v + 1);
     status("loading");
   }
-  async function seek(point) {
+  async function seek(point, replay = false, alreadyOpening = false) {
     if (!Number.isSafeInteger(point) || point < 0 || point >= 604800) return;
+    const epoch = ++seekEpoch.current;
+    const lesson = item(id);
+    const previousAt = last.current;
+    // Keep just the first departure point. A series of flashcards or search
+    // hits should return to the lecture, not to the preceding search result.
+    if (
+      replay &&
+      lesson?.returnAt == null &&
+      last.current > 0 &&
+      Math.abs(last.current - point) > 1 &&
+      (!lesson.duration || last.current < lesson.duration)
+    )
+      patch(id, { returnAt: last.current });
+    else if (lesson?.returnAt === point) patch(id, { returnAt: null });
     last.current = point;
     time(point);
     persist();
+    // The initial URL already contains the jump. Recreating the webview
+    // before its DOM is ready would briefly show the wrong frame.
+    if (alreadyOpening) return;
     try {
-      const ok = await web.current?.executeJavaScript(
+      const result = await web.current?.executeJavaScript(
         guestCommand(i, "seek", point),
       );
-      if (ok) return;
+      if (result) {
+        // The last poll can lag a recent scrub. Prefer the video clock
+        // sampled in the same guest operation as the actual seek.
+        const before = result.before;
+        if (
+          replay &&
+          lesson?.returnAt == null &&
+          item(id)?.returnAt === previousAt &&
+          !left.current &&
+          epoch === seekEpoch.current &&
+          Number.isSafeInteger(before) &&
+          before > 0 &&
+          before < 604800 &&
+          before !== previousAt &&
+          Math.abs(before - point) > 1 &&
+          (!lesson.duration || before < lesson.duration)
+        )
+          patch(id, { returnAt: before });
+        return;
+      }
     } catch {}
-    refresh(point);
+    if (!left.current && epoch === seekEpoch.current) refresh(point);
   }
+  const saving = useRef(false);
   async function mark(e) {
     e.preventDefault();
-    let sec =
-      override === null
-        ? ((await capture()) ?? last.current)
-        : readTime(override);
-    if (left.current) return;
-    if (sec === null || (i.duration && sec > i.duration))
-      return toast("请输入课内的有效时间，例如 02:15");
-    const video = item(id),
-      n = noteOf(video) || newNote(video);
-    const text = body.trim() || "课堂重点 " + (video.markers.length + 1);
-    const marker = { id: uid(), body: text, at: sec };
-    const markers = [...video.markers, marker].sort((a, b) => a.at - b.at);
-    const updated = Date.now();
-    update({
-      items: S.items.map((f) =>
-        f.id === id
-          ? { ...f, markers, draft: null, position: last.current, updated }
-          : f.id === n.id
-            ? {
-                ...f,
-                text:
-                  f.text.trimEnd() +
-                  "\n\n- [" +
-                  clock(sec) +
-                  "] " +
-                  text +
-                  "\n",
-                updated,
-              }
-            : f,
-      ),
-    });
-    if (finishQuick()) {
-      toast(clock(sec) + " 已记入随堂笔记");
-      return;
+    if (saving.current) return;
+    saving.current = true;
+    try {
+      const queued = item(id)?.draft;
+      let sec =
+        override === null
+          ? ((await capture()) ?? last.current)
+          : readTime(override);
+      if (left.current) return;
+      if (sec === null || (i.duration && sec > i.duration))
+        return toast("请输入课内的有效时间，例如 02:15");
+      const video = item(id);
+      if (!video || trashed(video) || video.draft !== queued) return;
+      const n = noteOf(video) || newNote(video);
+      const text = body.trim() || "课堂重点 " + (video.markers.length + 1);
+      const exercise = resolveExercise(video, queued?.exercise)
+        ? queued.exercise
+        : undefined;
+      const marker = {
+        id: uid(),
+        body: text,
+        at: sec,
+        ...(exercise ? { exercise } : {}),
+      };
+      const markers = [...video.markers, marker].sort((a, b) => a.at - b.at);
+      const updated = Date.now();
+      update({
+        items: S.items.map((f) =>
+          f.id === id
+            ? { ...f, markers, draft: null, position: last.current, updated }
+            : f.id === n.id
+              ? {
+                  ...f,
+                  text:
+                    f.text.trimEnd() +
+                    "\n\n- [" +
+                    clock(sec) +
+                    "] " +
+                    text +
+                    "\n",
+                  updated,
+                }
+              : f,
+        ),
+      });
+      if (finishQuick()) {
+        toast(
+          clock(sec) + (exercise ? " 已记入笔记并关联代码" : " 已记入随堂笔记"),
+        );
+        return;
+      }
+      select("marks");
+      if (active() === "lecture") field.current?.focus();
+      requestAnimationFrame(() =>
+        document
+          .getElementById("moment-" + marker.id)
+          ?.scrollIntoView({ block: "nearest", container: "nearest" }),
+      );
+    } finally {
+      saving.current = false;
     }
-    select("marks");
-    if (active() === "lecture") field.current?.focus();
-    requestAnimationFrame(() =>
-      document
-        .getElementById("moment-" + marker.id)
-        ?.scrollIntoView({ block: "nearest", container: "nearest" }),
-    );
   }
   const addReview = (m) => markerCard(i, m, () => !left.current);
   async function removeMark(m) {
@@ -1104,6 +1334,15 @@ function Player({ w, i, wide, expand }) {
   }
   const canChangePart = !i.videoKey.startsWith("ep");
   const shelf = !different && !other && captureSpace(w, i);
+  const popup = quick && wide && !shelf && mode === "marks";
+  const sideOpen = !shelf && !popup;
+  const anchor =
+    Number.isSafeInteger(i.returnAt) &&
+    i.returnAt >= 0 &&
+    i.returnAt < 604800 &&
+    (!i.duration || i.returnAt <= i.duration)
+      ? clock(i.returnAt)
+      : null;
   const pairAuto = S.cfg.classLayout?.pairAuto !== false;
   const alert = state === "offline" || state === "limited";
   const message = {
@@ -1147,6 +1386,24 @@ function Player({ w, i, wide, expand }) {
             {i.name}
           </strong>
         </button>
+        {anchor && !other && (
+          <div className="lecResumePoint">
+            <button
+              title={"回到刚才 · " + anchor}
+              onClick={() => resumeLessonPoint(i)}
+            >
+              <Undo2 />
+              <span>回到</span>
+              <time>{anchor}</time>
+            </button>
+            <button
+              title="从现在的位置继续，清除返回点"
+              onClick={() => patch(id, { returnAt: null })}
+            >
+              <X />
+            </button>
+          </div>
+        )}
         {dir ? (
           <div className="lecNav">
             <button
@@ -1186,6 +1443,16 @@ function Player({ w, i, wide, expand }) {
           )
         )}
         <div className="flex" />
+        {!!body.trim() && wide && !shelf && !quick && !other && (
+          <button
+            title="接着写未完成的速记"
+            className="lecDraftButton"
+            onClick={quickCapture}
+          >
+            <BookmarkPlus />
+            <span>速记草稿</span>
+          </button>
+        )}
         <LoginButton onReturn={reconnect} />
         <ClassControl
           enabled={!!w.classPane}
@@ -1267,6 +1534,16 @@ function Player({ w, i, wide, expand }) {
               }}
             >
               <small className={alert ? "lecWarn" : ""}>{message}</small>
+              {anchor && !other && (
+                <>
+                  <button onClick={() => resumeLessonPoint(i)}>
+                    <Undo2 /> 回到刚才 <time>{anchor}</time>
+                  </button>
+                  <button onClick={() => patch(id, { returnAt: null })}>
+                    <X /> 从当前位置继续
+                  </button>
+                </>
+              )}
               <button
                 onClick={async () => {
                   try {
@@ -1328,7 +1605,8 @@ function Player({ w, i, wide, expand }) {
                   aria-keyshortcuts="Control+Shift+B"
                 >
                   <BookmarkPlus />
-                  速记时间点<kbd>Ctrl ⇧ B</kbd>
+                  {body.trim() ? "接着写速记" : "速记时间点"}
+                  <kbd>Ctrl ⇧ B</kbd>
                 </button>
                 <button onClick={() => returnToLesson(i)}>
                   <PanelsTopLeft />
@@ -1455,12 +1733,14 @@ function Player({ w, i, wide, expand }) {
             </div>
           )}
         </div>
-        {(!wide || !!shelf) && (
+        {(!wide || !!shelf || popup) && (
           <aside
-            className={shelf ? "lecShelfCapture" : ""}
+            className={
+              shelf ? "lecShelfCapture" : popup ? "lecQuickCapture" : ""
+            }
             style={shelf ? { height: shelf } : undefined}
           >
-            {!shelf && (
+            {sideOpen && (
               <div className="lecTabs">
                 <div>
                   <button
@@ -1503,7 +1783,7 @@ function Player({ w, i, wide, expand }) {
                 </button>
               </div>
             )}
-            {!shelf && mode === "directory" ? (
+            {sideOpen && mode === "directory" ? (
               <DirectoryPane
                 video={i}
                 dir={dir}
@@ -1513,7 +1793,35 @@ function Player({ w, i, wide, expand }) {
               />
             ) : shelf || mode === "marks" ? (
               <>
-                <form className="lecCapture" onSubmit={mark}>
+                <form
+                  className="lecCapture"
+                  onSubmit={mark}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === "Escape" &&
+                      !e.nativeEvent.isComposing &&
+                      e.target.tagName === "BUTTON" &&
+                      finishQuick()
+                    ) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }
+                  }}
+                >
+                  {popup && (
+                    <div className="lecCaptureCaption">
+                      <BookmarkPlus />
+                      <strong>课堂速记</strong>
+                      <span className="flex" />
+                      <button
+                        type="button"
+                        title="收起速记，保留草稿 (Esc)"
+                        onClick={finishQuick}
+                      >
+                        <X />
+                      </button>
+                    </div>
+                  )}
                   <textarea
                     ref={field}
                     placeholder="记下重点，Ctrl + Enter 保存…"
@@ -1575,6 +1883,24 @@ function Player({ w, i, wide, expand }) {
                         <RefreshCw />
                       </button>
                     )}
+                    {(attached || pairedBook(i)) && (
+                      <button
+                        type="button"
+                        className="lecAttachCode"
+                        aria-pressed={!!attached}
+                        title={
+                          attached
+                            ? "取消关联第 " + attached.number + " 单元"
+                            : "关联当前选中的 Python 代码单元"
+                        }
+                        onClick={toggleExercise}
+                      >
+                        <SquareCode />
+                        <span>
+                          {attached ? "单元 " + attached.number : "关联代码"}
+                        </span>
+                      </button>
+                    )}
                     <div className="flex" />
                     <button
                       className="lecBlue"
@@ -1585,38 +1911,44 @@ function Player({ w, i, wide, expand }) {
                     </button>
                   </div>
                 </form>
-                <div className="lecMarks">
-                  {!i.markers.length && (
-                    <div className="lecEmpty">
-                      <Bookmark size={34} />
-                      <b>标记值得回看的片段</b>
-                      <p>
-                        Ctrl + Shift + B 速记，Ctrl + Enter
-                        保存。点击时间点回看。
-                      </p>
-                    </div>
-                  )}
-                  {i.markers.map((m) => (
-                    <div className="lecMark" id={"moment-" + m.id} key={m.id}>
-                      <button
-                        title={"跳到 " + clock(m.at)}
-                        onClick={() => seek(m.at)}
-                      >
-                        <time>{clock(m.at)}</time>
-                        <span>{m.body}</span>
-                      </button>
-                      <button
-                        title="制作片段复习卡"
-                        onClick={() => addReview(m)}
-                      >
-                        <Layers />
-                      </button>
-                      <button title="移除时间点" onClick={() => removeMark(m)}>
-                        <Trash2 />
-                      </button>
-                    </div>
-                  ))}
-                </div>
+                {!popup && (
+                  <div className="lecMarks">
+                    {!i.markers.length && (
+                      <div className="lecEmpty">
+                        <Bookmark size={34} />
+                        <b>标记值得回看的片段</b>
+                        <p>
+                          Ctrl + Shift + B 速记，Ctrl + Enter
+                          保存。点击时间点回看。
+                        </p>
+                      </div>
+                    )}
+                    {i.markers.map((m) => (
+                      <div className="lecMark" id={"moment-" + m.id} key={m.id}>
+                        <button
+                          title={"跳到 " + clock(m.at)}
+                          onClick={() => seek(m.at, true)}
+                        >
+                          <time>{clock(m.at)}</time>
+                          <span>{m.body}</span>
+                        </button>
+                        <ExerciseLink video={i} marker={m} compact />
+                        <button
+                          title="制作片段复习卡"
+                          onClick={() => addReview(m)}
+                        >
+                          <Layers />
+                        </button>
+                        <button
+                          title="移除时间点"
+                          onClick={() => removeMark(m)}
+                        >
+                          <Trash2 />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </>
             ) : note ? (
               <textarea
@@ -1629,7 +1961,7 @@ function Player({ w, i, wide, expand }) {
             ) : (
               <button onClick={() => newNote(i)}>新建随堂笔记</button>
             )}
-            {!shelf && mode !== "directory" && (
+            {sideOpen && mode !== "directory" && (
               <footer>
                 <Check />
                 保存在本机

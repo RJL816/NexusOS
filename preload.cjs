@@ -5,8 +5,8 @@ contextBridge.exposeInMainWorld("onNexusUpdate", (cb) => {
   return () => ipcRenderer.off("update-state", handle);
 });
 contextBridge.exposeInMainWorld("onModelData", (id, onData) => {
-  const handle = (_, requestId, chunk) => {
-    if (id === requestId) onData(chunk);
+  const handle = (_, requestId, chunk, index) => {
+    if (id === requestId) onData(chunk, index);
   };
   ipcRenderer.on("model-data", handle);
   return () => ipcRenderer.off("model-data", handle);
@@ -16,6 +16,7 @@ for (const [name, channel] of [
   ["onLessonCapture", "lesson-capture"],
   ["onLessonMode", "lesson-mode"],
   ["onScreenCommand", "screen-command"],
+  ["onPythonExit", "python-exit"],
 ]) {
   contextBridge.exposeInMainWorld(name, (show) => {
     const handle = (_, id, mode) => show(id, mode);

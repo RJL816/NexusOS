@@ -247,8 +247,13 @@ function createKernel({ app, dialog, win }) {
     // Reading the runner in Electron keeps this compatible with app.asar.
     const child = spawn(executable, [...launchArgs, "-c", runtime], options);
     session.child = child;
-    const failed = () =>
+    const failed = () => {
+      if (sessions.get(session.id) !== session) return;
+      const idle = !session.pending;
       stop(session, "Python 内核已退出，再次运行将启动新内核。");
+      if (idle && win?.webContents && !win.webContents.isDestroyed())
+        win.webContents.send("python-exit", session.id);
+    };
     child.once("error", failed);
     child.once("exit", failed);
     child.once("close", () => {

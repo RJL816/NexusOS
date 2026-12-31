@@ -1,3 +1,4 @@
+import { openRunSource } from "./sourceLinks";
 import { useState, useEffect, useRef } from "react";
 import {
   ChevronRight,
@@ -15,7 +16,7 @@ import {
   ask,
   item,
   patch,
-  show,
+  openProjectFile,
   toast,
   trashed,
   uid,
@@ -107,7 +108,7 @@ function fork(project, r) {
     position: cells[1].id,
   });
   patch(project.id, { refs: [id, ...(project.refs || [])] });
-  show("notebook", id, { projectId: project.id, quickReview: null });
+  openProjectFile(project.id, id, { quickReview: null });
 }
 
 function Version({ r, project, index, runs, focus }) {
@@ -296,11 +297,7 @@ function Version({ r, project, index, runs, focus }) {
               从快照新建实验本
             </button>
             {book && !trashed(book) && (
-              <button
-                onClick={() =>
-                  show("notebook", book.id, { projectId: project.id })
-                }
-              >
+              <button onClick={() => openRunSource(project, r)}>
                 <ExternalLink size={14} />
                 查看实验本
               </button>

@@ -1,0 +1,130 @@
+.projectBody .study .pref.prCsv {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin: 14px 0;
+  padding: 16px;
+  font-size: 13px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.prCsv
+  :is(
+    .prCsvTop,
+    .prCsvSample,
+    .prCsvContext summary,
+    .prCsvContext > div,
+    .prCsvContext label
+  ),
+.prRunUndo,
+.prRunUndo button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.prCsv :is(.prCsvSample, .prCsvTop, .prCsvContext > div) {
+  flex-wrap: wrap;
+}
+.prCsvTop strong {
+  font-size: 15px;
+}
+.prCsv :is(small, .prCsvSample, summary span) {
+  font-size: 12px;
+  color: var(--muted);
+}
+.prCsvMap {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.prCsvMap label {
+  min-width: 0;
+}
+.prCsv .prCsvContext {
+  padding: 0;
+  background: none;
+  margin: 0;
+}
+.prCsv .prCsvContext summary {
+  padding: 0;
+  cursor: pointer;
+  color: var(--ink);
+  list-style: none;
+}
+.prCsvContext[open] summary svg {
+  transform: rotate(90deg);
+}
+.prCsvContext > div {
+  padding-top: 10px;
+  max-height: 128px;
+  overflow: auto;
+}
+.prCsvContext label {
+  cursor: pointer;
+  padding: 5px 7px;
+  border-radius: 7px;
+  background: var(--bg);
+  max-width: 100%;
+}
+.prCsvContext label input[type="checkbox"] {
+  margin: 0;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  accent-color: var(--blue);
+}
+.prCsv .prCsvSample {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  gap: 8px 14px;
+}
+.prCsvSample .ell {
+  max-width: 100%;
+}
+.prCsvSample strong {
+  color: var(--ink);
+  font-weight: 550;
+}
+.prCsvSample svg {
+  margin: 0 5px 0 0;
+  vertical-align: -2px;
+}
+.prRunUndo {
+  position: sticky;
+  bottom: 9px;
+  z-index: 2;
+  margin: 16px auto 0;
+  width: min(100%, 470px);
+  border: 1px solid var(--line);
+  box-shadow: 0 3px 14px #13263713;
+  border-radius: 13px;
+  padding: 6px 8px 6px 15px;
+  background: var(--sheet);
+  backdrop-filter: saturate(165%) blur(23px);
+  font-size: 13px;
+}
+.prRunUndo button {
+  color: var(--blue);
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+.prRunUndo button:hover {
+  background: var(--hover);
+}
+.prRunUndo button:last-child {
+  color: var(--muted);
+}
+@container (max-width:440px) {
+  .prCsvMap {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .prCsvMap label:last-child {
+    grid-column: span 2;
+  }
+  .prCsvTop small {
+    order: 6;
+    flex-basis: 100%;
+  }
+}

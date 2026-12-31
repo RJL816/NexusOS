@@ -1,3 +1,8 @@
+import { openRunSource } from "./sourceLinks";
+import { writeEvidence } from "./ProjectWriting";
+import { ProjectCsv, RunUndo } from "./ProjectCsv.jsx";
+import { prepareCsv, contextFields, runFromCsv } from "./projectCsv.mjs";
+import { ProjectSync } from "./ProjectSync";
 import { ProjectGraph } from "./ProjectGraph.jsx";
 import { ResearchAssistant, Weekly } from "./ProjectDesk";
 import { Latex } from "./Latex";
@@ -21,10 +26,11 @@ import Papa from "papaparse";
 import {
   S,
   create,
-  openFile,
+  openProjectFile,
   add,
   patch,
   item,
+  trashed,
   uid,
   toast,
   day,
@@ -33,42 +39,7 @@ import {
 } from "./model";
 import { B, Empty, SelectDoc, Actions, toBoard, original } from "./ui";
 import { pick, saveAs } from "./storage";
-const fmt = (x) =>
-  Math.abs(x) > 0 && Math.abs(x) < 0.001
-    ? Number(x.toPrecision(6)).toExponential()
-    : Number(x.toFixed(4)).toString();
-export function summary(runs, base, low) {
-  const groups = Map.groupBy(runs, (r) => r.name);
-  const rows = Array.from(groups, ([name, group]) => {
-    const mean = group.reduce((a, r) => a + r.value, 0) / group.length;
-    const sd =
-      group.length > 1
-        ? Math.sqrt(
-            group.reduce((a, r) => a + (r.value - mean) ** 2, 0) /
-              (group.length - 1),
-          )
-        : null;
-    return {
-      name,
-      n: group.length,
-      mean,
-      sd,
-      stats: fmt(mean) + (sd === null ? "" : " ± " + fmt(sd)),
-    };
-  });
-  const baseline = rows.find((r) => r.name === base) || rows[0];
-  return rows
-    .map((r) => {
-      const d = r.mean - baseline.mean;
-      return {
-        ...r,
-        delta: d,
-        deltaText: r === baseline ? "基线" : (d > 0 ? "+" : "") + fmt(d),
-        better: d * (low ? -1 : 1) > 0,
-      };
-    })
-    .sort((a, b) => (a.mean - b.mean) * (low ? 1 : -1));
-}
+import { summary } from "./runSummary";
 function ProjectHistory({ w }) {
   const tab = sectionOf(w.projectTab);
   const [trail, record] = useState(() => ({ list: [tab], at: 0 }));
@@ -188,12 +159,19 @@ function useDestination(target) {
         }
       }
       el.scrollIntoView({ block: "center", inline: "nearest" });
-      if (el.matches("input,textarea") && target.term) {
-        const start = el.value.toLowerCase().indexOf(target.term);
+      if (
+        el.matches("input,textarea") &&
+        (target.term || Number.isInteger(target.offset))
+      ) {
+        const start =
+          target.offset ?? el.value.toLowerCase().indexOf(target.term);
         if (start >= 0) {
           if (el.matches("textarea")) scrollEditorTo(el, start);
           else el.focus();
-          el.setSelectionRange(start, start + target.term.length);
+          el.setSelectionRange(
+            start,
+            start + (target.length ?? target.term.length),
+          );
         }
       } else {
         el.classList.add("workHit");
@@ -312,6 +290,35 @@ function Study({ i, w }) {
       associated,
     ],
   );
+  // A batch replacement can contain linked notebook snapshots. Retain the
+  // actual previous records, not a lossy reconstruction of the CSV.
+  const [changes, remember] = useState([]);
+  const last = changes.at(-1);
+  const canUndo =
+    last &&
+    last.after.runs === runs &&
+    last.after.metric === i.metric &&
+    last.after.base === i.base;
+  function recordChange(fields, label) {
+    const before = { runs, metric: i.metric, base: i.base };
+    const after = { ...before, ...fields };
+    remember([...(canUndo ? changes : []), { before, after, label }].slice(-8));
+    change(fields);
+  }
+  function undo() {
+    const live = item(i.id);
+    if (
+      !canUndo ||
+      !live ||
+      trashed(live) ||
+      live.runs !== runs ||
+      live.metric !== i.metric ||
+      live.base !== i.base
+    )
+      return toast("实验记录已变化，已保留当前内容");
+    remember(changes.slice(0, -1));
+    change(last.before);
+  }
   async function loadCSV([file]) {
     const csv = Papa.parse(await file.text(), {
       header: true,
@@ -319,18 +326,31 @@ function Study({ i, w }) {
       transformHeader: (s) => s.trim(),
     });
     const fields = csv.meta.fields;
-    if (fields.length < 2 || !csv.data.length || csv.errors.length)
+    if (
+      !fields ||
+      fields.length < 2 ||
+      fields.some((name) => !name) ||
+      !csv.data.length ||
+      csv.errors.length
+    )
       return toast("需要带表头、至少两列且行宽一致的 CSV");
-    importing({ fields, data: csv.data, k: fields[0], m: fields[1] });
+    importing(prepareCsv(fields, csv.data, metric));
   }
   async function applyCSV() {
     const { k, m, data } = batch;
-    const next = data.map((r) => ({
-      name: r[k].trim(),
-      value: r[m].trim() === "" ? NaN : Number(r[m]),
-      date: day(),
+    const today = day();
+    const context = contextFields(batch).filter((f) =>
+      batch.context.includes(f),
+    );
+    const next = data.map((row) => ({
+      ...runFromCsv(row, batch, today, context),
       id: uid(),
     }));
+    const invalidDate = next.findIndex((r) => !r.date);
+    if (invalidDate >= 0)
+      return toast(
+        "第 " + (invalidDate + 1) + " 条日期无效，请检查日期列或选「使用今天」",
+      );
     const bad = next.findIndex((r) => !r.name || !Number.isFinite(r.value));
     if (k === m || bad >= 0)
       return toast(
@@ -349,10 +369,21 @@ function Study({ i, w }) {
     )
       return;
     const all = metric === m ? [...runs, ...next] : next;
-    change({ runs: all, metric: m, base: metric === m ? base : next[0].name });
+    const live = item(i.id);
+    if (
+      !live ||
+      trashed(live) ||
+      live.runs !== i.runs ||
+      live.metric !== i.metric ||
+      live.base !== i.base
+    )
+      return toast("实验数据已变化，请重新核对");
+    recordChange(
+      { runs: all, metric: m, base: metric === m ? base : next[0].name },
+      "已导入 " + next.length + " 条实验记录",
+    );
     importing(null);
     set(0);
-    toast("已导入 " + next.length + " 条实验记录");
   }
   return (
     <div className="flex split projectSpace">
@@ -364,6 +395,8 @@ function Study({ i, w }) {
       >
         {tab === 10 ? (
           <ProjectGraph
+            onCite={(row) => writeEvidence(i, rows, row)}
+            inspect={destination?.inspect}
             anchor={w.graphAnchor?.project === i.id ? w.graphAnchor.id : null}
             key={i.id}
             project={i}
@@ -414,6 +447,7 @@ function Study({ i, w }) {
                   <small className="ell">{i.name}</small>
                   <h2>{tabs[tab][1]}</h2>
                 </div>
+                {tab === 0 && <ProjectSync project={i} rows={rows} />}
                 {tab < 2 && (
                   <B n="Upload" fn={() => pick(loadCSV, ".csv", false)}>
                     导入 CSV
@@ -431,7 +465,7 @@ function Study({ i, w }) {
                       researchId: i.id,
                     });
                     change({ refs: [id, ...refs] });
-                    openFile(id);
+                    openProjectFile(i.id, id);
                   }}
                 >
                   生成实验报告
@@ -473,40 +507,22 @@ function Study({ i, w }) {
                   </label>
                 </div>
               )}
-              {batch && (
-                <div className="pref">
-                  <p>
-                    共 {batch.data.length}{" "}
-                    条，相同指标追加，不同指标需确认后替换。
-                  </p>
-                  <div className="line">
-                    {["k", "m"].map((f, k) => (
-                      <label key={f}>
-                        {k ? "指标" : "方法"}{" "}
-                        <select
-                          value={batch[f]}
-                          onChange={(e) =>
-                            importing({ ...batch, [f]: e.target.value })
-                          }
-                        >
-                          {batch.fields.map((name) => (
-                            <option key={name}>{name}</option>
-                          ))}
-                        </select>
-                      </label>
-                    ))}
-                    <B c="primary" fn={applyCSV}>
-                      导入
-                    </B>
-                    <B fn={() => importing(null)}>取消</B>
-                  </div>
-                </div>
+              {batch && tab < 2 && (
+                <ProjectCsv
+                  batch={batch}
+                  set={importing}
+                  apply={applyCSV}
+                  replace={runs.length > 0 && metric !== batch.m}
+                />
               )}
               {tab === 0 && rows.length > 0 && (
                 <ProjectPlot i={i} rows={rows} base={base} />
               )}
               {tab === 3 ? (
-                <Evidence project={i} />
+                <Evidence
+                  project={i}
+                  onCite={(row) => writeEvidence(i, rows, row)}
+                />
               ) : tab !== 2 ? (
                 <>
                   <form
@@ -570,7 +586,7 @@ function Study({ i, w }) {
                         </thead>
                         <tbody>
                           {rows.map((r) => (
-                            <tr key={r.name}>
+                            <tr key={r.name} data-spot={"m:" + r.name}>
                               <td>
                                 <b>{r.name}</b>
                               </td>
@@ -624,7 +640,7 @@ function Study({ i, w }) {
                                 {r.book && (
                                   <button
                                     className="runLink"
-                                    onClick={() => openFile(r.book)}
+                                    onClick={() => openRunSource(i, r)}
                                   >
                                     查看实验本 ↗
                                   </button>
@@ -649,9 +665,14 @@ function Study({ i, w }) {
                                   n="X"
                                   t="删除记录"
                                   fn={() =>
-                                    change({
-                                      runs: runs.filter((a) => a !== r),
-                                    })
+                                    recordChange(
+                                      { runs: runs.filter((a) => a !== r) },
+                                      "已删除「" +
+                                        r.name +
+                                        " · " +
+                                        r.value +
+                                        "」",
+                                    )
                                   }
                                 />
                               </td>
@@ -711,7 +732,14 @@ function Study({ i, w }) {
                         conclusion.split("\n").at(-1) || "复核 " + i.name,
                       );
                       if (t) {
-                        task(t);
+                        task(t, day(), {
+                          file: i.id,
+                          tab: "notes",
+                          field: "conclusion",
+                          line: conclusion.split("\n").length,
+                          offset: conclusion.lastIndexOf("\n") + 1,
+                          end: conclusion.length,
+                        });
                         toast("已添加到今日待办");
                       }
                     }}
@@ -719,6 +747,13 @@ function Study({ i, w }) {
                     加入待办
                   </B>
                 </>
+              )}
+              {tab < 2 && canUndo && !batch && (
+                <RunUndo
+                  label={last.label}
+                  undo={undo}
+                  clear={() => remember([])}
+                />
               )}
             </div>
           </div>

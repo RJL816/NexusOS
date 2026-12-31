@@ -68,10 +68,14 @@
   font-size: 12px;
   margin: 6px 0 0;
 }
-.chat .bar .chatModel {
+.win[data-app="ai"] .content .chat > .bar {
+  flex-wrap: nowrap;
+}
+.win .chat .bar .chatModel {
   min-width: 0;
   max-width: 55%;
-  flex-shrink: 1;
+  flex: 0 1 auto;
+  overflow: hidden;
 }
 .chatStream {
   padding: 4px;
@@ -118,6 +122,130 @@
 .stopChat svg {
   width: 12px;
   fill: currentColor;
+}
+.win .chat .bar .draftToggle {
+  gap: 5px;
+  min-width: 31px;
+  flex-shrink: 0;
+}
+.win .chat .bar .draftToggle small {
+  color: color-mix(in srgb, var(--ink) 25%, var(--blue));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.win .chat .bar > .btn[aria-expanded="true"] {
+  background: var(--tint);
+  color: var(--blue);
+}
+.win .chat .chatDrafts {
+  min-height: 0;
+  flex: 1;
+  gap: 12px;
+  padding: 8px 16px 15px;
+}
+.chatDrafts h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 660;
+  letter-spacing: 0.01em;
+}
+.chatDrafts > .line {
+  gap: 3px;
+}
+.win .chat .chatDrafts .draftClear {
+  color: var(--blue);
+  font-size: 12px;
+}
+.chatDrafts .scroll {
+  scrollbar-gutter: stable;
+}
+.draftRow {
+  border-radius: 12px;
+  gap: 5px;
+  padding-inline: 3px 8px;
+}
+.draftRow + .draftRow {
+  margin-top: 3px;
+}
+.draftRow[data-selected] {
+  background: var(--tint);
+}
+.draftRow:not([data-selected]):hover {
+  background: var(--hover);
+}
+.draftRow .draftPick {
+  display: block;
+  text-align: left;
+  min-width: 0;
+  padding: 10px 8px;
+  border-radius: inherit;
+  line-height: 1.45;
+}
+.draftPick span {
+  white-space: normal;
+  font-size: 13px;
+  font-weight: 540;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.draftPick small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.draftPick small b {
+  font-weight: 550;
+  color: var(--blue);
+}
+.win .draftRow .btn {
+  color: var(--muted);
+  background: transparent;
+  box-shadow: none;
+}
+.win .draftRow .btn:hover {
+  color: #e23d36;
+  background: #ed4e4614;
+}
+.draftEmpty {
+  display: grid;
+  justify-items: center;
+  margin: 24% auto 0;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.draftPrivacy,
+.chatDraftNotice {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.chatDraftNotice {
+  padding: 2px 4px;
+  margin-bottom: 4px;
+}
+.win .chatDraftNotice .btn {
+  height: 22px;
+  min-width: 22px;
+  background: transparent;
+  box-shadow: none;
+}
+@container (width < 390px) {
+  .win .chat .bar .draftToggle > span {
+    display: none;
+  }
+  .win .chat .bar .draftToggle {
+    padding-inline: 7px;
+    gap: 3px;
+  }
 }
 .chatHistory {
   padding: 8px 15px 16px;

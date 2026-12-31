@@ -1,3 +1,15 @@
+import { startShare } from "./ShareSheet";
+import {
+  useBookRuntime,
+  keepSession,
+  releaseSession,
+  usePythonSessions,
+  notifySessions,
+  releaseAll,
+  sessionFor,
+  maxSessions,
+} from "./pythonSessions";
+import { PythonStatus } from "./PythonPanel";
 import { RecordMetric } from "./RecordMetric";
 import React, { useState, useEffect, useRef, memo, useCallback } from "react";
 import {
@@ -8,6 +20,7 @@ import {
   ChevronLeft,
   ChevronDown,
   ChevronRight,
+  Link2,
   FilePen,
   Download,
   Plus,
@@ -33,7 +46,9 @@ import { pairLesson } from "./lecture";
 import { labRecord, lessonPartner } from "./noteTools";
 import {
   S,
+  ui,
   active,
+  currentProject,
   patch,
   patchCell,
   item,
@@ -248,6 +263,7 @@ const Cell = memo(function Cell({
       <article
         ref={ref}
         aria-hidden="true"
+        data-cell-id={c.id}
         className={"nbCell pending" + (code ? " python" : " proseCell")}
         style={{ height: height.current }}
         onPointerDown={() => act().select(c.id)}
@@ -257,6 +273,7 @@ const Cell = memo(function Cell({
   return (
     <article
       ref={ref}
+      data-cell-id={c.id}
       className={
         "nbCell" +
         (active ? " current" : "") +
@@ -361,6 +378,10 @@ const Cell = memo(function Cell({
 
 export function Notebook({ book }) {
   const id = book.id;
+  const runtime = useBookRuntime(id);
+  const sessions = usePythonSessions();
+  const running = runtime.running,
+    session = runtime.loaded;
   const [arrangeOpen, setArrange] = useState(false);
   const arrangeButton = useRef(null),
     arrangePanel = useRef(null);
@@ -403,15 +424,11 @@ export function Notebook({ book }) {
   );
   const [focus, focusOn] = useState({}),
     [writing, write] = useState(""),
-    [running, spin] = useState(""),
     [python, info] = useState(null),
     [completed, setCompleted] = useState(0),
-    [removed, undo] = useState([]),
-    [session, setSession] = useState(false);
-  const busy = useRef(false),
-    trace = useRef(null),
-    alive = useRef(true),
-    trusted = useRef(false),
+    [removed, undo] = useState([]);
+  const { busy, trace, trusted } = runtime;
+  const alive = useRef(true),
     controls = useRef({}),
     scroll = useRef();
   const watch = useCellObserver(scroll);
@@ -421,11 +438,8 @@ export function Notebook({ book }) {
       cells.findIndex((c) => c.id === sel),
     ),
     current = cells[ix];
-  const project = item(S.wins.find((w) => w.id === "notebook")?.projectId);
-  const projectLink =
-    project?.type === "research" && project.refs?.includes(id)
-      ? project
-      : item(book.researchId);
+  const context = S.wins.find((w) => w.id === "notebook")?.projectId;
+  const projectLink = currentProject(id, context);
   const source = item(book.sourceId);
   useEffect(() => {
     if (!completed) return;
@@ -448,7 +462,7 @@ export function Notebook({ book }) {
         ?.scrollIntoView({ block: "center" });
     return () => {
       alive.current = false;
-      if (window.desktop) call("close").catch(() => {});
+      // A switch unmounts the editor, not its independent Python process.
     };
   }, [id]);
   function target(c, edit = false, jump) {
@@ -516,6 +530,11 @@ export function Notebook({ book }) {
   }
   async function run(key, mode) {
     if (busy.current) return;
+    const token = runtime.generation;
+    const valid = () =>
+      token === runtime.generation &&
+      item(id)?.type === "notebook" &&
+      !trashed(item(id));
     const isAll = mode === "all",
       jobs = isAll
         ? item(id).cells.filter(
@@ -526,8 +545,11 @@ export function Notebook({ book }) {
     // Running a slow cell must not move the caret out of a paired note,
     // a different cell or the find field while the student is typing.
     const canFollow = () =>
+      alive.current &&
       active() === "notebook" &&
-      !S.wins.find((w) => w.id === "notebook")?.quickReview &&
+      S.wins.some(
+        (w) => w.id === "notebook" && w.file === id && !w.quickReview,
+      ) &&
       !S.dialog &&
       !S.overlay &&
       !document.activeElement?.closest(".nbFinder") &&
@@ -542,6 +564,10 @@ export function Notebook({ book }) {
         if (!alive.current || S.dialog) return;
         if (!environment?.available)
           return toast(environment?.error || "请在桌面版运行 Python");
+        if (!sessionFor(id) && sessions.length >= maxSessions) {
+          ui({ overlay: "kernels" });
+          return toast("已有 " + maxSessions + " 个内核，请先结束一个再运行");
+        }
         if (!trusted.current) {
           if (
             !(await ask(
@@ -554,24 +580,27 @@ export function Notebook({ book }) {
           if (!alive.current) return;
           trusted.current = true;
         }
+        if (!valid() || !keepSession(runtime, projectLink?.id)) return;
       }
       write("");
       for (const c of jobs) {
-        if (!alive.current) return;
+        if (!valid()) return;
         if (c.cell_type !== "code" || !c.source.trim()) continue;
         if (item(id).cells.find((t) => t.id === c.id)?.source !== c.source) {
           toast("单元内容已改变，已暂停运行");
           return;
         }
-        spin(c.id);
+        runtime.running = c.id;
+        notifySessions();
         const result = await call("run", {
           code: c.source,
           track: projectLink?.type === "research",
         });
-        if (!alive.current) return;
+        if (!valid()) return;
         track(trace, c.source, result);
         const live = item(id).cells.find((t) => t.id === c.id);
-        setSession(true);
+        runtime.loaded = true;
+        if (!live || live.cell_type !== "code") return;
         edit(c.id, {
           outputs: result.outputs,
           elapsedMs: result.elapsedMs,
@@ -591,8 +620,10 @@ export function Notebook({ book }) {
         }
       }
       if (isAll) {
-        setCompleted(jobs.length);
-        patch(id, { position: controls.current.selected });
+        if (alive.current) {
+          setCompleted(jobs.length);
+          patch(id, { position: controls.current.selected });
+        }
       } else if ((mode === "next" || mode === "insert") && canFollow()) {
         const arr = item(id).cells,
           next = arr[arr.findIndex((c) => c.id === key) + 1];
@@ -600,13 +631,19 @@ export function Notebook({ book }) {
         else target(next);
       }
     } catch (e) {
-      if (alive.current) {
-        setSession(false);
-        toast(errorText(e));
+      if (valid()) {
+        releaseSession(id, { forget: false });
+        toast((alive.current ? "" : book.name + " · ") + errorText(e));
       }
     } finally {
-      busy.current = false;
-      if (alive.current) spin("");
+      if (valid()) {
+        busy.current = false;
+        if (runtime.running) {
+          runtime.running = "";
+          notifySessions();
+          if (!alive.current && isAll) toast(book.name + " · 已结束运行");
+        }
+      }
     }
   }
   controls.current = {
@@ -624,18 +661,18 @@ export function Notebook({ book }) {
   async function choose() {
     if (!window.desktop) return toast("请在桌面版选择本机解释器");
     if (
-      session &&
+      sessions.length > 0 &&
       !(await ask(
         "切换 Python 环境？",
         null,
-        "选择新解释器将清空内存中的变量。已保存的代码和输出不受影响。",
+        "切换解释器会结束所有打开的 Python 内核，正在执行的代码会停止。已保存的代码和输出保留。",
       ))
     )
       return;
     try {
       const next = await call("choose");
       info(next);
-      if (next.path !== python?.path) setSession(false);
+      if (next.path !== python?.path) releaseAll();
     } catch (e) {
       toast(errorText(e));
     }
@@ -650,7 +687,7 @@ export function Notebook({ book }) {
       ))
     ) {
       await call("reset");
-      setSession(false);
+      releaseSession(id, { notify: false, forget: false });
       toast("已清空变量，运行时会启动新内核");
     }
   }
@@ -771,6 +808,7 @@ export function Notebook({ book }) {
               output={outputText(current.outputs || [])}
             />
             <button
+              className="metricProject"
               title="返回实验对比"
               onClick={() =>
                 show("research", projectLink.id, { projectTab: "results" })
@@ -1001,12 +1039,23 @@ export function Notebook({ book }) {
         </div>
       </div>
       <footer>
+        <PythonStatus compact />
         <span role="status">
           {running ? "正在执行…" : session ? "内核空闲" : "变量未载入"}　·　
           {ix + 1} / {cells.length} 单元
           {!!completed && session && "　·　已运行 " + completed + " 个单元"}
         </span>
         <div className="flex" />
+        <button
+          className="linkBook line"
+          title={
+            projectLink ? "切换课题 · " + projectLink.name : "关联科研项目"
+          }
+          onClick={() => startShare("research")}
+        >
+          <Link2 size={13} />
+          <span className="ell">{projectLink?.name || "关联课题"}</span>
+        </button>
         <span>
           Shift + Enter 运行并前进　　Ctrl + Enter 仅运行　　Alt + Enter
           运行并插入

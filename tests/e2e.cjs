@@ -108,6 +108,7 @@ server.listen(0, "127.0.0.1", () =>
         await within("tasks", "添加");
         await appwin("tasks").getByText("task QA").waitFor();
         await dock("科研项目");
+        await appwin("research").locator(".study table").first().waitFor();
         assert.match(await appwin("research").innerText(), /79.5 ± 0.2828/);
         await action("research", "新建研究课题");
         await file(

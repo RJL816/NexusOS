@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { FlaskConical, X } from "lucide-react";
-import { patch, item, day, uid, show, toast, trashed } from "./model";
+import { patch, item, day, uid, show, toast, isProjectFile } from "./model";
 import { numbers, capture } from "./runSnapshot";
 export function RecordMetric({ project, book, current, output, trace }) {
   const [draft, set] = useState(null);
@@ -22,8 +22,7 @@ export function RecordMetric({ project, book, current, output, trace }) {
     e.preventDefault();
     const p = item(project.id);
     if (
-      !p ||
-      trashed(p) ||
+      !isProjectFile(p, book.id) ||
       draft.id !== current.id ||
       current.stale ||
       draft.source !== current.source ||
@@ -66,6 +65,8 @@ export function RecordMetric({ project, book, current, output, trace }) {
   return (
     <>
       <button
+        className="metricButton"
+        aria-label="记入项目"
         title="将当前单元的结果记入项目"
         disabled={
           current.stale ||
@@ -75,7 +76,7 @@ export function RecordMetric({ project, book, current, output, trace }) {
         onClick={start}
       >
         <FlaskConical size={15} />
-        记入项目
+        <span>记入项目</span>
       </button>
       {draft && (
         <form

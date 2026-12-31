@@ -78,7 +78,7 @@ export function visit(w, prior, find) {
     kind = f.type;
   const tab = kind === "research" ? sectionOf(w.projectTab) : undefined;
   const old = prior.find((r) => r.id === id);
-  const context = find(w.projectId || f.researchId);
+  const context = find(w.projectId);
   const project =
     kind === "notebook" &&
     context?.type === "research" &&

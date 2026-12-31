@@ -94,8 +94,38 @@
   overflow-wrap: anywhere;
 }
 .pwStatus {
+  flex-wrap: wrap;
+  min-height: 30px;
   font-size: 12px;
   color: var(--muted);
+}
+.projectWriting .pwSendSelection {
+  font-size: 12px;
+  color: var(--blue);
+  background: var(--tint);
+  font-weight: 550;
+}
+.projectWriting .pwSendSelection:disabled {
+  color: var(--muted);
+  background: var(--soft);
+  opacity: 0.8;
+}
+.projectWriting .pwSendSelection:not(:disabled):hover {
+  background: var(--blue);
+  color: white;
+}
+.pwEditor button.prSync {
+  align-self: flex-start;
+}
+.projectWriting .pwEditor small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+@container (max-width:570px) {
+  .pwStatus > span:first-child:not(.flex) {
+    display: none;
+  }
 }
 .pwPages {
   min-width: 0;

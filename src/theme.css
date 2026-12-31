@@ -105,7 +105,7 @@ main,
 }
 .wall,
 .wallpic {
-  background: #103673 url("/lake.png") center/cover;
+  background: #343536 url("/lake.png") center/cover;
 }
 .wall1 {
   filter: hue-rotate(49deg) saturate(0.72) brightness(0.84);
@@ -643,7 +643,9 @@ kbd {
   color: #fff;
   background: #141b2ddd;
   backdrop-filter: blur(16px);
-  box-shadow: 0 4px 14px #0013,inset 0 0 0 1px #ffffff24;
+  box-shadow:
+    0 4px 14px #0013,
+    inset 0 0 0 1px #ffffff24;
   border-radius: 18px;
   z-index: 80;
   max-width: 80vw;

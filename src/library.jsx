@@ -1,3 +1,6 @@
+import { popup } from "./main";
+import { NoteSources, DatePicker } from "./ShareSheet";
+import { sourceInfo, openSource, taskLocation } from "./sourceLinks";
 import {
   lazy,
   Suspense,
@@ -30,6 +33,10 @@ import DOMPurify from "dompurify";
 import { marked } from "marked";
 import {
   S,
+  taskVisible,
+  overdue,
+  reschedule,
+  revealStep,
   clearWorkHistory,
   linkedStep,
   planStep,
@@ -452,6 +459,19 @@ export function Files({ w }) {
                   className="line flex"
                   title={fullPath(i.id)}
                   data-file={i.id}
+                  draggable={!bin}
+                  onDragStart={(e) => {
+                    if (bin) return e.preventDefault();
+                    e.dataTransfer.setData("application/x-nexus", i.id);
+                    e.dataTransfer.effectAllowed = "all";
+                  }}
+                  onContextMenu={(e) => {
+                    if (bin) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.currentTarget.focus();
+                    popup("file", e, false, i.id);
+                  }}
                   onClick={() => openFile(i.id)}
                 >
                   <FIcon i={i} size={grid ? 56 : 31} />
@@ -708,6 +728,29 @@ export function Notes({ i, w }) {
   useEffect(() => {
     select("");
   }, [view, i?.id]);
+  useEffect(() => {
+    const dest = w.locateNote;
+    if (!dest) return;
+    if (dest.file !== i?.id) {
+      windowPatch("notes", { locateNote: null });
+      return;
+    }
+    if (view === 1) {
+      change(0);
+      return;
+    }
+    const editor = ref.current;
+    if (!editor) return;
+    windowPatch("notes", { locateNote: null });
+    const at = Math.min(editor.value.length, dest.offset),
+      end = Math.max(at, Math.min(editor.value.length, dest.end));
+    find(null);
+    editor.focus({ preventScroll: true });
+    scrollEditorTo(editor, at);
+    editor.setSelectionRange(at, end);
+    editor.scrollTop -= editor.clientHeight * 0.32;
+    select(editor.value.slice(at, end));
+  }, [w.locateNote, view, i?.id]);
   useEffect(() => {
     const quote = w.reviewQuote;
     if (!quote) return;
@@ -1168,6 +1211,7 @@ export function Notes({ i, w }) {
                 <Pin size={16} fill={i.pinned ? "currentColor" : "none"} />
               </B>
             </div>
+            <NoteSources key={i.id} doc={i} />
             {(parent || tags.length > 0) && (
               <div className="line noteTags">
                 {parent && (
@@ -1471,6 +1515,64 @@ export function Notes({ i, w }) {
     </div>
   );
 }
+function TaskSource({ loc }) {
+  const source = sourceInfo(loc);
+  return source ? (
+    <button
+      className="sourceTask"
+      title={"打开来源 · " + source.title}
+      onClick={() => openSource(loc)}
+    >
+      <I n="ArrowUpRight" size={14} />
+      <span className="ell">{source.title + " · " + source.detail}</span>
+    </button>
+  ) : (
+    <small>来源已移除</small>
+  );
+}
+function ChangeDate({ task, onSave, onClose }) {
+  const ref = useRef(null),
+    [next, pick] = useState(task.date);
+  useEffect(() => {
+    const sheet = ref.current;
+    sheet.showModal();
+    return () => sheet.close();
+  }, []);
+  return (
+    <dialog
+      className="dateSheet surface"
+      ref={ref}
+      aria-label="更改待办日期"
+      onCancel={onClose}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose();
+      }}
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (next && next !== task.date) onSave(next);
+        }}
+      >
+        <h3>更改日期</h3>
+        <p>{task.name}</p>
+        <DatePicker value={next} onDate={pick} />
+        <div className="line dateActions">
+          <button type="button" className="btn" onClick={onClose}>
+            取消
+          </button>
+          <button
+            type="submit"
+            className="btn primary"
+            disabled={!next || next === task.date}
+          >
+            保存
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
 export function Tasks({ w }) {
   const d = w.date || day(),
     dt = new Date(d + "T12:00"),
@@ -1480,6 +1582,8 @@ export function Tasks({ w }) {
       dt.getMonth() -
       now.getMonth(),
     [value, edit] = useState(""),
+    [moving, move] = useState(null),
+    late = overdue(),
     [undo, remember] = useState(null);
   const select = (date) => windowPatch(w.id, { date });
   function month(delta) {
@@ -1492,14 +1596,24 @@ export function Tasks({ w }) {
     start.setDate(Math.min(dt.getDate(), end));
     select(day(start));
   }
-  const todos = S.tasks.filter((t) => t.date === d);
+  const todos = S.tasks.filter((t) => t.date === d && taskVisible(t));
   const done = todos.filter((t) => t.done).length;
   function del(t) {
     remember({ task: t, index: S.tasks.indexOf(t) });
     update({ tasks: S.tasks.filter((other) => other.id !== t.id) });
   }
+  function moveTo(next) {
+    if (reschedule(moving, next)) {
+      remember({ task: moving, movedTo: next });
+      select(next);
+    }
+    move(null);
+  }
   function rollback() {
-    if (unscheduleUndo(undo.task, undo.index)) select(undo.task.date);
+    const restored = undo.movedTo
+      ? reschedule({ ...undo.task, date: undo.movedTo }, undo.task.date)
+      : unscheduleUndo(undo.task, undo.index);
+    if (restored) select(undo.task.date);
     remember(null);
   }
   async function revise(t) {
@@ -1509,7 +1623,15 @@ export function Tasks({ w }) {
     if (name)
       update({
         tasks: S.tasks.map((task) =>
-          task.id === t.id ? { ...task, name } : task,
+          task.id === t.id
+            ? {
+                ...task,
+                name,
+                ...(task.source?.byTitle
+                  ? { source: { ...task.source, byTitle: false } }
+                  : {}),
+              }
+            : task,
         ),
       });
   }
@@ -1518,7 +1640,11 @@ export function Tasks({ w }) {
       <aside className="side">
         <Month v={d} on={select} offset={offset} setOffset={month} />
         <h5>待办日期</h5>
-        {[...new Set(S.tasks.filter((t) => !t.done).map((t) => t.date))]
+        {[
+          ...new Set(
+            S.tasks.filter((t) => !t.done && taskVisible(t)).map((t) => t.date),
+          ),
+        ]
           .sort()
           .map((dt) => (
             <B
@@ -1534,6 +1660,16 @@ export function Tasks({ w }) {
       <section className="flex pad scroll">
         <div className="line dateHeading">
           <h2 className="flex">{d === day() ? "今天" : date(dt)}</h2>
+          {d === day() && late.length > 0 && (
+            <button
+              className="overdueAction line"
+              onClick={() => select(late[0].date)}
+            >
+              <I n="Clock" size={14} />
+              {late.length} 项逾期
+              <I n="ChevronRight" size={13} />
+            </button>
+          )}
           {d !== day() && <B fn={() => select(day())}>回到今天</B>}
         </div>
         <div className="line dayDetail">
@@ -1576,26 +1712,20 @@ export function Tasks({ w }) {
             >
               {t.done && <I n="Check" size={13} />}
             </button>
-            <span className="flex" onDoubleClick={() => revise(t)}>
-              {t.name}
-            </span>
-            {linkedStep(t) && (
-              <B
-                n="ArrowUpRight"
-                t="查看项目任务"
-                fn={() =>
-                  show("research", t.projectId, {
-                    projectTab: "home",
-                    destination: {
-                      kind: "plan",
-                      key: t.stepId,
-                      tab: "home",
-                      stamp: uid(),
-                    },
-                  })
-                }
-              />
+            {t.source ? (
+              <div className="flex taskBody">
+                <span onDoubleClick={() => revise(t)}>{t.name}</span>
+                <TaskSource loc={taskLocation(t)} />
+              </div>
+            ) : (
+              <span className="flex" onDoubleClick={() => revise(t)}>
+                {t.name}
+              </span>
             )}
+            {linkedStep(t) && (
+              <B n="ArrowUpRight" t="查看项目任务" fn={() => revealStep(t)} />
+            )}
+            <B n="CalendarDays" t="更改日期" fn={() => move(t)} />
             <B n="Pencil" t="编辑任务" fn={() => revise(t)} />
             <B
               n="X"
@@ -1606,9 +1736,21 @@ export function Tasks({ w }) {
         ))}
         {undo && (
           <UndoStrip
-            message={"已删除「" + undo.task.name + "」"}
+            message={
+              undo.movedTo
+                ? "已移至 " + undo.movedTo
+                : "已删除「" + undo.task.name + "」"
+            }
             undo={rollback}
             dismiss={() => remember(null)}
+          />
+        )}
+        {moving && (
+          <ChangeDate
+            key={moving.id}
+            task={moving}
+            onClose={() => move(null)}
+            onSave={moveTo}
           />
         )}
         {!todos.length && (
@@ -1621,7 +1763,24 @@ export function Tasks({ w }) {
     </div>
   );
 }
-export { Research } from "./research";
+// The research workspace includes graph layout, CSV, writing, report and
+// typesetting tools. Defer that tree until the project window is requested.
+const ResearchApp = lazy(() =>
+  import("./research").then((mod) => ({ default: mod.Research })),
+);
+export function Research(props) {
+  return (
+    <Suspense
+      fallback={
+        <div className="empty" role="status">
+          正在打开科研项目…
+        </div>
+      }
+    >
+      <ResearchApp {...props} />
+    </Suspense>
+  );
+}
 import "./study.css";
 export function Preview({ i }) {
   const [url, set] = useState("");

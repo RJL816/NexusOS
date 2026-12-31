@@ -1,8 +1,12 @@
+import { sourceInfo, openSource, taskLocation, filePath } from "./sourceLinks";
 import { Artwork, illustrated } from "./art";
 import * as L from "./icons";
 import {
   apps,
   S,
+  taskVisible,
+  linkedStep,
+  revealStep,
   openFile,
   show,
   create,
@@ -136,11 +140,13 @@ export function Empty({ id, children, action }) {
 export const newDoc = (id) =>
   id === "paper" ? pick((f) => ingest(f, "", true), ".pdf,.pptx") : create(id);
 export function SelectDoc({ w }) {
+  const current = item(w.file);
   return (
     <>
       <select
         className="docPick"
         aria-label="选择文件"
+        title={current ? current.name + " · " + filePath(current) : "选择文件"}
         value={w.file}
         onChange={(e) => openFile(e.target.value)}
       >
@@ -202,6 +208,16 @@ export function Todo({ t, change, del }) {
         {t.done && <I n="Check" size={13} />}
       </button>
       <span className="ell flex">{t.name}</span>
+      {linkedStep(t) && (
+        <B n="ArrowUpRight" t="查看项目任务" fn={() => revealStep(t)} />
+      )}
+      {t.source && sourceInfo(t.source) && (
+        <B
+          n="ArrowUpRight"
+          t="打开待办来源"
+          fn={() => openSource(taskLocation(t))}
+        />
+      )}
       {del && <B n="X" t="删除" fn={del} />}
     </div>
   );
@@ -252,7 +268,11 @@ export function Month({ v, on, offset, setOffset, compact = false }) {
                 className={
                   (v === id ? "chosen " : id === day() ? "today " : "") +
                   (m.getMonth() !== d.getMonth() ? "out " : "") +
-                  (S.tasks.some((t) => !t.done && t.date === id) ? "event" : "")
+                  (S.tasks.some(
+                    (t) => !t.done && t.date === id && taskVisible(t),
+                  )
+                    ? "event"
+                    : "")
                 }
               >
                 {d.getDate()}

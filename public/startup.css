@@ -1,0 +1,171 @@
+/* These rules can paint before the renderer module and IndexedDB are ready. */
+body {
+  margin: 0;
+  background-color: #211f21;
+}
+#startup {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483645;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  color: #fff;
+  font:
+    14px/1.5 "Segoe UI Variable",
+    "Microsoft YaHei UI",
+    sans-serif;
+  background:
+    radial-gradient(ellipse at 71% 5%, #92735d, transparent 68%),
+    linear-gradient(158deg, #262c39, #3f4140 50%, #192527);
+  user-select: none;
+  -webkit-app-region: drag;
+  transition: opacity 220ms ease-out;
+}
+#startup::before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  inset: 33%;
+  background: var(--opening-image, url("./coast.png")) center/cover;
+  filter: blur(8px) saturate(0.94);
+  transform: scale(3.45);
+  opacity: 0.92;
+}
+#startup::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse at 50% 50%, #14151a24, #0c101956);
+}
+#startup[data-fade] {
+  opacity: 0;
+  pointer-events: none;
+  -webkit-app-region: no-drag;
+}
+.startMark {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  width: min(430px, 88vw);
+  animation: wakeMark 0.24s ease-out both;
+}
+.startMark img {
+  display: block;
+  width: clamp(78px, 9.7vh, 108px);
+  aspect-ratio: 1;
+  filter: drop-shadow(0 10px 17px #15172440);
+}
+#startup strong {
+  font-size: clamp(25px, 3.3vh, 34px);
+  letter-spacing: -0.045em;
+  font-weight: 580;
+  text-shadow: 0 2px 13px #0c161e61;
+  line-height: 1.2;
+  margin: 14px 0 0;
+}
+.startHint {
+  font-size: 13px;
+  opacity: 0.93;
+  position: absolute;
+  top: calc(100% + 26px);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  animation: wakeMark 0.22s 0.52s ease-out both;
+}
+.startHint::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.7px solid #ffffff54;
+  border-top-color: white;
+  animation: wakeTurn 0.78s linear infinite;
+}
+#startup[data-issue] .startHint {
+  display: none;
+}
+#startup[data-issue] .startMark {
+  width: min(390px, 83vw);
+  border-radius: 24px;
+  box-sizing: border-box;
+  padding: 26px;
+  background: #18191ea8;
+  border: 1px solid #ffffff40;
+  box-shadow:
+    0 20px 60px #100e2440,
+    inset 0 1px #ffffff18;
+}
+#startup[data-issue] img {
+  width: 58px;
+}
+#startup[data-issue] strong {
+  font-size: 20px;
+  letter-spacing: 0;
+}
+#startActions {
+  -webkit-app-region: no-drag;
+}
+#startReason {
+  font-size: 13px;
+  margin: 10px 0 21px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  max-height: 32vh;
+  overflow: auto;
+  user-select: text;
+}
+#startActions button {
+  appearance: none;
+  font: inherit;
+  font-size: 13px;
+  color: white;
+  cursor: pointer;
+  border: 0;
+  margin: 0 4px;
+  padding: 7px 19px;
+  border-radius: 10px;
+  background: #ffffff26;
+  box-shadow:
+    0 1px 3px #0b172633,
+    inset 0 1px #ffffff26;
+}
+#startActions button:last-child {
+  background: #087bfa;
+}
+#startActions button:hover {
+  filter: brightness(1.18);
+}
+#startActions button:focus-visible {
+  outline: 2px solid #c0e1ff;
+  outline-offset: 2px;
+}
+@keyframes wakeMark {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes wakeTurn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #startup {
+    transition: none;
+  }
+  #startup .startMark,
+  #startup .startHint,
+  #startup .startHint::before {
+    animation: none;
+  }
+}

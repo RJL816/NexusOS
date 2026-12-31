@@ -2,6 +2,8 @@ import { ContinueWork } from "./ContinueWork";
 import { useState, useEffect, useRef } from "react";
 import {
   S,
+  taskVisible,
+  overdue,
   ui,
   config,
   task,
@@ -232,7 +234,8 @@ export function FocusPanel() {
 export function Agenda() {
   const [v, set] = useState(""),
     d = day(),
-    tasks = S.tasks.filter((t) => t.date === d);
+    late = overdue(),
+    tasks = S.tasks.filter((t) => t.date === d && taskVisible(t));
   return (
     <div className="agenda surface">
       <div className="line">
@@ -242,6 +245,17 @@ export function Agenda() {
         </B>
       </div>
       <div className="scroll">
+        {late.length > 0 && (
+          <button
+            className="overdueAction line"
+            onClick={() => show("tasks", "", { date: late[0].date })}
+          >
+            <I n="Clock" size={14} />
+            {late.length} 项逾期
+            <div className="flex" />
+            <I n="ChevronRight" size={14} />
+          </button>
+        )}
         {tasks.map((t) => (
           <Todo key={t.id} t={t} change={() => toggle(t.id)} />
         ))}
@@ -590,7 +604,7 @@ export function DesktopFiles({ popup }) {
           onKeyDown={(e) => key(e, i)}
           onDragStart={(e) => {
             e.dataTransfer.setData("application/x-nexus", i.id);
-            e.dataTransfer.effectAllowed = "move";
+            e.dataTransfer.effectAllowed = "all";
           }}
           onDragEnd={() => highlight("")}
           onDragOver={(e) => {

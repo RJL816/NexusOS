@@ -2,7 +2,10 @@ import { useState } from "react";
 import { openProjectPaper } from "./Insight";
 import {
   ArrowUpRight,
-  BookOpen,
+  FilePenLine,
+  Network,
+  Search,
+  Quote,
   FlaskConical,
   FolderArchive,
   NotebookPen,
@@ -14,7 +17,10 @@ import {
   day,
   item,
   list,
-  openFile,
+  currentProject,
+  openProjectFile,
+  S,
+  windowPatch,
   patch,
   show,
   toast,
@@ -28,13 +34,22 @@ import "./researchTools.css";
 
 export function CaptureEvidence({ paper, page, excerpt, close }) {
   const choices = list("research");
-  const [project, select] = useState(choices[0]?.id || "");
+  const [project, select] = useState(() => {
+    const from = S.wins.find((w) => w.file === paper.id)?.projectId;
+    return (
+      currentProject(paper.id, from)?.id ||
+      choices.find((p) => p.id === from)?.id ||
+      choices[0]?.id ||
+      ""
+    );
+  });
   const [quote, edit] = useState(excerpt.slice(0, 6000));
   const [note, setNote] = useState("");
   const [name, rename] = useState("");
   function save(e) {
     e.preventDefault();
     if (!project && !name.trim()) return;
+    const reveal = e.nativeEvent.submitter?.value === "reveal";
     const target = item(project || add("research", name.trim(), paper.parent));
     if (!target || trashed(target) || target.type !== "research")
       return toast("课题已移除，请重新选择");
@@ -48,21 +63,25 @@ export function CaptureEvidence({ paper, page, excerpt, close }) {
       date: day(),
     };
     const rows = target.evidence || [];
-    if (
-      rows.some(
-        (r) =>
-          r.source === row.source &&
-          r.page === page &&
-          r.quote === row.quote &&
-          r.note === row.note,
-      )
-    )
-      return toast("此条证据已在课题中");
-    patch(target.id, {
-      evidence: [row, ...rows],
-      refs: [...new Set([...(target.refs || []), paper.id])],
-    });
+    const exists = rows.find(
+      (r) =>
+        r.source === row.source &&
+        r.page === page &&
+        r.quote === row.quote &&
+        r.note === row.note,
+    );
+    if (!exists) {
+      patch(target.id, {
+        evidence: [row, ...rows],
+        refs: [...new Set([...(target.refs || []), paper.id])],
+      });
+    } else if (!reveal) return toast("此条证据已在课题中");
     close();
+    if (reveal)
+      return show("research", target.id, {
+        projectTab: "evidence",
+        destination: { tab: "evidence", key: (exists || row).id, stamp: uid() },
+      });
     toast("已存到「" + target.name + "」的文献证据");
   }
   return (
@@ -121,9 +140,20 @@ export function CaptureEvidence({ paper, page, excerpt, close }) {
         value={note}
         onChange={(e) => setNote(e.target.value)}
       />
-      <button type="submit" className="btn primary">
-        保存证据
-      </button>
+      <div className="evidenceChoices">
+        <button type="submit" className="btn primary">
+          保存证据
+        </button>
+        <button
+          type="submit"
+          value="reveal"
+          className="btn"
+          title="保存后查看本条证据"
+        >
+          保存并查看
+          <ArrowUpRight size={14} />
+        </button>
+      </div>
     </form>
   );
 }
@@ -132,28 +162,34 @@ export function sourceName(row) {
   const src = item(row.source);
   return src && !trashed(src) ? src.name : row.title;
 }
-export function Evidence({ project }) {
+export function Evidence({ project, onCite }) {
   const [search, set] = useState("");
+  const [active, hold] = useState(null);
   const rows = project.evidence || [];
-  const results = rows.filter((r) =>
-    [sourceName(r), r.quote, r.note]
-      .join(" ")
-      .toLowerCase()
-      .includes(search.trim().toLowerCase()),
+  const results = rows.filter(
+    (r) =>
+      r.id === active ||
+      [sourceName(r), r.quote, r.note]
+        .join(" ")
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()),
   );
   const change = (evidence) => patch(project.id, { evidence });
   return (
     <div className="researchEvidence">
-      <div className="line">
-        <BookOpen size={16} />
-        <strong>文献证据 · {rows.length}</strong>
-        <div className="flex" />
+      <div className="evSearch">
+        <Search size={15} />
         <input
           type="search"
           placeholder="搜索来源、摘录或解读"
+          aria-label="搜索文献证据"
           value={search}
           onChange={(e) => set(e.target.value)}
         />
+        <small>
+          {search ? results.length + " / " : ""}
+          {rows.length} 条
+        </small>
       </div>
       {!rows.length ? (
         <p>
@@ -166,7 +202,13 @@ export function Evidence({ project }) {
         const source = item(r.source),
           gone = !r.paperRef && (source?.type !== "paper" || trashed(source));
         return (
-          <section key={r.id} data-spot={r.id}>
+          <section
+            key={r.id}
+            data-spot={r.id}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) hold(null);
+            }}
+          >
             <div className="line">
               <button
                 disabled={gone}
@@ -175,7 +217,7 @@ export function Evidence({ project }) {
                   if (r.paperRef)
                     return openProjectPaper(project.id, r.paperRef, r.page);
                   patch(source.id, { page: r.page });
-                  openFile(source.id);
+                  openProjectFile(project.id, source.id);
                 }}
               >
                 {sourceName(r)} · 第 {r.page} 页{" "}
@@ -199,11 +241,17 @@ export function Evidence({ project }) {
                 <X size={15} />
               </button>
             </div>
-            {r.quote && <blockquote>{r.quote}</blockquote>}
+            {r.quote && (
+              <blockquote>
+                <Quote size={17} aria-hidden="true" />
+                <span>{r.quote}</span>
+              </blockquote>
+            )}
             <textarea
               aria-label="编辑证据解读"
               placeholder="写下你的判断、适用条件和局限性…"
               value={r.note}
+              onFocus={() => hold(r.id)}
               onChange={(e) =>
                 change(
                   rows.map((v) =>
@@ -212,6 +260,24 @@ export function Evidence({ project }) {
                 )
               }
             />
+            <div className="evActions">
+              <button
+                onClick={() =>
+                  windowPatch("research", {
+                    projectTab: "graph",
+                    graphAnchor: { project: project.id, id: "e:" + r.id },
+                    destination: { tab: "graph", inspect: true, stamp: uid() },
+                  })
+                }
+              >
+                <Network size={15} />
+                在图谱中查看
+              </button>
+              <button onClick={() => onCite(r)}>
+                <FilePenLine size={15} />
+                引用到论文
+              </button>
+            </div>
           </section>
         );
       })}
@@ -270,7 +336,7 @@ export function Reproduce({ project: i, base, low, metric, report }) {
       researchId: i.id,
     });
     patch(i.id, { refs: [id, ...(i.refs || [])] });
-    show("notebook", id, { quickReview: null });
+    openProjectFile(i.id, id);
   }
   async function bundle() {
     set(true);

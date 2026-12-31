@@ -26,7 +26,13 @@ import {
 import { clock } from "./videoLinks";
 import { directoryFor, inDirectory } from "./videoDirectory";
 import { studyCatalog, matchesLesson } from "./studyCatalog";
-import { start as startVideo, pairLesson, returnToLesson } from "./lecture";
+import {
+  start as startVideo,
+  pairLesson,
+  returnToLesson,
+  resumeLessonPoint,
+  seekLessonClip,
+} from "./lecture";
 import { lessonFor } from "./classSession";
 import { lastClass, classLabel } from "./courseMemory";
 import { Icon as AppIcon } from "./ui";
@@ -39,6 +45,7 @@ import {
   studyCourse,
   visitVideo,
   rememberStudy,
+  openLessonReview,
 } from "./learning";
 import StudyReview, { StudyRows } from "./StudyReview";
 import {
@@ -272,7 +279,7 @@ function ClassModes({ video, standalone }) {
       ) : (
         point && (
           <button
-            onClick={() => returnToLesson(video, point.at)}
+            onClick={() => seekLessonClip(video, point.at)}
             title={"回看时间点 · " + point.body}
           >
             <Clock3 />
@@ -294,6 +301,15 @@ function ClassModes({ video, standalone }) {
         <FileCode2 />
         边看边练<kbd>Alt 3</kbd>
       </button>
+      {!!video.markers.length && (
+        <button
+          title="只复习这一集的时间点和卡片"
+          onClick={() => openLessonReview(video, true)}
+        >
+          <Layers />
+          本节回顾
+        </button>
+      )}
       <button
         className="tripleLink"
         title="视频、笔记和代码同时显示 · Alt + 5"
@@ -303,6 +319,37 @@ function ClassModes({ video, standalone }) {
         三窗<span>课堂</span>
         <kbd>Alt 5</kbd>
       </button>
+    </div>
+  );
+}
+function ContinueLesson({ video }) {
+  const draft = video.draft?.text?.trim();
+  const returnAt = video.returnAt;
+  const resume =
+    Number.isSafeInteger(returnAt) &&
+    returnAt >= 0 &&
+    (!video.duration || returnAt <= video.duration);
+  if (!draft && !resume) return null;
+  return (
+    <div className="lessonBreaks">
+      {draft && (
+        <button
+          className="lessonDraft"
+          title={"接着写速记 · " + draft}
+          onClick={() => resumeLessonPoint(video, true)}
+        >
+          <FilePen />
+          <strong>接着写速记</strong>
+          {video.draft.at && <time>{video.draft.at}</time>}
+          <span className="ell">{draft}</span>
+          <ChevronRight />
+        </button>
+      )}
+      {resume && (
+        <button className="lessonBack" onClick={() => resumeLessonPoint(video)}>
+          <Undo2 /> 回到刚才 <time>{clock(returnAt)}</time>
+        </button>
+      )}
     </div>
   );
 }
@@ -480,8 +527,11 @@ function Courses({ w }) {
   };
   const go = (section, reviewCourse = "") => {
     reset();
-    windowPatch("notebook", { section, reviewCourse });
+    windowPatch("notebook", { section, reviewCourse, expandRecap: null });
   };
+  useEffect(() => {
+    if (w.expandRecap && w.quickReview) reset();
+  }, [w.expandRecap]);
   useEffect(() => {
     if (!compact) setNav(false);
   }, [compact]);
@@ -784,6 +834,7 @@ function Courses({ w }) {
           <StudyReview
             key={episode ? quick.id : parent}
             lesson={reviewTarget ? quick : null}
+            expandRecap={episode ? w.expandRecap : null}
             course={course}
             cards={cards}
             createNote={createNote}
@@ -814,8 +865,10 @@ function Courses({ w }) {
                                 ? "下一集"
                                 : "最近打开"}
                           </small>
-                          <h2 title={latest?.name}>
-                            {latest?.name || "把课件拖到这里"}
+                          <h2 title={resumable?.name || latest?.name}>
+                            {resumable?.name ||
+                              latest?.name ||
+                              "把课件拖到这里"}
                           </h2>
                           {latest ? (
                             <p>
@@ -867,6 +920,7 @@ function Courses({ w }) {
                           <ArrowRight />
                         </button>
                       </div>
+                      {resumable && <ContinueLesson video={resumable} />}
                       {resumable && (
                         <ClassModes
                           video={resumable}

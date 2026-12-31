@@ -183,7 +183,7 @@ function create(updates) {
     minHeight: Math.min(height, 560),
     frame: false,
     show: false,
-    backgroundColor: "#16396d",
+    backgroundColor: "#211f21",
     icon: path.join(__dirname, "public/nexus.ico"),
     webPreferences: {
       backgroundThrottling: !process.env.NEXUS_TEST_DIR,
@@ -237,6 +237,21 @@ function create(updates) {
   wc.on("did-attach-webview", (_, guest) => {
     guest.on("before-input-event", (event, input) => {
       if (!players.has(guest) && input.key === "F11") playerKey(event, input);
+      if (
+        !fullPlayer &&
+        input.type === "keyDown" &&
+        input.control &&
+        input.shift &&
+        !input.alt &&
+        !input.meta &&
+        !input.isComposing &&
+        input.code === "KeyL" &&
+        !wc.isDestroyed()
+      ) {
+        event.preventDefault();
+        if (!input.isAutoRepeat) wc.send("screen-command", "share", guest.id);
+        return;
+      }
       if (
         !fullPlayer &&
         input.type === "keyDown" &&
@@ -467,6 +482,8 @@ else {
             control.signal,
             AbortSignal.timeout(120000),
           ]);
+          let pending = "",
+            sent = 0;
           try {
             const response = await net.fetch(url, {
               method: "POST",
@@ -492,26 +509,30 @@ else {
             const stream = response.body
               .pipeThrough(new TextDecoderStream())
               .getReader();
-            let pending = "",
-              last = 0;
+            let last = 0;
             while (true) {
               const { done, value } = await stream.read();
               if (done) break;
               pending += value;
               if (Date.now() - last >= 48) {
-                e.sender.send("model-data", id, pending);
+                e.sender.send("model-data", id, pending, sent);
+                sent++;
                 pending = "";
                 last = Date.now();
               }
             }
-            return { tail: pending };
+            return { tail: pending, sent };
           } catch (err) {
             return {
+              sent,
+              tail: pending,
               error: signal.aborted
                 ? control.signal.aborted
                   ? "已停止生成"
                   : "响应超时，请重试"
-                : "无法连接或响应格式无效，请检查服务地址和网络",
+                : sent || pending
+                  ? "回答传输中断，已保留收到的内容，请重试"
+                  : "无法连接或响应格式无效，请检查服务地址和网络",
             };
           } finally {
             modelRuns.delete(id);

@@ -67,12 +67,16 @@ import { Insight } from "./Insight";
 import { UpdateSignal } from "./UpdatePanel";
 import { Lecture, requestLectureScreen } from "./lecture";
 import "./fullscreen.css";
+import { ShareStatus, ShareSheet, startShare } from "./ShareSheet";
+import { PythonStatus, SessionList } from "./PythonPanel";
+import { pruneSessions, sessionFor, releaseSession } from "./pythonSessions";
 import { installLessonKeys } from "./classSession";
 import { useCourseMemory, saveCourseGeometry } from "./courseMemory";
 import { classroom, exchange, dropTarget } from "./classLayout";
 import { ClassHandles } from "./ClassControls";
 import { Learning } from "./learn";
 import "./learn.css";
+import "./shareSheet.css";
 import { suggestions } from "./commands";
 
 import {
@@ -226,6 +230,7 @@ const menus = {
     ["新建 Python 笔记本", () => create("notebook"), "Ctrl Shift N"],
     ["新建文件夹", folder],
     ["重新打开刚关闭的文档", reopenDocument, "Ctrl Shift T"],
+    ["分享与关联", () => startShare(), "Ctrl Shift L"],
     ["新建画布", () => create("board")],
     ["导入文件", () => pick((f) => ingest(f))],
   ],
@@ -284,7 +289,7 @@ const menus = {
   ],
 };
 const bound = (x, min, max) => Math.max(min, Math.min(max, x));
-function popup(name, e, top = false, file) {
+export function popup(name, e, top = false, file) {
   const r = e.currentTarget.getBoundingClientRect();
   ui({
     overlay: S.overlay === name && top ? "" : name,
@@ -365,7 +370,10 @@ function Menu() {
                     () => ui({ overlay: "color", target: i.id }),
                   ],
                 ]
-              : [["导出", () => download(i)]]),
+              : [
+                  ["分享与关联", () => startShare("", i.id)],
+                  ["导出", () => download(i)],
+                ]),
             ["移到回收站", () => remove(i)],
           ]
         : [...(menus[S.overlay] || [])];
@@ -505,6 +513,7 @@ function Top({ now }) {
             {!i && active() ? (active() === "files" ? "访达" : appTitle) : m}
           </button>
         ))}
+      <ShareStatus win={current} />
       <div className="flex drag" />
       {spaces().length > 1 && (
         <button
@@ -517,6 +526,7 @@ function Top({ now }) {
           {spaces().find((d) => d.id === S.space)?.name}
         </button>
       )}
+      <PythonStatus />
       <TimerStatus />
       <B n="PanelsTopLeft" t="窗口总览" fn={overview} />
       <B n="Search" t="全局搜索" fn={() => overlay("search")} />
@@ -1129,7 +1139,9 @@ function useWindowFocus(o, dialog, wins) {
     const saved = last.current.get(front);
     const focus =
       front === "ai"
-        ? el.querySelector(".composer textarea")
+        ? el.querySelector(
+            ".chatDrafts input, .chatHistory input, .composer textarea",
+          )
         : saved?.isConnected && el.contains(saved)
           ? saved
           : null;
@@ -1193,6 +1205,45 @@ function Switcher() {
 function Desktop() {
   const { ready, overlay: o, dialog, cfg, wins, notice, failure } = useOS();
   useCourseMemory();
+  effect(() => {
+    if (ready)
+      pruneSessions(
+        (id) => item(id)?.type === "notebook" && !trashed(item(id)),
+      );
+  }, [ready, S.items]);
+  effect(
+    () =>
+      window.onPythonExit?.((id) => {
+        if (!sessionFor(id)) return;
+        releaseSession(id, { notify: false });
+        toast(
+          (item(id)?.name || "笔记本") +
+            " · Python 内核已退出，已保存的输出仍在",
+        );
+      }),
+    [],
+  );
+  effect(() => {
+    if (ready) window.dispatchEvent(new Event("nexus-first-frame"));
+    else if (failure)
+      window.dispatchEvent(
+        new CustomEvent("nexus-start-failed", { detail: failure }),
+      );
+  }, [ready, failure]);
+  effect(() => {
+    if (!ready) return;
+    // Only remember a bundled palette, never a path or a personal wallpaper.
+    try {
+      localStorage.setItem(
+        "nexus:opening",
+        cfg.wall === 5
+          ? "wave"
+          : cfg.wall >= 0 && cfg.wall < 3
+            ? "lake"
+            : "coast",
+      );
+    } catch {}
+  }, [ready, cfg.wall]);
   React.useLayoutEffect(() => {
     if (S.appFull && (active() !== S.appFull || o === "overview"))
       appScreen(null);
@@ -1202,9 +1253,32 @@ function Desktop() {
   effect(() => {
     if (!window.onScreenCommand) return;
     window.desktop("shell-full").then((shellFull) => ui({ shellFull }));
-    return window.onScreenCommand((command) => {
+    return window.onScreenCommand((command, guestId) => {
       // A presentation manages its own screen session and exit shortcut.
       if (document.querySelector(".pwStage")) return;
+      if (
+        command === "share" &&
+        !S.overlay &&
+        !S.dialog &&
+        !S.switcher &&
+        !document.querySelector("dialog[open]")
+      ) {
+        const guest = [...document.querySelectorAll(".win webview")].find(
+          (el) => {
+            try {
+              return el.getWebContentsId() === guestId;
+            } catch {
+              return false;
+            }
+          },
+        );
+        const id = guest?.closest(".win")?.dataset.app;
+        if (!["lecture", "browser", "insight"].includes(id)) return;
+        if (active() !== id) show(id);
+        return requestAnimationFrame(() => {
+          if (active() === id && !S.overlay && !S.dialog) startShare();
+        });
+      }
       if (command === "toggle") toggleScreen();
       if (command === "escape" && S.appFull && !S.overlay && !S.dialog)
         appScreen(null);
@@ -1230,6 +1304,22 @@ function Desktop() {
     // Keep Ctrl+Enter and arrows in the switcher from reaching the editor
     // underneath it (e.g. running a notebook cell by accident).
     const switchKey = (e) => {
+      if (e.isComposing || !S.ready || document.querySelector("dialog[open]"))
+        return;
+      if (
+        !S.overlay &&
+        !S.dialog &&
+        !S.switcher &&
+        e.ctrlKey &&
+        e.shiftKey &&
+        !e.altKey &&
+        e.code === "KeyL"
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) startShare();
+        return;
+      }
       if (
         e.ctrlKey &&
         e.key === "Tab" &&
@@ -1267,8 +1357,8 @@ function Desktop() {
     };
     window.addEventListener("keydown", switchKey, true);
     window.onkeydown = (e) => {
-      if (e.isComposing || document.querySelector("dialog.versions[open]"))
-        return;
+      if (!S.ready) return;
+      if (e.isComposing || document.querySelector("dialog[open]")) return;
       if (
         S.overlay === "overview" &&
         !e.ctrlKey &&
@@ -1383,6 +1473,7 @@ function Desktop() {
         ui({ overlay: "" });
         return;
       }
+      if (["kernels", "share"].includes(S.overlay)) return;
       if (e.altKey && e.code === "Space") {
         e.preventDefault();
         overlay("search");
@@ -1442,7 +1533,7 @@ function Desktop() {
       window.removeEventListener("blur", cancelSwitch);
     };
   }, []);
-  if (!ready) return <p>{failure}</p>;
+  if (!ready) return null;
   const layout = classroom();
   return (
     <div
@@ -1537,11 +1628,13 @@ function Desktop() {
             "shield " +
             (o === "launch"
               ? "blur"
-              : o === "search" || dialog
-                ? "dim"
-                : ["peek", "color"].includes(o)
-                  ? ""
-                  : "nonmodal")
+              : o === "share"
+                ? "dim shareShield"
+                : o === "search" || dialog
+                  ? "dim"
+                  : ["peek", "color"].includes(o)
+                    ? ""
+                    : "nonmodal")
           }
           onPointerDown={(e) => {
             if (e.target === e.currentTarget)
@@ -1558,6 +1651,10 @@ function Desktop() {
             <Launcher />
           ) : o === "search" ? (
             <Search />
+          ) : o === "share" && S.transfer ? (
+            <ShareSheet data={S.transfer} />
+          ) : o === "kernels" ? (
+            <SessionList />
           ) : o === "control" ? (
             <Controls desktop={desktop} />
           ) : o === "focus" ? (

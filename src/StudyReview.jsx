@@ -14,7 +14,7 @@ import {
 } from "./model";
 import { Markdown } from "./library";
 import { clock } from "./videoLinks";
-import { seekLessonClip, markerCard } from "./lecture";
+import { seekLessonClip, markerCard, ExerciseLink } from "./lecture";
 import { reviewCard, gaps, openStudy } from "./learning";
 import {
   ArrowUpRight,
@@ -158,19 +158,28 @@ function Replay({ card }) {
     trashed(video)
   )
     return null;
+  const linked =
+    card.markerId &&
+    video.sourceId === card.sourceId &&
+    video.markers.find((m) => m.id === card.markerId);
   return (
-    <button
-      className="reviewReplay"
-      title={"回看视频 " + clock(card.videoAt)}
-      onClick={() => seekLessonClip(video, card.videoAt)}
-    >
-      <Play />
-      {clock(card.videoAt)}
-    </button>
+    <>
+      <button
+        className="reviewReplay"
+        title={"回看视频 " + clock(card.videoAt)}
+        onClick={() => seekLessonClip(video, card.videoAt)}
+      >
+        <Play />
+        {clock(card.videoAt)}
+      </button>
+      {linked?.exercise && (
+        <ExerciseLink video={video} marker={linked} compact />
+      )}
+    </>
   );
 }
-function LessonRecap({ lesson, cards, practice }) {
-  const [open, toggle] = useState(!cards.length),
+function LessonRecap({ lesson, cards, practice, expanded }) {
+  const [open, toggle] = useState(expanded || !cards.length),
     [query, filter] = useState(""),
     [limit, more] = useState(12);
   const marks = lesson.markers;
@@ -195,7 +204,7 @@ function LessonRecap({ lesson, cards, practice }) {
     : marks;
   const ready = marks.filter((m) => card(m)).length;
   return (
-    <section className="lessonRecap">
+    <section className="lessonRecap" aria-label={lesson.name}>
       <button
         className="recapSummary"
         aria-expanded={open}
@@ -240,6 +249,7 @@ function LessonRecap({ lesson, cards, practice }) {
                   {clock(m.at)}
                 </button>
                 <span>{m.body}</span>
+                <ExerciseLink video={lesson} marker={m} />
                 {saved ? (
                   <button
                     title="练习这张卡，不改变复习进度"
@@ -274,6 +284,7 @@ function LessonRecap({ lesson, cards, practice }) {
 }
 export default function StudyReview({
   lesson,
+  expandRecap,
   cards,
   course,
   createNote,
@@ -319,7 +330,7 @@ export default function StudyReview({
   useEffect(() => {
     reveal("");
     practiceAt(null);
-  }, [search, all]);
+  }, [search, all, expandRecap]);
   function practiceCard(card, weak = false) {
     if (!preview) returnTo.current = document.activeElement;
     practiceAt({ id: card.id, weak });
@@ -450,8 +461,18 @@ export default function StudyReview({
         />
       </div>
     );
+  const recap = !!lesson?.markers?.length && !browse && !preview && (
+    <LessonRecap
+      key={expandRecap || lesson.id}
+      expanded={!!expandRecap}
+      lesson={lesson}
+      cards={cards}
+      practice={practiceCard}
+    />
+  );
   return (
     <div className="learnScroll reviewPage" key={browse ? "all" : "today"}>
+      {expandRecap && recap}
       <div className="learnRowHead">
         <h3>
           {preview
@@ -494,14 +515,7 @@ export default function StudyReview({
           )
         )}
       </div>
-      {!!lesson?.markers?.length && !browse && !preview && (
-        <LessonRecap
-          key={lesson.id}
-          lesson={lesson}
-          cards={cards}
-          practice={practiceCard}
-        />
-      )}
+      {!expandRecap && recap}
       {browse && (
         <div hidden={preview}>
           {!list.length && (

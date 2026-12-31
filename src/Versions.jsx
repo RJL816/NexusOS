@@ -21,7 +21,26 @@ const sections = {
 function display(value) {
   return Array.isArray(value)
     ? value
-        .map((s, n) => "第 " + (n + 1) + " 页　" + s.title + "\n" + s.body)
+        .map((s, n) =>
+          [
+            "第 " + (n + 1) + " 页　" + s.title,
+            s.body,
+            ...(Array.isArray(s.rows)
+              ? s.rows
+                  .filter(Boolean)
+                  .map((r) =>
+                    [
+                      r.name,
+                      r.n != null ? "n = " + r.n : "",
+                      r.stats,
+                      r.deltaText,
+                    ]
+                      .filter(Boolean)
+                      .join(" · "),
+                  )
+              : []),
+          ].join("\n"),
+        )
         .join("\n\n")
     : value;
 }

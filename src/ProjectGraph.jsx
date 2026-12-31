@@ -1,3 +1,4 @@
+import { projectAttachment } from "./sourceLinks";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Sparkles,
@@ -5,6 +6,7 @@ import {
   Search,
   Network,
   Route,
+  FilePenLine,
   Microscope,
   CircleHelp,
   NotebookPen,
@@ -38,7 +40,7 @@ import {
   toast,
   ask,
   trashed,
-  openFile,
+  openProjectFile,
   windowPatch,
 } from "./model";
 import { openProjectPaper } from "./Insight";
@@ -149,6 +151,11 @@ function Glyph({ n, size = 16 }) {
 
 function graphAction(i, n, set) {
   const src = n.source;
+  const locate = (tab, key) =>
+    windowPatch("research", {
+      projectTab: tab,
+      destination: { tab, key, stamp: uid() },
+    });
   if (n.kind === "evidence") {
     const file = item(src.source);
     if (src.paperRef)
@@ -161,26 +168,28 @@ function graphAction(i, n, set) {
         "查看原文 · 第 " + src.page + " 页",
         () => {
           patch(file.id, { page: src.page });
-          openFile(file.id);
+          openProjectFile(i.id, file.id);
         },
       ];
-    return ["查看文献证据", () => set(3)];
+    return ["查看文献证据", () => locate("evidence", src.id)];
   }
   if (n.id.startsWith("p:"))
     return ["在 PaperInsight 阅读", () => openProjectPaper(i.id, src)];
   if (n.id.startsWith("f:"))
-    return ["打开" + kinds[n.kind][0], () => openFile(src.id)];
+    return ["打开" + kinds[n.kind][0], () => projectAttachment(i, src)];
   if (n.kind === "run" && src.book)
     return [
       "定位实验记录",
       () => windowPatch("research", { projectTab: "lab", focusRun: src.id }),
     ];
-  if (n.kind === "run") return ["查看原始数据", () => set(1)];
-  if (n.kind === "method") return ["对比实验结果", () => set(0)];
+  if (n.kind === "run") return ["查看原始数据", () => locate("raw", src.id)];
+  if (n.kind === "method")
+    return ["对比实验结果", () => locate("results", n.id)];
   if (n.id === "notes" || n.id.startsWith("line:"))
     return ["编辑研究笔记", () => set(2)];
-  if (n.kind === "project" || n.kind === "task")
-    return ["打开项目概览", () => set(4)];
+  if (n.kind === "task")
+    return ["打开项目概览", () => locate("home", n.id.slice(2))];
+  if (n.kind === "project") return ["打开项目概览", () => set(4)];
 }
 
 // A local view avoids overlapping labels on large collections. All neighbours
@@ -552,7 +561,7 @@ function Picker({ discuss, graph, current, linking, tracing, select, close }) {
   );
 }
 
-export function ProjectGraph({ project: i, set, anchor }) {
+export function ProjectGraph({ project: i, set, anchor, onCite, inspect }) {
   const graph = useMemo(
     () =>
       projectGraph(
@@ -568,7 +577,7 @@ export function ProjectGraph({ project: i, set, anchor }) {
         : ["project"],
     ),
     [mode, change] = useState(""),
-    [details, showDetails] = useState(false),
+    [details, showDetails] = useState(!!inspect),
     [page, turn] = useState(0);
   const current = nodes.get(stack.at(-1)) || nodes.get("project");
   const links = neighbours.get(current.id);
@@ -794,6 +803,31 @@ export function ProjectGraph({ project: i, set, anchor }) {
                   {action[0]}
                   <ArrowUpRight size={14} />
                 </button>
+              )}
+              {current.kind === "evidence" && (
+                <>
+                  {action?.[0] !== "查看文献证据" && (
+                    <button
+                      onClick={() =>
+                        windowPatch("research", {
+                          projectTab: "evidence",
+                          destination: {
+                            tab: "evidence",
+                            key: current.source.id,
+                            stamp: uid(),
+                          },
+                        })
+                      }
+                    >
+                      <Quote size={14} />
+                      编辑解读
+                    </button>
+                  )}
+                  <button onClick={() => onCite(current.source)}>
+                    <FilePenLine size={14} />
+                    引用到论文
+                  </button>
+                </>
               )}
               <button
                 className="kgAsk"

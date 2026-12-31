@@ -1,5 +1,13 @@
 import { ArrowUpRight, History } from "lucide-react";
-import { S, item, trashed, names, resumeFile, overlay } from "./model";
+import {
+  S,
+  currentProject,
+  item,
+  trashed,
+  names,
+  resumeFile,
+  overlay,
+} from "./model";
 import { FIcon } from "./ui";
 import { Rim, gleam } from "./glass";
 import { projectSections, lastPage } from "./workTrail";
@@ -27,7 +35,7 @@ function subtitle(file, record) {
       .join(" · ");
   if (file.type === "notebook")
     return [
-      item(record.project || file.researchId)?.name || "Python",
+      currentProject(file.id, record.project)?.name || "Python",
       file.cells.length + " 个单元",
     ].join(" · ");
   const parent = item(file.parent);
@@ -45,6 +53,7 @@ function visibleEntries() {
       f.type === "notes" ? f : f.type === "notebook" ? item(f.sourceId) : null;
     const video = item(note?.lectureId);
     const linked =
+      !r.project &&
       video?.type === "lecture" &&
       video.sourceId === note.id &&
       !trashed(video) &&

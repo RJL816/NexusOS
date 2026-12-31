@@ -14,7 +14,7 @@ import {
 import {
   S,
   ask,
-  openFile,
+  openProjectFile,
   patch,
   add,
   item,
@@ -215,7 +215,7 @@ export function ProjectPapers({ project }) {
       paperKey: p.key,
     });
     patch(project.id, { refs: [id, ...(current().refs || [])] });
-    openFile(id);
+    openProjectFile(project.id, id);
   }
   async function importFile([file]) {
     if (!file || file.size > 100 * 1024 * 1024)

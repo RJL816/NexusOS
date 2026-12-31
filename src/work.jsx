@@ -1,8 +1,10 @@
+import { captureSource } from "./sourceLinks";
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { parseCourse } from "./videoDirectory";
 import { Copy } from "lucide-react";
 import {
   S,
+  taskVisible,
   apps,
   list,
   live,
@@ -27,7 +29,7 @@ import { pick, saveAs, ingest, blob } from "./storage";
 import { Markdown } from "./library";
 import { I, B, Icon, Empty, SelectDoc, attach, Actions } from "./ui";
 import { Conversion } from "./conversion";
-import { summary } from "./research";
+import { summary } from "./runSummary";
 export { Studio } from "./studio";
 
 import { generate } from "./provider";
@@ -116,7 +118,7 @@ function offline(q, context, study) {
   if (/^(今天|今日|查看).*(待办|任务|安排|日程)/.test(name))
     return (
       S.tasks
-        .filter((t) => t.date === day())
+        .filter((t) => t.date === day() && taskVisible(t))
         .map((t) => "- " + (t.done ? "已完成" : "待办") + "　" + t.name)
         .join("\n") || "今天暂无安排。"
     );
@@ -193,18 +195,205 @@ async function copyAnswer(text) {
     }
   }
 }
+// Unsent questions belong to this installation, outside the workspace and ZIP.
+// The only saved payload is typed text plus the id, time and an attachment flag.
+const draftKey = "nexus:assistant-drafts:1";
+const draftLimit = 12;
+function onlyInWindow(text) {
+  return (
+    text.length > 32000 ||
+    /\b(?:sk-[a-z0-9_-]{12,}|gh[pousr]_[a-z0-9]{12,}|github_pat_[a-z0-9_]{12,}|bearer\s+\S{8,}|(?:api[-_ ]?key|access[-_ ]?token)["']?\s*[:=]\s*["']?\S{6,})/i.test(
+      text,
+    )
+  );
+}
+function loadDrafts(thread) {
+  let rows = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem(draftKey));
+    if (Array.isArray(saved?.rows)) {
+      const ids = new Set();
+      for (const r of saved.rows) {
+        if (rows.length >= draftLimit) break;
+        if (
+          typeof r?.id !== "string" ||
+          !r.id ||
+          ids.has(r.id) ||
+          typeof r.text !== "string" ||
+          !r.text.trim() ||
+          onlyInWindow(r.text)
+        )
+          continue;
+        ids.add(r.id);
+        rows.push({
+          id: r.id,
+          text: r.text,
+          at: Number(r.at) || 0,
+          attached: r.attached === true,
+        });
+      }
+      if (ids.has(saved.thread)) thread = saved.thread;
+    }
+  } catch {}
+  return { thread, rows };
+}
+function useDrafts(initial) {
+  const [shelf, change] = useState(() => loadDrafts(initial));
+  const [unavailable, warn] = useState(false);
+  const { thread, rows } = shelf;
+  const current = rows.find((r) => r.id === thread);
+  useLayoutEffect(() => {
+    // Flush the final character even if the user closes the window immediately.
+    try {
+      const safe = rows
+        .filter((r) => !r.temporary && r.text.trim())
+        .map(({ id, text, attached, at }) => ({ id, text, attached, at }));
+      if (safe.length)
+        localStorage.setItem(draftKey, JSON.stringify({ thread, rows: safe }));
+      else localStorage.removeItem(draftKey);
+      warn(false);
+    } catch {
+      warn(true);
+    }
+  }, [shelf]);
+  function write(text, attached, id = thread, preserve = false) {
+    const entry = {
+      id,
+      text,
+      attached: !!attached,
+      at: Date.now(),
+      temporary: onlyInWindow(text),
+    };
+    const archive = preserve && uid();
+    change((s) => {
+      const other = archive
+        ? s.rows.map((r) => (r.id === id ? { ...r, id: archive } : r))
+        : s.rows.filter((r) => r.id !== id);
+      return {
+        thread: id,
+        rows: text ? [entry, ...other].slice(0, draftLimit) : other,
+      };
+    });
+  }
+  function remove(id) {
+    change((s) => ({
+      ...s,
+      rows: id ? s.rows.filter((r) => r.id !== id) : [],
+    }));
+  }
+  return {
+    thread,
+    rows,
+    current,
+    unavailable,
+    write,
+    remove,
+    pick: (id) => change((s) => ({ ...s, thread: id })),
+  };
+}
+function DraftsPanel({ drafts, onChoose, onRemove, onClose }) {
+  const [filter, find] = useState("");
+  const rows = drafts.rows.filter((r) =>
+    r.text.toLowerCase().includes(filter.trim().toLowerCase()),
+  );
+  return (
+    <section
+      className="chatDrafts col"
+      aria-label="本机草稿"
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return;
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          if (filter) find("");
+          else onClose();
+        } else if (
+          e.key === "Enter" &&
+          e.target.matches("input") &&
+          rows.length
+        ) {
+          e.preventDefault();
+          onChoose(rows[0].id);
+        } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          const choices = [
+            ...e.currentTarget.querySelectorAll("input, .draftPick"),
+          ];
+          const pos = choices.indexOf(e.target);
+          if (pos < 0) return;
+          e.preventDefault();
+          const step = e.key === "ArrowDown" ? 1 : -1;
+          choices[(pos + step + choices.length) % choices.length].focus();
+        }
+      }}
+    >
+      <div className="line">
+        <h3 className="flex">草稿箱</h3>
+        <B c="draftClear" disabled={!drafts.rows.length} fn={() => onRemove()}>
+          清空草稿
+        </B>
+        <B t="关闭草稿箱" n="X" fn={onClose} />
+      </div>
+      <input
+        autoFocus
+        type="search"
+        aria-label="搜索草稿"
+        placeholder="搜索草稿"
+        value={filter}
+        onChange={(e) => find(e.target.value)}
+      />
+      <div className="scroll flex">
+        {rows.map((r) => (
+          <div
+            className="draftRow line"
+            key={r.id}
+            data-selected={r.id === drafts.thread || undefined}
+          >
+            <button className="draftPick flex" onClick={() => onChoose(r.id)}>
+              <span>{r.temporary ? "仅在此窗口暂存的提问" : r.text}</span>
+              <small>
+                {r.at
+                  ? new Date(r.at).toLocaleString("zh-CN", {
+                      month: "numeric",
+                      day: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })
+                  : "未发送"}
+                {r.id === drafts.thread && <b>正在编辑</b>}
+                {r.attached && (
+                  <I n="Paperclip" size={13} aria-label="需重新附加资料" />
+                )}
+              </small>
+            </button>
+            <B n="Trash2" t="删除草稿" fn={() => onRemove(r.id)} />
+          </div>
+        ))}
+        {!rows.length && (
+          <p className="draftEmpty">
+            <I n="Pencil" size={28} />
+            {filter ? "没有匹配的草稿" : "还没有未发送的问题"}
+          </p>
+        )}
+      </div>
+      <small className="draftPrivacy">
+        本机保留最近 {draftLimit}{" "}
+        份未发送的文字。附件需重新选择，草稿不随备份导出。
+      </small>
+    </section>
+  );
+}
 export function AI({ w }) {
-  const [draft, set] = useState(""),
-    [thread, pickThread] = useState(() => w.thread || threadOf(S.chat.at(-1))),
+  const drafts = useDrafts(w.thread || threadOf(S.chat.at(-1))),
+    thread = drafts.thread,
+    draft = drafts.current?.text || "",
     [stream, renderStream] = useState(null),
-    [panel, togglePanel] = useState(false),
+    [panel, togglePanel] = useState(""),
     [query, search] = useState(""),
     [showEnd, moveEnd] = useState(false),
     box = useRef(),
     composer = useRef(),
     request = useRef(null),
     follow = useRef(true),
-    drafts = useRef(new Map()),
     lastRequest = useRef(null);
   const source = w.refId && live().find((i) => i.id === w.refId);
   const study =
@@ -213,14 +402,56 @@ export function AI({ w }) {
     ? (study ? studySummary(study) + "\n\n" : "") + content(source)
     : w.context || "";
   const messages = S.chat.filter((m) => threadOf(m) === thread);
-  const groups = panel
-    ? sessionGroups(S.chat).filter((g) =>
-        g.title.toLowerCase().includes(query.trim().toLowerCase()),
-      )
-    : [];
+  const groups =
+    panel === "history"
+      ? sessionGroups(S.chat).filter((g) =>
+          g.title.toLowerCase().includes(query.trim().toLowerCase()),
+        )
+      : [];
   const model = S.cfg.embed ? S.cfg.model : "离线命令";
   const recent = messages.at(-1);
   const interrupted = recent?.role === "user" && !stream;
+  function prefill(text, attached) {
+    if (!text) {
+      if (attached && draft) drafts.write(draft, true);
+      return;
+    }
+    const occupied = !!draft.trim() && draft !== text;
+    // A handoff should not interrupt a running reply or replace a typed question.
+    const next = occupied && !request.current ? uid() : thread;
+    drafts.write(text, attached, next, occupied && next === thread);
+    if (occupied) toast("原问题已保留在草稿箱");
+    windowPatch("ai", { thread: next, draft: "" });
+  }
+  function closePanel() {
+    search("");
+    togglePanel("");
+    requestAnimationFrame(() => {
+      const input = composer.current;
+      if (
+        !S.overlay &&
+        !S.dialog &&
+        !S.switcher &&
+        input?.closest(".win.front") &&
+        input.getClientRects().length
+      )
+        input.focus({ preventScroll: true });
+    });
+  }
+  async function removeDraft(id) {
+    if (
+      !(await ask(
+        id ? "删除这份草稿？" : "清空本机的所有草稿？",
+        null,
+        "已发送的对话不受影响，删除后无法恢复。",
+      ))
+    )
+      return;
+    if (!composer.current) return;
+    drafts.remove(id);
+    if (!id || id === thread)
+      windowPatch("ai", { draft: "", refId: "", context: "" });
+  }
   function bottom() {
     follow.current = true;
     moveEnd(false);
@@ -228,8 +459,8 @@ export function AI({ w }) {
   }
   useEffect(() => {
     if (w.stamp) {
-      togglePanel(false);
-      if (w.draft) set(w.draft);
+      closePanel();
+      prefill(w.draft, !!context);
     }
   }, [w.stamp]);
   useEffect(() => {
@@ -269,15 +500,11 @@ export function AI({ w }) {
   function switchTo(id) {
     if (id !== thread) {
       stop();
-      drafts.current.set(thread, draft);
-      set(drafts.current.get(id) || "");
-      pickThread(id);
+      drafts.pick(id);
       windowPatch("ai", { thread: id, draft: "", context: "", refId: "" });
     }
-    search("");
-    togglePanel(false);
+    closePanel();
     bottom();
-    requestAnimationFrame(() => composer.current?.focus());
   }
   async function clear() {
     if (!(await ask("清空当前对话？", null, "此操作仅删除当前对话中的消息。")))
@@ -285,9 +512,7 @@ export function AI({ w }) {
     if (!composer.current) return;
     stop();
     update({ chat: S.chat.filter((m) => threadOf(m) !== thread) });
-    drafts.current.delete(thread);
     lastRequest.current = null;
-    set("");
     windowPatch("ai", { draft: "", context: "", refId: "" });
     bottom();
   }
@@ -311,7 +536,8 @@ export function AI({ w }) {
         : ""
       : context.slice(0, 15000);
     if (retryUser && user.attachment && !supplied) {
-      set(q);
+      windowPatch("ai", { refId: "", context: "" });
+      prefill(q, true);
       composer.current?.focus();
       return toast("上次的附件已释放，请重新选择后发送");
     }
@@ -338,8 +564,7 @@ export function AI({ w }) {
     bottom();
     if (!retryUser) {
       append(user);
-      set("");
-      drafts.current.delete(thread);
+      if (raw === draft) drafts.remove(thread);
       windowPatch("ai", { draft: "", context: "", refId: "", thread });
     }
     if (!viaModel) {
@@ -427,12 +652,23 @@ export function AI({ w }) {
         <B
           t="历史对话"
           n="List"
-          aria-expanded={panel}
+          aria-expanded={panel === "history"}
           fn={() => {
-            togglePanel(!panel);
+            if (panel === "history") return closePanel();
+            togglePanel("history");
             search("");
           }}
         />
+        <B
+          n="Pencil"
+          c="draftToggle"
+          t="草稿箱"
+          aria-expanded={panel === "drafts"}
+          fn={() => (panel === "drafts" ? closePanel() : togglePanel("drafts"))}
+        >
+          <span>草稿</span>
+          {!!drafts.rows.length && <small>{drafts.rows.length}</small>}
+        </B>
         <B
           n="SlidersHorizontal"
           c="chatModel"
@@ -444,7 +680,15 @@ export function AI({ w }) {
         <B n="Plus" t="新对话" fn={() => switchTo(uid())} />
         <B n="Trash2" t="清空对话" disabled={!messages.length} fn={clear} />
       </div>
-      {panel && (
+      {panel === "drafts" && (
+        <DraftsPanel
+          drafts={drafts}
+          onChoose={switchTo}
+          onRemove={removeDraft}
+          onClose={closePanel}
+        />
+      )}
+      {panel === "history" && (
         <div className="chatHistory col">
           <input
             autoFocus
@@ -453,8 +697,8 @@ export function AI({ w }) {
             onChange={(e) => search(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Escape") {
-                togglePanel(false);
-                composer.current?.focus();
+                e.stopPropagation();
+                closePanel();
               }
             }}
           />
@@ -480,7 +724,7 @@ export function AI({ w }) {
           </div>
         </div>
       )}
-      <div className="flex col chatFlow" hidden={panel}>
+      <div className="flex col chatFlow" hidden={!!panel}>
         <div
           ref={box}
           className="flex scroll messages"
@@ -580,7 +824,27 @@ export function AI({ w }) {
           <B n="ArrowDown" t="返回最新消息" c="jumpEnd" fn={bottom} />
         )}
       </div>
-      <div className="composer" hidden={panel}>
+      <div className="composer" hidden={!!panel}>
+        {drafts.unavailable || drafts.current?.temporary ? (
+          <div className="chatDraftNotice" role="status">
+            {drafts.unavailable
+              ? "本机无法保存草稿，关闭前请复制问题"
+              : draft.length > 32000
+                ? "问题较长，仅在本窗口暂存"
+                : "可能包含密钥，仅在本窗口暂存"}
+          </div>
+        ) : null}
+        {!context && drafts.current?.attached && (
+          <div className="chatDraftNotice line" role="status">
+            <I n="Paperclip" size={14} />
+            <span className="flex">原附件未保留，请重新选择资料</span>
+            <B
+              n="X"
+              t="不再提醒附加资料"
+              fn={() => drafts.write(draft, false)}
+            />
+          </div>
+        )}
         {context && (
           <div className="line">
             <I n="Paperclip" />
@@ -591,7 +855,10 @@ export function AI({ w }) {
             <B
               n="X"
               t="移除附件"
-              fn={() => windowPatch("ai", { refId: "", context: "" })}
+              fn={() => {
+                if (draft) drafts.write(draft, false);
+                windowPatch("ai", { refId: "", context: "" });
+              }}
             />
           </div>
         )}
@@ -601,7 +868,9 @@ export function AI({ w }) {
           value={draft}
           autoFocus
           placeholder="提问或输入命令…"
-          onChange={(e) => set(e.target.value)}
+          onChange={(e) =>
+            drafts.write(e.target.value, !!context || drafts.current?.attached)
+          }
           onKeyDown={(e) => {
             if (
               e.key === "Enter" &&
@@ -617,9 +886,10 @@ export function AI({ w }) {
           <select
             aria-label="附加资料"
             value={w.refId || ""}
-            onChange={(e) =>
-              windowPatch("ai", { refId: e.target.value, context: "" })
-            }
+            onChange={(e) => {
+              if (draft) drafts.write(draft, !!e.target.value);
+              windowPatch("ai", { refId: e.target.value, context: "" });
+            }}
           >
             <option value="">附加资料</option>
             {live()
@@ -706,10 +976,12 @@ export function Browser({ w }) {
           "window.getSelection().toString() || document.body.innerText.slice(0,40000)",
         );
       if (!t) return toast("页面暂无可读文字");
+      const source = note && captureSource()?.loc;
       if (note)
         openFile(
           add("notes", el.getTitle() || address, "", {
             text: address + "\n\n" + t,
+            ...(source?.url === address ? { sourceLinks: [source] } : {}),
           }),
         );
       else

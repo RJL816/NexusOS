@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { S, uid, item, create, patch, toast, list, show } from "./model";
 import { B, Empty, SelectDoc, Actions } from "./ui";
 import { generate } from "./work";
-import { summary } from "./research";
+import { summary } from "./runSummary";
 const escape = (t) =>
   t.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 const templates = ["点击计数", "番茄计时", "待办清单", "实验对比图"];

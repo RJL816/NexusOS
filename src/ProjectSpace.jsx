@@ -1,6 +1,16 @@
+import {
+  projectAttachment,
+  locationFor,
+  sourceInfo,
+  filePath,
+} from "./sourceLinks";
+import { FIcon } from "./ui";
 import { useState } from "react";
 import {
   Network,
+  Search,
+  Undo2,
+  Link2Off,
   Sparkles,
   FileCode2,
   CalendarDays,
@@ -22,9 +32,9 @@ import {
   item,
   patch,
   uid,
-  openFile,
+  openProjectFile,
+  names,
   live,
-  show,
   toast,
   ask,
   trashed,
@@ -124,58 +134,150 @@ function importFiles(i, lab = false) {
     lab ? ".ipynb" : ".pdf,.pptx,.ipynb,.csv,.md,.txt,.py,.tex,.json,.png,.jpg",
   );
 }
-export function ProjectRefs({ i, load }) {
-  const [q, find] = useState("");
-  const refs = linked(i);
-  const matches = (f) => f.name.toLowerCase().includes(q.toLowerCase());
+function Attachment({ file, loc }) {
+  const info = loc && sourceInfo(loc);
+  const extra =
+    info?.detail ||
+    (file.type === "notebook" ? file.cells.length + " 个单元" : "");
+  const place = filePath(file);
   return (
-    <div className="prPage">
+    <>
+      <FIcon i={file} size={32} />
+      <span className="fileSummary flex">
+        <b className="ell">{file.name}</b>
+        <small className="ell">
+          {names[file.type] || "资料"} · {place}
+          {extra ? " · " + extra : ""}
+        </small>
+      </span>
+    </>
+  );
+}
+export function ProjectRefs({ i, load }) {
+  const [q, find] = useState(""),
+    [limit, more] = useState(36),
+    [removed, remember] = useState(null);
+  const refs = linked(i),
+    ids = new Set(refs.map((f) => f.id));
+  const term = q.toLowerCase().trim();
+  const matches = (f) =>
+    !term ||
+    [f.name, names[f.type], filePath(f)].some((t) =>
+      t?.toLowerCase().includes(term),
+    );
+  const files = live().filter(
+    (f) =>
+      !["folder", "research"].includes(f.type) && !ids.has(f.id) && matches(f),
+  );
+  const chosen = refs.filter(matches);
+  function unlink(f) {
+    remember({
+      id: f.id,
+      index: i.refs.indexOf(f.id),
+      loc: locationFor(i, f.id),
+    });
+    patch(i.id, {
+      refs: i.refs.filter((id) => id !== f.id),
+      refLocations: (i.refLocations || []).filter((v) => v.file !== f.id),
+    });
+  }
+  function undo() {
+    if (!removed) return;
+    const old = item(removed.id),
+      next = [...i.refs];
+    if (old && !trashed(old) && !next.includes(old.id)) {
+      next.splice(removed.index, 0, old.id);
+      patch(i.id, {
+        refs: next,
+        ...(removed.loc
+          ? { refLocations: [removed.loc, ...(i.refLocations || [])] }
+          : {}),
+      });
+    }
+    remember(null);
+  }
+  return (
+    <div className="prPage prFiles">
       <Head i={i} title="项目资料">
-        <button onClick={() => importFiles(i)}>导入本地文件</button>
+        <button onClick={() => importFiles(i)}>
+          <Plus size={15} />
+          导入本地文件
+        </button>
       </Head>
-      <input
-        type="search"
-        placeholder="搜索文件名"
-        value={q}
-        onChange={(e) => find(e.target.value)}
-      />
+      <label className="fileLookup line">
+        <Search size={16} />
+        <input
+          type="search"
+          className="flex"
+          placeholder="搜索文件名、类型或目录"
+          aria-label="按文件名、类型或目录搜索"
+          value={q}
+          onChange={(e) => {
+            find(e.target.value);
+            more(36);
+          }}
+        />
+      </label>
       <h3>已关联 · {refs.length}</h3>
-      {refs.filter(matches).map((f) => (
-        <div className="prRow" key={f.id}>
-          <button className="flex ell" onClick={() => openFile(f.id)}>
-            {f.name}
+      {removed && !ids.has(removed.id) && (
+        <div role="status" className="unlinkHint line">
+          <span className="flex ell">已取消关联，原文件仍保留</span>
+          <button onClick={undo}>
+            <Undo2 size={14} />
+            撤销
+          </button>
+        </div>
+      )}
+      {!chosen.length && (
+        <p>
+          {refs.length
+            ? "没有匹配的已关联资料"
+            : "从下方选择资料，或在文档里按 Ctrl + Shift + L 关联当前位置。"}
+        </p>
+      )}
+      {chosen.map((f) => (
+        <div className="prRow prLinkedRow" key={f.id}>
+          <button
+            className="flex attachmentOpen"
+            onClick={() => projectAttachment(i, f)}
+            title={f.name + " · " + filePath(f)}
+          >
+            <Attachment file={f} loc={locationFor(i, f.id)} />
           </button>
           {f.type === "notes" && /\.csv$/i.test(f.name) && (
             <button onClick={() => load(f)}>分析 CSV</button>
           )}
           <button
-            onClick={() =>
-              patch(i.id, { refs: i.refs.filter((id) => id !== f.id) })
-            }
+            className="unlinkFile"
+            title="取消关联"
+            aria-label="取消关联"
+            onClick={() => unlink(f)}
           >
-            取消关联
+            <Link2Off size={15} />
           </button>
         </div>
       ))}
       <h3>从工作区添加</h3>
-      {live()
-        .filter(
-          (f) =>
-            !["folder", "research"].includes(f.type) &&
-            !refs.includes(f) &&
-            matches(f),
-        )
-        .slice(0, 100)
-        .map((f) => (
-          <button
-            className="prRow"
-            key={f.id}
-            onClick={() => link(i.id, [f.id])}
-          >
-            <Plus />
-            <span className="flex ell">{f.name}</span>
-          </button>
-        ))}
+      {files.slice(0, limit).map((f) => (
+        <button
+          className="prRow prAddFile"
+          key={f.id}
+          onClick={() => {
+            link(i.id, [f.id]);
+            remember(null);
+          }}
+          title={"关联 " + f.name + " · " + filePath(f)}
+        >
+          <Attachment file={f} />
+          <Plus size={16} />
+        </button>
+      ))}
+      {!files.length && <p>没有更多匹配的资料</p>}
+      {limit < files.length && (
+        <button className="prMoreFiles" onClick={() => more((n) => n + 60)}>
+          显示更多 · 还有 {files.length - limit} 项
+        </button>
+      )}
     </div>
   );
 }
@@ -200,7 +302,7 @@ export function ProjectLab({ i, set }) {
       position: code.id,
     });
     link(i.id, [id]);
-    show("notebook", id, { projectId: i.id });
+    openProjectFile(i.id, id);
   }
   return (
     <div className="prPage">
@@ -219,7 +321,7 @@ export function ProjectLab({ i, set }) {
         <button
           key={f.id}
           className="prRow"
-          onClick={() => show("notebook", f.id, { projectId: i.id })}
+          onClick={() => projectAttachment(i, f)}
         >
           <SquareTerminal />
           <span className="flex ell">{f.name}</span>

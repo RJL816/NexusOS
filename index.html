@@ -8,9 +8,23 @@
       content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' https: http: ws:; frame-src 'self' about:; object-src 'none'; base-uri 'none'"
     />
     <link rel="icon" href="./nexus.ico" />
+    <link rel="stylesheet" href="/startup.css" />
     <title>Nexus OS</title>
   </head>
-  <body style="margin: 0; background: #16396d">
+  <body>
+    <div id="startup" role="status" aria-live="polite">
+      <div class="startMark">
+        <img src="/nexus.png" alt="" fetchpriority="high" />
+        <strong id="startTitle">Nexus OS</strong>
+        <div class="startHint">正在打开工作区</div>
+        <div id="startActions" hidden>
+          <p id="startReason"></p>
+          <button id="startExit" type="button">退出</button>
+          <button id="startRetry" type="button">重新载入</button>
+        </div>
+      </div>
+    </div>
+    <script src="/startup.js"></script>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

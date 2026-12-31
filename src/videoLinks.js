@@ -1,6 +1,11 @@
 const code = /^(BV[A-Za-z0-9]{10}|av[1-9]\d{0,15}|ep[1-9]\d{0,15})$/;
 const host = /^(?:(?:www|m|player)\.)?bilibili\.com$/i;
 const seconds = (s) => Number.isSafeInteger(s) && s >= 0 && s < 604800;
+const exercise = (ref) =>
+  ref == null ||
+  [ref.bookId, ref.cellId].every(
+    (id) => typeof id === "string" && id.length > 0 && id.length <= 512,
+  );
 export const validVideo = (i) =>
   typeof i.videoKey === "string" &&
   code.test(i.videoKey) &&
@@ -9,15 +14,20 @@ export const validVideo = (i) =>
   i.part <= 10000 &&
   seconds(i.position) &&
   (i.duration === undefined || seconds(i.duration)) &&
+  (i.returnAt == null || seconds(i.returnAt)) &&
   (i.draft == null ||
     (typeof i.draft?.text === "string" &&
       i.draft.text.length <= 2000 &&
+      exercise(i.draft.exercise) &&
       (i.draft.at === null ||
         (typeof i.draft.at === "string" && i.draft.at.length <= 10)))) &&
   Array.isArray(i.markers) &&
   i.markers.every(
     (m) =>
-      typeof m?.id === "string" && seconds(m.at) && typeof m.body === "string",
+      typeof m?.id === "string" &&
+      seconds(m.at) &&
+      typeof m.body === "string" &&
+      exercise(m.exercise),
   );
 export function readTime(value) {
   const a = String(value).trim().split(/[:：]/);

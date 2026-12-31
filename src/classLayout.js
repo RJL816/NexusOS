@@ -242,7 +242,9 @@ export function isClassGroup(wins = S.wins) {
 export function classroom() {
   const group = S.wins.filter((w) => currentSpace(w) && paneIds.includes(w.id));
   if (!isClassGroup(group)) return null;
-  if (group.some((w) => w.quickReview)) return null;
+  // Open a note's timeline in-place so the timestamps remain reachable.
+  // Full card practice (Alt+4) still gets the entire right-hand pane.
+  if (group.some((w) => w.quickReview && !w.expandRecap)) return null;
   if (group.some((w) => w.id === "lecture" && w.classFloating))
     return { frames: {}, bars: [], group, floating: true };
   if (group.some((w) => w.tile !== (w.id === "lecture" ? "left" : "right")))

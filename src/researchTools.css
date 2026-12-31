@@ -31,12 +31,75 @@
   background: var(--bg);
   color: inherit;
 }
+
+.evidenceChoices {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.evidenceChoices button {
+  justify-content: center;
+  flex: 1;
+  min-width: 112px;
+}
+.researchEvidence .evSearch {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 11px;
+  background: var(--soft);
+  border: 1px solid transparent;
+  margin-bottom: 5px;
+  border-radius: 11px;
+  color: var(--muted);
+}
+.evSearch small {
+  font-size: 12px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.win .content .study .researchEvidence .evSearch input[type="search"] {
+  background: none;
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  padding: 9px 0;
+  border: 0;
+  color: var(--ink);
+  outline: none;
+  box-shadow: none;
+}
+.researchEvidence .evSearch:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px var(--tint);
+}
 .researchEvidence section {
   border-bottom: 1px solid var(--line);
-  padding: 18px 0;
+  padding: 20px 2px;
+}
+.researchEvidence section .line {
+  gap: 7px;
+}
+.researchEvidence section .line small {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.researchEvidence section .line button:last-child {
+  color: var(--muted);
+  padding: 4px;
+  border-radius: 50%;
+  display: flex;
+}
+.researchEvidence section .line button:last-child:hover {
+  color: var(--red, #e84e4e);
+  background: var(--soft);
 }
 .researchEvidence button.ell {
   color: var(--blue);
+  min-width: 0;
   max-width: 74%;
   font-weight: 600;
 }
@@ -44,21 +107,62 @@
   vertical-align: middle;
 }
 .researchEvidence blockquote {
-  border-left: 3px solid var(--blue);
-  padding: 0 14px;
-  margin: 16px 0;
-  line-height: 1.65;
+  margin: 13px 0 15px;
+  display: flex;
+  gap: 11px;
+  line-height: 1.75;
+  color: var(--ink);
+  max-height: 178px;
+  overflow: auto;
+  font-size: 15px;
+}
+.researchEvidence blockquote > svg {
+  margin-top: 4px;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.researchEvidence blockquote > span {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  max-height: 180px;
-  overflow: auto;
+  min-width: 0;
+  user-select: text;
 }
 .study .researchEvidence textarea {
-  height: 80px;
+  height: 73px;
   resize: vertical;
-  font-size: 13px;
-  line-height: 1.55;
-  padding: 12px;
+  font-size: 14px;
+  line-height: 1.6;
+  padding: 11px 13px;
+  background: var(--soft);
+  border-radius: 11px;
+  border: 1px solid transparent;
+}
+.study .researchEvidence textarea:focus {
+  background: var(--bg);
+  outline: none;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px var(--tint);
+}
+.evActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.evActions button {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--blue);
+  padding: 6px 8px;
+  border-radius: 8px;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.evActions button:hover {
+  background: var(--tint);
 }
 .study .reproduce {
   margin-top: 18px;

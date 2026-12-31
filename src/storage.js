@@ -1,3 +1,4 @@
+import { validLocation } from "./sourceLinks";
 import { clearWorkHistory } from "./model";
 import { get, set, del, setMany } from "idb-keyval";
 import {
@@ -149,7 +150,10 @@ export async function restore([file]) {
   };
   if (
     !s.tasks.every(
-      (x) => fields(x, ["id", "name", "date"]) && typeof x.done === "boolean",
+      (x) =>
+        fields(x, ["id", "name", "date"]) &&
+        typeof x.done === "boolean" &&
+        (x.source === undefined || validLocation(x.source)),
     ) ||
     !s.bookmarks.every((x) => fields(x, ["url", "title"])) ||
     !s.chat.every((x) => fields(x, ["role", "content"]))
@@ -196,7 +200,18 @@ export async function restore([file]) {
       (i.edges !== undefined &&
         (!Array.isArray(i.edges) ||
           !i.edges.every((e) => Array.isArray(e) && e.length === 2))) ||
-      (i.refs !== undefined && !Array.isArray(i.refs)) ||
+      (i.refs !== undefined &&
+        (!Array.isArray(i.refs) ||
+          !i.refs.every((id) => typeof id === "string"))) ||
+      [i.refLocations, i.sourceLinks].some(
+        (values) =>
+          values !== undefined &&
+          (!Array.isArray(values) || !values.every(validLocation)),
+      ) ||
+      i.nodes?.some(
+        (n) =>
+          n.sourceLocation !== undefined && !validLocation(n.sourceLocation),
+      ) ||
       (i.history !== undefined && !Array.isArray(i.history)) ||
       ["text", "code", "conclusion"].some(
         (k) => i[k] !== undefined && typeof i[k] !== "string",
@@ -251,6 +266,9 @@ export async function restore([file]) {
     throw error;
   }
   clearWorkHistory();
+  try {
+    localStorage.removeItem("nexus:assistant-drafts:1");
+  } catch {}
   if (window.desktop) await window.desktop("refresh");
   else location.reload();
 }

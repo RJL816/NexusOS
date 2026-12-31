@@ -1,4 +1,13 @@
 import { useState, useRef, useEffect } from "react";
+import {
+  results,
+  resultSlides,
+  citeEvidence,
+  selectionSlides,
+  validDraft,
+  validDeck,
+} from "./projectReports.mjs";
+import { ProjectSync } from "./ProjectSync";
 import { Versions, saveWithUndo } from "./Versions";
 import { useEditorPosition } from "./editorPosition";
 import { position, putPosition } from "./workTrail";
@@ -9,6 +18,7 @@ import {
   ChevronRight,
   ChevronDown,
   Download,
+  Presentation as PresentIcon,
   Play,
   RefreshCcw,
   Plus,
@@ -18,7 +28,18 @@ import {
   Check,
   X,
 } from "lucide-react";
-import { S, ask, patch, item, trashed, toast, day, ui } from "./model";
+import {
+  S,
+  ask,
+  patch,
+  item,
+  trashed,
+  toast,
+  day,
+  ui,
+  uid,
+  windowPatch,
+} from "./model";
 import { Markdown } from "./library";
 import { sourceName } from "./ResearchTools";
 import { saveAs } from "./storage";
@@ -26,17 +47,18 @@ import slideCSS from "./projectSlide.css?inline";
 import "./projectSlide.css";
 import "./projectWriting.css";
 
+function formattedPaper(r) {
+  return [
+    Array.isArray(r.authors) ? r.authors.join(", ") : r.authors,
+    r.title,
+    r.year,
+    r.doi && "DOI " + r.doi,
+  ]
+    .filter(Boolean)
+    .join(". ");
+}
 function references(p) {
-  const papers = (p.papers || []).map((r) =>
-    [
-      Array.isArray(r.authors) ? r.authors.join(", ") : r.authors,
-      r.title,
-      r.year,
-      r.doi && "DOI " + r.doi,
-    ]
-      .filter(Boolean)
-      .join(". "),
-  );
+  const papers = (p.papers || []).map(formattedPaper);
   const pdf = (p.refs || [])
     .map(item)
     .filter((r) => r?.type === "paper" && !trashed(r))
@@ -51,34 +73,6 @@ function evidence(r) {
   ]
     .filter(Boolean)
     .join("\n\n");
-}
-function results(p, rows) {
-  if (!rows.length) return "";
-  const base = rows.find((r) => r.deltaText === "基线");
-  return [
-    (p.metric || "Accuracy") +
-      "（" +
-      (p.low ? "越低越好" : "越高越好") +
-      "），基线为 " +
-      base?.name +
-      "。差值按当前均值减去基线均值计算。",
-    "| 方法 | 次数 | 均值 ± 样本标准差 | 差值 |\n|---|---:|---:|---:|\n" +
-      rows
-        .map(
-          (r) =>
-            "| " +
-            r.name.replaceAll("|", "\\|") +
-            " | " +
-            r.n +
-            " | " +
-            r.stats +
-            " | " +
-            r.deltaText +
-            " |",
-        )
-        .join("\n"),
-    "单次记录仅显示原值。差值为描述性结果，未检验统计显著性。",
-  ].join("\n\n");
 }
 function outline(p, rows) {
   const refs = references(p);
@@ -135,8 +129,17 @@ function manuscriptSlides(text) {
     return chunks;
   });
 }
+function evidencePage(r) {
+  return [
+    r.note,
+    r.quote && "“" + r.quote + "”",
+    sourceName(r) + " · 第 " + r.page + " 页",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
 export function makeSlides(p, rows) {
-  const draft = p.manuscript || "";
+  const draft = typeof p.manuscript === "string" ? p.manuscript : "";
   const slides = [
     {
       title: getHeading(draft) || p.name,
@@ -154,31 +157,9 @@ export function makeSlides(p, rows) {
     for (const r of p.evidence || [])
       slides.push({
         title: "文献证据",
-        body: [
-          r.note,
-          r.quote && "“" + r.quote + "”",
-          sourceName(r) + " · 第 " + r.page + " 页",
-        ]
-          .filter(Boolean)
-          .join("\n\n"),
+        body: evidencePage(r),
       });
-  if (rows.length) {
-    const range = Math.max(
-      ...rows.map((r) => Math.abs(r.mean)),
-      Number.MIN_VALUE,
-    );
-    for (let i = 0; i < rows.length; i += 5)
-      slides.push({
-        title:
-          (p.metric || "Accuracy") + " · " + (p.low ? "越低越好" : "越高越好"),
-        body:
-          "均值 ± 样本标准差，条长表示均值绝对值。差值相对 " +
-          rows.find((r) => r.deltaText === "基线")?.name +
-          "。",
-        range,
-        rows: rows.slice(i, i + 5),
-      });
-  }
+  slides.push(...resultSlides(p, rows));
   const tail = fromText.filter(
     (s) =>
       /实验结果|讨论|局限|下一步|结论/.test(s.title) &&
@@ -197,7 +178,47 @@ export function makeSlides(p, rows) {
     });
   return slides;
 }
+export function writeEvidence(project, rows, row) {
+  if (!validDraft(project.manuscript))
+    return toast("无法识别论文格式，已保留原稿");
+  const draft = project.manuscript ?? outline(project, rows);
+  const paper =
+    row.paperRef && project.papers?.find((p) => p.key === row.paperRef.key);
+  const { next, offset, length } = citeEvidence(
+    draft,
+    evidence(row),
+    paper ? formattedPaper(paper) : sourceName(row),
+  );
+  if (next !== draft)
+    saveWithUndo(project, "manuscript", draft, next, "插入文献证据前");
+  windowPatch("research", {
+    projectTab: "writing",
+    destination: {
+      tab: "writing",
+      key: "manuscript",
+      offset,
+      length,
+      stamp: uid(),
+    },
+  });
+  toast(
+    next === draft
+      ? "已定位稿件里的这条证据"
+      : "已加入相关工作，原稿已保留在版本中",
+  );
+}
 export function ProjectWriting({ project, report, rows, mode, destination }) {
+  if (
+    mode === "writing"
+      ? !validDraft(project.manuscript)
+      : !validDeck(project.meetingSlides)
+  ) {
+    return (
+      <p role="status">
+        无法识别稿件格式，已保留原始数据。请核对导入的项目备份。
+      </p>
+    );
+  }
   return (
     <div className="projectWriting">
       {mode === "writing" ? (
@@ -217,6 +238,74 @@ function Writer({ p, report, rows }) {
   const draft = p.manuscript ?? outline(p, rows);
   const [view, change] = useState("编辑");
   const editor = useRef(null);
+  const [selected, highlight] = useState(false);
+  function captureSelection() {
+    const t = editor.current;
+    highlight(
+      !!t &&
+        t.selectionStart !== t.selectionEnd &&
+        !!t.value.slice(t.selectionStart, t.selectionEnd).trim(),
+    );
+  }
+  useEffect(() => {
+    const el = editor.current;
+    if (!el) return;
+    captureSelection();
+    el.addEventListener("selectionchange", captureSelection);
+    el.addEventListener("select", captureSelection);
+    return () => {
+      el.removeEventListener("selectionchange", captureSelection);
+      el.removeEventListener("select", captureSelection);
+    };
+  }, [view]);
+  function send() {
+    if (!validDeck(p.meetingSlides))
+      return toast("无法识别汇报格式，已保留原稿");
+    const t = editor.current;
+    if (!t || t.selectionStart === t.selectionEnd) return;
+    const selection = selectionSlides(
+      t.value,
+      t.selectionStart,
+      t.selectionEnd,
+    );
+    if (!selection.length) return;
+    const slides = p.meetingSlides?.length
+      ? p.meetingSlides
+      : makeSlides(p, rows);
+    const ref = slides.findIndex((s) => s.title === "参考文献");
+    const after = ref < 0 ? slides.length : ref;
+    const excerpt = t.value.slice(t.selectionStart, t.selectionEnd).trim();
+    const origin = p.evidence?.find((row) => evidence(row).trim() === excerpt);
+    const clip = origin && evidencePage(origin);
+    const duplicate = slides.findIndex(
+      (s, k) =>
+        (clip && s.body === clip) ||
+        (s.body === selection[0].body &&
+          selection.every((page, n) => slides[k + n]?.body === page.body)),
+    );
+    if (duplicate < 0) {
+      saveWithUndo(
+        p,
+        "meetingSlides",
+        slides,
+        [...slides.slice(0, after), ...selection, ...slides.slice(after)],
+        "追加稿件选段前",
+      );
+    }
+    windowPatch("research", {
+      projectTab: "meeting",
+      destination: {
+        tab: "meeting",
+        pos: duplicate < 0 ? after : duplicate,
+        stamp: uid(),
+      },
+    });
+    toast(
+      duplicate < 0
+        ? "选段已加入组会汇报 · " + selection.length + " 页"
+        : "已定位汇报中的相同选段",
+    );
+  }
   useEditorPosition(editor, p.id, "manuscript", view === "编辑");
   function save(v) {
     patch(p.id, { manuscript: v });
@@ -341,8 +430,26 @@ function Writer({ p, report, rows }) {
         )}
       </div>
       <div className="pwStatus">
+        {view === "编辑" && (
+          <button
+            className="pwSendSelection"
+            disabled={!selected}
+            type="button"
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={send}
+            title={
+              selected
+                ? "将选中文字作为新页面加入组会汇报"
+                : "请先选中一段稿件文字"
+            }
+          >
+            <PresentIcon size={14} />
+            选段加入组会
+          </button>
+        )}
         <span>{draft.replace(/\s/g, "").length} 字符</span>
         <span className="flex" />
+        <ProjectSync project={p} rows={rows} source={0} />
         {p.manuscript === undefined ? (
           "由项目自动整理，编辑后保存独立草稿"
         ) : (
@@ -475,7 +582,22 @@ function Meeting({ p, rows, destination }) {
   const strip = useRef(null);
   const save = (meetingSlides) => patch(p.id, { meetingSlides });
   const edit = (update) =>
-    save(slides.map((slide, i) => (i === n ? { ...slide, ...update } : slide)));
+    save(
+      slides.map((slide, i) =>
+        i === n
+          ? {
+              ...slide,
+              ...update,
+              ...(slide.rows && update.title !== undefined
+                ? { customTitle: true }
+                : {}),
+              ...(slide.rows && update.body !== undefined
+                ? { customBody: true }
+                : {}),
+            }
+          : slide,
+      ),
+    );
   function move(offset) {
     const arr = slides.slice();
     arr.splice(n + offset, 0, ...arr.splice(n, 1));
@@ -624,9 +746,10 @@ function Meeting({ p, rows, destination }) {
             value={s.body}
             onChange={(e) => edit({ body: e.target.value })}
           />
+          <ProjectSync project={p} rows={rows} source={1} />
           <small>
             {p.meetingSlides
-              ? "已保存快照，更新数据后可重新生成"
+              ? "已独立保存，重新生成会重建全部页面"
               : "跟随项目变化，编辑后独立保存"}
           </small>
         </div>

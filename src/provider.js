@@ -76,6 +76,47 @@ function apiError(status) {
       "）",
   );
 }
+// Electron can resolve invoke() before the last webContents.send() event
+// reaches this frame. Keep a request-local queue and consume delivered chunks
+// exactly once in order, before parsing the unsent tail or removing the listener.
+function orderedStream(accept, signal) {
+  const waiting = new Map();
+  let next = 0,
+    check;
+  function receive(text, index = next) {
+    if (signal?.aborted || index < next || waiting.has(index)) return;
+    waiting.set(index, text);
+    while (waiting.has(next)) {
+      const part = waiting.get(next);
+      waiting.delete(next++);
+      accept(part);
+    }
+    check?.();
+  }
+  function drain(count = 0) {
+    if (next >= count) return;
+    signal?.throwIfAborted();
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(
+        () => finish(Error("回答传输中断，已保留收到的内容，请重试")),
+        5000,
+      );
+      const abort = () => finish(signal.reason || Error("已停止生成"));
+      function finish(error) {
+        clearTimeout(timeout);
+        signal?.removeEventListener("abort", abort);
+        check = null;
+        if (error) reject(error);
+        else resolve();
+      }
+      check = () => {
+        if (next >= count) finish();
+      };
+      signal?.addEventListener("abort", abort, { once: true });
+    });
+  }
+  return { receive, drain };
+}
 export async function generate(messages, { signal, onText } = {}) {
   const { endpoint, model, streaming } = S.cfg;
   const url = address(endpoint),
@@ -125,13 +166,19 @@ export async function generate(messages, { signal, onText } = {}) {
   }
   signal?.throwIfAborted();
   if (window.desktop) {
-    const off = window.onModelData(id, chunk);
+    const stream = orderedStream(chunk, signal);
+    const off = window.onModelData(id, stream.receive);
     const stop = () => window.desktop("stopModel", id);
     signal?.addEventListener("abort", stop, { once: true });
     try {
       const res = await window.desktop("model", { url, id, body });
       signal?.throwIfAborted();
-      if (res.error) throw Error(res.error);
+      await stream.drain(res.sent);
+      signal?.throwIfAborted();
+      if (res.error) {
+        if (res.tail) chunk(res.tail);
+        throw Error(res.error);
+      }
       if (res.status) throw apiError(res.status);
       if (res.json) answer = res.json.choices?.[0]?.message?.content || "";
       else chunk((res.tail || "") + "\n");

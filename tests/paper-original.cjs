@@ -279,6 +279,34 @@ if (process.argv.includes("--bridge")) {
       const jump = q('.piOriginal [aria-label="跳转页码"]');
       assert.equal(await jump.inputValue(), "2");
       await shot("original-page");
+      // The source is the linked library entry (and page), not a second
+      // workspace copy of the PDF. Moving in the reader must not retarget it.
+      await q('.crTop[data-page="2"]').waitFor();
+      await p.keyboard.press("Control+Shift+l");
+      const share = q(".shareSheet");
+      await share.locator("[data-action=tasks]").click();
+      assert.match(
+        await share.locator(".sharePreview small").innerText(),
+        /第 2 页/,
+      );
+      await share.getByLabel("待办内容").fill("复核原文图表");
+      await share.locator(".shareFoot input").check();
+      await share.locator("button[type=submit]").click();
+      const check = q(".front .todo")
+        .filter({ hasText: "复核原文图表" })
+        .locator(".sourceTask");
+      assert.match(await check.innerText(), /Transfer Learning.*第 2 页/);
+      await p.keyboard.press("Control+w");
+      await jump.fill("1");
+      await jump.press("Enter");
+      await q('.crTop[data-page="1"]').waitFor();
+      await q('.dock [aria-label="日程"]').click();
+      await check.click();
+      await q('.front .crTop[data-page="2"]').waitFor();
+      assert.equal(await jump.inputValue(), "2");
+      console.log(
+        "PASS PaperInsight calendar link restores original PDF page 2 after navigating to another page",
+      );
       const reader = q(".piOriginal"),
         side = reader.locator(".crAside");
       await side.waitFor();

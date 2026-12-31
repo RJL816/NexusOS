@@ -314,7 +314,7 @@ export function CompanionReader({ project, paperRef, width, title, file }) {
   }, [page]);
   return (
     <>
-      <div className="crTop">
+      <div className="crTop" data-page={page?.at}>
         <strong className="ell flex" title={title}>
           {title}
         </strong>
