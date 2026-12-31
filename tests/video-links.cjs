@@ -132,6 +132,7 @@ function mockDesktop(get) {
     app: {
       on: noop,
       getPath: noop,
+      getVersion: () => require("../package.json").version,
       requestSingleInstanceLock: () => true,
       whenReady: () => ({ then: (ready) => ready() }),
     },
@@ -159,6 +160,8 @@ function mockDesktop(get) {
     "node:fs": {},
     "./vault.cjs": { createVault: noop },
     "./kernel.cjs": { createKernel: noop },
+    "./updates.cjs": require("../updates.cjs"),
+    "./closeGuard.cjs": { guardWorkspace: noop },
   };
   runInNewContext(readFileSync(require.resolve("../main.cjs"), "utf8"), {
     require: (id) => modules[id],
