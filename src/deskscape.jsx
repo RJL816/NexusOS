@@ -24,6 +24,7 @@ import {
   active,
   windowPatch,
 } from "./model";
+import { workspaceHeight } from "./dockState";
 import { I, B, FIcon, Month, Todo, Icon } from "./ui";
 import { HandoutPeek, isSlides } from "./handoutReader";
 import { gleam, Rim } from "./glass";
@@ -385,6 +386,16 @@ export function cyclePeek(step) {
 }
 export function dismissPeek() {
   const search = S.peekSearch;
+  if (search?.fromDock && S.cfg.dockFavorites) {
+    return ui({
+      overlay: "dockstack",
+      dockSelection: S.target,
+      peekSearch: null,
+      peekOrder: null,
+      fromStudy: false,
+      fromFiles: false,
+    });
+  }
   ui({
     overlay: search ? "search" : "",
     query: search?.query ?? "",
@@ -502,7 +513,7 @@ export function DesktopFiles({ popup }) {
     [over, highlight] = useState("");
   const items = live().filter((i) => !i.parent);
   const el = useRef();
-  const rows = Math.max(1, Math.floor((innerHeight - 140) / 104)),
+  const rows = Math.max(1, Math.floor((workspaceHeight() - 14) / 104)),
     cols = Math.max(
       1,
       Math.floor(

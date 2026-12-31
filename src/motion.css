@@ -50,7 +50,7 @@
   text-overflow: ellipsis;
   overflow: hidden;
 }
-.overview .dock {
+.desktop.overview .dock {
   z-index: 1;
 }
 .overview .widgets,

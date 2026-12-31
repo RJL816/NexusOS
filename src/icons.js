@@ -1,5 +1,12 @@
 export {
   PanelLeft,
+  PanelBottomOpen,
+  PanelBottomClose,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
+  StarOff,
+  FolderOpen,
   Columns2,
   Rows2,
   RectangleHorizontal,

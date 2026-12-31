@@ -1,3 +1,4 @@
+import { workspaceHeight } from "./dockState";
 import { useLayoutEffect } from "react";
 import {
   S,
@@ -47,7 +48,7 @@ function frame(w) {
   )
     return;
   const width = Math.min(innerWidth, Math.max(300, w.w));
-  const deskHeight = innerHeight - (S.shellFull ? 38 : 131);
+  const deskHeight = workspaceHeight();
   const height = Math.min(deskHeight, Math.max(185, w.h));
   return {
     x: Math.min(innerWidth - width, Math.max(0, w.x)),

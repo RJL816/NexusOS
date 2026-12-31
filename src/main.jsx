@@ -77,6 +77,8 @@ import { ClassHandles } from "./ClassControls";
 import { Learning } from "./learn";
 import "./learn.css";
 import "./shareSheet.css";
+import "./appIcons.css";
+import "./launcher.css";
 import { suggestions } from "./commands";
 
 import {
@@ -90,7 +92,19 @@ import {
   cyclePeek,
   dismissPeek,
 } from "./deskscape";
-import { Dock, Lights, Rim, gleam, Controls } from "./glass";
+import { Lights, Rim, gleam, Controls } from "./glass";
+import { Dock } from "./Dock";
+import { DockStack } from "./DockStack";
+import {
+  collectFile,
+  dockBounds,
+  workspaceHeight,
+  focusDock,
+  focusDockItem,
+  findDockApp,
+  pinToggle,
+} from "./dockState";
+import { launcherIds, pinsFor, canPin } from "./dockMath.mjs";
 
 const components = {
   files: Files,
@@ -109,22 +123,6 @@ const components = {
   browser: Browser,
   paper: Paper,
 };
-const dock = [
-  "files",
-  "launch",
-  "browser",
-  "notes",
-  "notebook",
-  "board",
-  "tasks",
-  "research",
-  "paper",
-  "studio",
-  "tools",
-  "ai",
-  "settings",
-  "bin",
-];
 const desktop = () => {
   const hide = !!active(),
     restore = S.wins.some((w) => currentSpace(w) && w.wasMin !== undefined);
@@ -240,6 +238,12 @@ const menus = {
     ["切换桌面组件", () => config({ widgets: !S.cfg.widgets })],
     ["显示或隐藏桌面文件", () => config({ hideFiles: !S.cfg.hideFiles })],
     ["切换时钟", () => config({ clock: !S.cfg.clock })],
+    ["程序坞设置…", () => show("settings", "", { page: 0, dockPanel: true })],
+    [
+      "切换程序坞自动隐藏",
+      () => config({ dockAutoHide: !S.cfg.dockAutoHide }),
+      "Ctrl Alt D",
+    ],
   ],
   窗口: [
     ["窗口总览", overview, "Ctrl ↑"],
@@ -298,6 +302,26 @@ export function popup(name, e, top = false, file) {
     target: file,
   });
 }
+const dockMenuSymbols = {
+  显示收藏: "Star",
+  隐藏收藏: "StarOff",
+  打开全部收藏: "FolderOpen",
+  最小化: "Minus",
+  还原窗口: "Square",
+  关闭窗口: "X",
+  新建: "Plus",
+  打开桌面: "Monitor",
+  全部文件: "Folder",
+  移到当前桌面: "PanelsTopLeft",
+  从程序坞移除: "Minus",
+  保留在程序坞: "Plus",
+  恢复默认排列: "RotateCcw",
+  自动调整大小: "ArrowUpDown",
+  开启放大: "ZoomIn",
+  关闭放大: "ZoomOut",
+  开启自动隐藏: "PanelBottomClose",
+  关闭自动隐藏: "PanelBottomOpen",
+};
 function Menu() {
   const topNames = Object.keys(menus).slice(0, 5);
   const topIndex = topNames.indexOf(S.overlay);
@@ -323,6 +347,21 @@ function Menu() {
     };
     const navigate = (e) => {
       if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (S.overlay === "dockmenu" && e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        const id = S.dockTarget;
+        ui({ overlay: "" });
+        if (S.dockKeyboard)
+          requestAnimationFrame(() => {
+            focusDockItem(
+              id === "divider"
+                ? document.querySelector(".dockSizer")
+                : findDockApp(id),
+            );
+          });
+        return;
+      }
       const idx = topNames.indexOf(S.overlay);
       if (idx >= 0 && ["ArrowLeft", "ArrowRight"].includes(e.key)) {
         e.preventDefault();
@@ -346,6 +385,10 @@ function Menu() {
       entries[next].focus({ preventScroll: true });
       entries[next].scrollIntoView({ block: "nearest" });
     };
+    if (S.overlay === "dockmenu" && S.dockKeyboard)
+      document
+        .querySelector(".dockActions button")
+        ?.focus({ preventScroll: true });
     document.addEventListener("pointermove", move);
     document.addEventListener("pointerdown", cancelSwitch);
     document.addEventListener("keydown", navigate);
@@ -355,7 +398,7 @@ function Menu() {
       document.removeEventListener("pointerdown", cancelSwitch);
       document.removeEventListener("keydown", navigate);
     };
-  }, [topIndex]);
+  }, [topIndex, S.dockTarget, S.dockKeyboard]);
   const i = item(S.target),
     items =
       S.overlay === "file" && i
@@ -374,50 +417,113 @@ function Menu() {
                   ["分享与关联", () => startShare("", i.id)],
                   ["导出", () => download(i)],
                 ]),
+            ...(!i.star || !S.cfg.dockFavorites
+              ? [
+                  [
+                    i.star ? "在程序坞显示收藏" : "收藏到程序坞",
+                    () => collectFile(i),
+                  ],
+                ]
+              : [["取消收藏", () => patch(i.id, { star: false })]]),
             ["移到回收站", () => remove(i)],
           ]
         : [...(menus[S.overlay] || [])];
   if (S.overlay === "dockmenu") {
     const id = S.dockTarget,
       w = S.wins.find((v) => dockIdentity(v) === id);
-    items.push([apps[id][0], () => showDockApp(id)]);
-    if (w) {
-      if (!currentSpace(w))
-        items.push([
-          "移到当前桌面",
-          () => {
-            moveTo(w.id, S.space);
-            show(w.id);
-          },
-        ]);
+    if (id === "favorites") {
+      items.push(
+        ["打开全部收藏", () => show("files", "fav")],
+        [
+          "隐藏收藏",
+          () => config({ dockFavorites: false }),
+          null,
+          { group: true },
+        ],
+      );
+    } else if (id === "divider") {
       items.push(
         [
-          w.min ? "还原窗口" : "最小化",
-          () => (w.min ? showDockApp(id) : windowPatch(w.id, { min: true })),
+          S.cfg.dockAutoHide ? "关闭自动隐藏" : "开启自动隐藏",
+          () => config({ dockAutoHide: !S.cfg.dockAutoHide }),
+          "Ctrl Alt D",
         ],
-        ["关闭窗口", () => close(w.id)],
-      );
-    }
-    if (["notes", "research", "board", "studio", "notebook"].includes(id))
-      items.push(["新建", () => create(id)]);
-    const recent = S.trail
-      .map((t) => item(t.id))
-      .filter((f) => f && f.type === id && !trashed(f))
-      .slice(0, 4);
-    if (recent.length)
-      recent.forEach((f, n) =>
-        items.push([
-          f.name,
-          () => resumeFile(f.id),
+        [
+          S.cfg.still ? "开启放大" : "关闭放大",
+          () => config({ still: !S.cfg.still }),
+        ],
+        ["自动调整大小", () => config({ dockSize: null })],
+        [
+          S.cfg.dockFavorites ? "隐藏收藏" : "显示收藏",
+          () => config({ dockFavorites: !S.cfg.dockFavorites }),
+        ],
+        [
+          "程序坞设置…",
+          () => show("settings", "", { page: 0, dockPanel: true }),
           null,
-          { first: n === 0, file: f },
-        ]),
+          { group: true },
+        ],
+        ["恢复默认排列", () => config({ dockPins: null })],
       );
-    if (id === "files")
-      items.push(
-        ["打开桌面", () => show("files", "")],
-        ["全部文件", () => show("files", "all")],
-      );
+    } else {
+      items.push([
+        apps[id][0],
+        () => showDockApp(id),
+        null,
+        { hero: id, document: item(w?.file)?.name },
+      ]);
+      if (w) {
+        if (!currentSpace(w))
+          items.push([
+            "移到当前桌面",
+            () => {
+              moveTo(w.id, S.space);
+              show(w.id);
+            },
+          ]);
+        items.push(
+          [
+            w.min ? "还原窗口" : "最小化",
+            () => (w.min ? showDockApp(id) : windowPatch(w.id, { min: true })),
+          ],
+          ["关闭窗口", () => close(w.id)],
+        );
+      }
+      if (["notes", "research", "board", "studio", "notebook"].includes(id))
+        items.push(["新建", () => create(id)]);
+      if (canPin(id))
+        items.push([
+          pinsFor(S.cfg).includes(id) ? "从程序坞移除" : "保留在程序坞",
+          () => pinToggle(id),
+          null,
+          { group: true },
+        ]);
+      const recent = S.trail
+        .map((t) => item(t.id))
+        .filter((f) => f && f.type === id && !trashed(f))
+        .slice(0, 4);
+      if (recent.length)
+        recent.forEach((f, n) =>
+          items.push([
+            f.name,
+            () => resumeFile(f.id),
+            null,
+            { first: n === 0, file: f },
+          ]),
+        );
+      if (id === "files")
+        items.push(
+          ["打开桌面", () => show("files", "")],
+          ["全部文件", () => show("files", "all")],
+        );
+      if (id === "launch")
+        items.push([
+          "程序坞设置…",
+          () => show("settings", "", { page: 0, dockPanel: true }),
+          null,
+          { group: true },
+        ]);
+    }
   }
   if (S.overlay === "窗口") {
     for (const d of spaces())
@@ -436,17 +542,18 @@ function Menu() {
     for (const w of S.wins)
       items.push([apps[dockIdentity(w)][0], () => show(w.id)]);
   }
-  const dockTop =
-    S.overlay === "dockmenu" &&
-    document.querySelector(".dock")?.getBoundingClientRect().top;
+  const anchor = S.overlay === "dockmenu" && dockBounds(S.dockTarget);
+  const dockTop = anchor?.top;
   return (
     <div
-      className="menu surface"
+      className={"menu surface" + (dockTop ? " dockActions" : "")}
+      role={dockTop ? "menu" : undefined}
+      aria-label={dockTop ? "程序坞操作" : undefined}
       style={
         dockTop
           ? {
-              left: bound(S.px, 5, innerWidth - 223),
-              bottom: innerHeight - dockTop + 6,
+              left: bound(anchor.x - 115, 7, innerWidth - 237),
+              bottom: innerHeight - dockTop + 8,
               maxHeight: dockTop - 44,
             }
           : { left: S.px, top: S.py, maxHeight: innerHeight - S.py - 6 }
@@ -454,20 +561,44 @@ function Menu() {
     >
       {items.map(([name, fn, hot, entry], index) => (
         <React.Fragment key={name + index}>
+          {entry?.group && <div className="dockMenuLine" role="separator" />}
           {entry?.first && <div className="recentHead">最近打开</div>}
           <button
-            className={entry ? "recentMenu" : undefined}
-            title={entry ? name : undefined}
+            role={dockTop ? "menuitem" : undefined}
+            className={
+              entry?.file
+                ? "recentMenu"
+                : entry?.hero
+                  ? "appMenuTitle"
+                  : undefined
+            }
+            title={entry?.file ? name : undefined}
             key={name + index}
             onClick={() => {
               ui({ overlay: "" });
               fn();
             }}
           >
-            {entry ? (
+            {entry?.hero ? (
+              <>
+                <Icon id={entry.hero} size={31} />
+                <span className="flex ell">
+                  {name}
+                  {entry.document && (
+                    <small className="ell">{entry.document}</small>
+                  )}
+                </span>
+              </>
+            ) : entry?.file ? (
               <>
                 <FIcon i={entry.file} size={18} />
                 <span className="flex ell">{name}</span>
+              </>
+            ) : dockTop ? (
+              <>
+                <I n={dockMenuSymbols[name] || "Settings"} size={15} />
+                <span className="flex">{name}</span>
+                {hot && <small>{hot}</small>}
               </>
             ) : (
               <>
@@ -597,11 +728,7 @@ const Home = React.memo(function Home({ now }) {
   );
 });
 function Launcher() {
-  return (
-    <AppShelf
-      ids={[...dock.filter((id) => id !== "launch"), "lecture", "insight"]}
-    />
-  );
+  return <AppShelf ids={launcherIds} />;
 }
 const locationIcons = {
   notes: ["NotebookPen", "#cc7816"],
@@ -836,14 +963,14 @@ const Pane = React.memo(function Pane({
   const C = components[id];
   return <C w={{ id, ...props }} i={item(props.file)} />;
 });
-function Window({ w, index, layout }) {
+function Window({ w, index, layout, deskHeight }) {
   const away = !currentSpace(w),
     expose = S.overlay === "overview" && !away;
   const { id } = w,
     expanded = S.appFull === id,
     max = expanded || w.max,
     W = innerWidth,
-    H = innerHeight - (S.shellFull ? 38 : 131);
+    H = deskHeight;
   const half = dividerX(),
     split = w.tile && !max;
   const pane = layout?.frames[id];
@@ -1481,6 +1608,28 @@ function Desktop() {
       }
       if (!e.ctrlKey) return;
       if (
+        !S.overlay &&
+        !S.appFull &&
+        e.code === "F3" &&
+        !e.altKey &&
+        !e.shiftKey
+      ) {
+        e.preventDefault();
+        focusDock();
+        return;
+      }
+      if (
+        !S.overlay &&
+        !S.appFull &&
+        e.altKey &&
+        !e.shiftKey &&
+        e.code === "KeyD"
+      ) {
+        e.preventDefault();
+        config({ dockAutoHide: !S.cfg.dockAutoHide });
+        return;
+      }
+      if (
         !e.altKey &&
         ["ArrowLeft", "ArrowRight"].includes(e.key) &&
         !e.target.closest?.("input,textarea,select,[contenteditable=true]") &&
@@ -1535,18 +1684,23 @@ function Desktop() {
   }, []);
   if (!ready) return null;
   const layout = classroom();
+  const deskHeight = workspaceHeight();
   return (
     <div
       data-shell-full={S.shellFull || undefined}
       data-app-full={S.appFull || undefined}
-      data-dock-menu={o === "dockmenu" || undefined}
+      data-dock-menu={o === "dockmenu" || o === "dockstack" || undefined}
+      data-dock-hide={cfg.dockAutoHide || undefined}
       className={
         "desktop " +
         (cfg.dark ? "dark " : "") +
         (cfg.clear ? "clear " : "") +
         (o === "overview" ? "overview" : "")
       }
-      style={{ "--opacity": (100 - (cfg.glass ?? 62)) / 100 }}
+      style={{
+        "--opacity": (100 - (cfg.glass ?? 62)) / 100,
+        "--desk-lower": innerHeight - deskHeight - 35 + "px",
+      }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
@@ -1585,30 +1739,32 @@ function Desktop() {
         tasks={S.tasks}
         cfg={cfg}
         width={innerWidth}
-        height={innerHeight}
+        height={deskHeight}
       />
       {renderOrder
         .filter((id) => wins.some((w) => w.id === id))
         .map((id) => {
           const index = wins.findIndex((w) => w.id === id),
             w = wins[index];
-          return <Window key={id} w={w} index={index} layout={layout} />;
+          return (
+            <Window
+              key={id}
+              w={w}
+              index={index}
+              layout={layout}
+              deskHeight={deskHeight}
+            />
+          );
         })}
       {S.appFull ? null : layout ? (
         <ClassHandles layout={layout} drag={drag} />
       ) : (
         <SplitHandle drag={drag} />
       )}
-      {S.shellFull && <div className="dockEdge" aria-hidden="true" />}
-      <Dock
-        icons={[
-          ...dock.slice(0, -1),
-          ...["lecture", "insight", "preview"].filter((id) =>
-            wins.some((w) => w.id === id),
-          ),
-          "bin",
-        ]}
-      />
+      {(S.shellFull || cfg.dockAutoHide) && (
+        <div className="dockEdge" aria-hidden="true" />
+      )}
+      <Dock />
       {o === "overview" && <Spaces />}
       {o === "overview" && (
         <button
@@ -1649,6 +1805,8 @@ function Desktop() {
             <Dialog />
           ) : o === "launch" ? (
             <Launcher />
+          ) : o === "dockstack" ? (
+            <DockStack />
           ) : o === "search" ? (
             <Search />
           ) : o === "share" && S.transfer ? (

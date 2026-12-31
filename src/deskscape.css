@@ -15,7 +15,6 @@
   );
 }
 .desktop {
-  --dock: clamp(42px, 4.15vw, 62px);
   --gap: clamp(18px, 2.05vw, 38px);
 }
 header {
@@ -495,29 +494,6 @@ header .logo svg {
   max-height: 100%;
   border-radius: 10px;
 }
-.dock.glass {
-  bottom: 9px;
-  border-radius: calc(0.46 * var(--dock));
-  padding: 9px 11px 11px;
-  gap: clamp(7px, 0.72vw, 12px);
-}
-.dock.glass:before {
-  background:
-    linear-gradient(108deg, #ffffff59, #fff3),
-    rgb(32 43 56 / calc(var(--opacity) * 0.6));
-  backdrop-filter: blur(28px) saturate(145%);
-}
-.dock.glass:after {
-  box-shadow:
-    inset 1px 1px 1px #ffffffa8,
-    inset -1px -1px 1px #fff7,
-    inset 0 0 6px #fff3;
-}
-.dock button.running:after {
-  bottom: -8px;
-  width: 4px;
-  height: 4px;
-}
 .overview .islands,
 .overview .desktopFiles {
   visibility: hidden;
@@ -528,9 +504,6 @@ header .logo svg {
   }
   .desktopFiles {
     right: 7px;
-  }
-  .desktop {
-    --dock: 42px;
   }
 }
 @media (max-width: 810px) {
@@ -545,12 +518,6 @@ header .logo svg {
   }
   header {
     padding: 0 4px;
-  }
-  .desktop {
-    --dock: 37px;
-  }
-  .dock.glass {
-    overflow: auto;
   }
 }
 @media (max-width: 500px) {

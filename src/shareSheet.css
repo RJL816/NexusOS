@@ -625,23 +625,6 @@
   }
 }
 
-.dock button .tip.dockDropHint,
-.dock button[data-dropping] .tip:not(.dockDropHint) {
-  display: none;
-}
-.dock button[data-dropping] .tip.dockDropHint {
-  display: block;
-  opacity: 1;
-  white-space: nowrap;
-}
-.dock.glass button[data-dropping] .icon {
-  transform: translateY(-8px) scale(1.13);
-  outline: 3px solid #ffffffc2;
-  outline-offset: 3px;
-  box-shadow:
-    0 0 0 6px #007aff,
-    0 8px 21px #003b9840;
-}
 .fileBrowser button[draggable="true"] .icon {
   pointer-events: none;
 }

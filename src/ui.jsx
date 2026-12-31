@@ -43,7 +43,15 @@ export function B({ n, t, fn, children, c = "", ...p }) {
 }
 export function Brand() {
   return (
-    <img src="./nexus.png" width="24" height="24" alt="" aria-hidden="true" />
+    <svg
+      width="19"
+      height="19"
+      viewBox="40 40 176 176"
+      aria-hidden="true"
+      fill="currentColor"
+    >
+      <path d="M52 75C52 55 63 48 78 48H82C92 48 98 52 105 61L159 131V70C159 57 169 48 181 48C194 48 204 57 204 70V181C204 200 193 208 179 208H174C164 208 158 204 151 195L97 125V186C97 199 87 208 75 208C62 208 52 199 52 186Z" />
+    </svg>
   );
 }
 export function Icon({ id, size = 48, hue }) {
@@ -51,7 +59,11 @@ export function Icon({ id, size = 48, hue }) {
   const folder = ["folder", "violet"].includes(id);
   return (
     <span
-      className={"icon " + (id === "notebook" ? "academia" : id)}
+      className={
+        "icon " +
+        (id === "notebook" ? "academia" : id) +
+        (illustrated.includes(id) ? " appTile" : "")
+      }
       aria-hidden="true"
       style={{
         "--a": a,
@@ -95,30 +107,6 @@ export function Icon({ id, size = 48, hue }) {
             strokeWidth=".8"
           />
         </svg>
-      ) : id === "launch" ? (
-        <span className="minigrid">
-          {[
-            "#ff696e",
-            "#ffbf39",
-            "#34db8d",
-            "#67baff",
-            "#ffffff",
-            "#b592ff",
-            "#74e9e3",
-            "#fc7f43",
-            "#6085fb",
-          ].map((a) => (
-            <i key={a} style={{ background: a }} />
-          ))}
-        </span>
-      ) : id === "notes" ? (
-        <div className="paperlines" />
-      ) : id === "board" ? (
-        <div className="shapes">
-          <i />
-          <b />
-          <em />
-        </div>
       ) : (
         <I n={g} size={"68%"} strokeWidth={id === "settings" ? 2.5 : 2.2} />
       )}

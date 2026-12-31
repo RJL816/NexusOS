@@ -211,7 +211,7 @@
   position: absolute;
   width: 10px;
   top: 35px;
-  bottom: 95px;
+  bottom: var(--desk-lower, 95px);
   cursor: col-resize;
   display: grid;
   place-items: center;
@@ -314,14 +314,5 @@
 @media (max-width: 940px) {
   .desktop header .spaceStatus {
     max-width: 70px;
-  }
-  .desktop .dock.glass:has(.icon.lecture) {
-    gap: 5px;
-    --dock: 38px;
-  }
-}
-@media (max-width: 840px) {
-  .desktop .dock.glass:has(.icon.lecture) {
-    --dock: 34px;
   }
 }

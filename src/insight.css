@@ -198,9 +198,3 @@
     padding-inline: 5px;
   }
 }
-@media (max-width: 940px) {
-  .desktop .dock.glass:has(.icon.insight) {
-    gap: 4px;
-    --dock: 36px;
-  }
-}

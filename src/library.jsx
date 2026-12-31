@@ -1,3 +1,4 @@
+import { DockPreferences } from "./Dock";
 import { popup } from "./main";
 import { NoteSources, DatePicker } from "./ShareSheet";
 import { sourceInfo, openSource, taskLocation } from "./sourceLinks";
@@ -1823,6 +1824,13 @@ export function Settings({ w }) {
   useEffect(() => {
     if (window.desktop) window.desktop("links").then(set);
   }, []);
+  useEffect(() => {
+    if (!w.dockPanel || page !== 0) return;
+    document
+      .querySelector(".dockPreferences")
+      ?.scrollIntoView({ block: "center" });
+    windowPatch("settings", { dockPanel: false });
+  }, [w.dockPanel, page]);
   const toggleCfg = (field, title) => (
     <div className="pref line">
       <span className="flex">{title}</span>
@@ -1894,7 +1902,7 @@ export function Settings({ w }) {
             </B>
             {toggleCfg("dark", "深色窗口")}
             {toggleCfg("clear", "透明图标")}
-            {toggleCfg("still", "关闭程序坞放大")}
+            <DockPreferences />
             {toggleCfg("widgets", "显示日历组件")}
             {toggleCfg("clock", "显示模拟时钟")}
             {c.rememberWork && toggleCfg("continueWidget", "显示继续工作组件")}
@@ -1987,6 +1995,8 @@ export function Settings({ w }) {
             <p>Ctrl + J　打开助手</p>
             <p>Ctrl + N　新建笔记</p>
             <p>Ctrl + ↑　窗口总览</p>
+            <p>Ctrl + F3　聚焦程序坞</p>
+            <p>Ctrl + Alt + D　切换程序坞自动隐藏</p>
             <p>Ctrl + Alt + ← / →　左右平铺</p>
             <p>Ctrl + Shift + D　显示桌面</p>
             <p>

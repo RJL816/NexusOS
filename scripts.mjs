@@ -19,67 +19,39 @@ function plate(path, paint, line, width = 1) {
     g.stroke(p);
   }
 }
+// One folded blue strip on a porcelain tile. Keep a wide stroke at 16 px.
 const shape =
-  "M128 6 C198 6 212 9 231 27 S250 62 250 128 S247 212 229 230 S193 250 128 250 S44 247 26 229 S6 194 6 128 S9 44 27 26 S62 6 128 6Z";
+  "M128 5 C180 5 206 5 225 19 C240 30 247 45 250 67 C251 80 251 96 251 128 C251 180 251 206 237 225 C226 240 211 247 189 250 C176 251 160 251 128 251 C76 251 50 251 31 237 C16 226 9 211 6 189 C5 176 5 160 5 128 C5 76 5 50 19 31 C30 16 45 9 67 6 C80 5 96 5 128 5Z";
+const left =
+  "M52 73 C52 58 60 48 75 48 H81 L97 86 V186 C97 199 87 208 75 208 C62 208 52 199 52 186Z";
+const right =
+  "M159 70C159 57 169 48 181 48 C194 48 204 57 204 70V183 C204 198 196 208 181 208H175 L159 170Z";
+const fold =
+  "M52 75C52 55 63 48 78 48H82C92 48 98 52 105 61L181 160C191 173 199 171 204 166V181 C204 200 193 208 179 208H174C164 208 158 204 151 195L75 96C65 83 57 85 52 90Z";
 plate(
   shape,
-  gradient(50, 4, 180, 250, "#4464a9", "#101e54", "#060c2d", "#23174c"),
-  gradient(0, 6, 0, 250, "#c4eeff", "#5362ac", "#8067bd"),
-  3,
-);
-g.save();
-g.clip(new Path2D(shape));
-for (const [x, y, color] of [
-  [51, 25, "#279aec"],
-  [230, 158, "#6745eb"],
-  [46, 224, "#027bb3"],
-]) {
-  const bg = g.createRadialGradient(x, y, 0, x, y, 145);
-  bg.addColorStop(0, color);
-  bg.addColorStop(1, color + "00");
-  g.fillStyle = bg;
-  g.fillRect(0, 0, 256, 256);
-}
-g.restore();
-const shine = gradient(34, 37, 200, 223, "#ffffff", "#c7f6ff77", "#a7bfff");
-g.lineJoin = "round";
-g.shadowBlur = 38;
-g.shadowColor = "#000d37aa";
-g.shadowOffsetY = 20;
-plate(
-  "M42 183 L42 80 Q42 69 52 63 L81 46 L92 69 L92 168 Q92 180 81 187 L56 202 Q42 209 42 193Z",
-  gradient(69, 80, 91, 203, "#116ac1", "#10bfeb", "#a7fff7"),
-  shine,
-  1.6,
-);
-plate(
-  "M164 92 Q164 78 175 71 L199 55 Q214 46 214 63 L214 176 Q214 187 205 193 L175 211 L164 181 Z",
-  gradient(179, 57, 202, 191, "#f4f4ff", "#ab94ff", "#6243e3", "#322094"),
-  shine,
-  1.6,
-);
-g.shadowBlur = 0;
-g.shadowOffsetY = 0;
-plate(
-  "M43 77 Q46 68 54 62 L79 46 Q92 38 103 51 L190 174 Q202 191 213 179 Q211 189 202 195 L178 210 Q164 219 152 204 L66 84 Q56 70 43 77Z",
-  gradient(
-    61,
-    53,
-    173,
-    213,
-    "#edffff",
-    "#79f2ff",
-    "#3bbfff",
-    "#7697ff",
-    "#f1dbff",
-  ),
-  shine,
+  gradient(123, 5, 126, 251, "#ffffff", "#fbfcff", "#e6ecf3"),
+  gradient(87, 5, 172, 252, "#ffffff", "#a8b0bd"),
   2,
 );
+g.save();
+g.shadowBlur = 27;
+g.shadowColor = "#08224e35";
+g.shadowOffsetY = 14;
+plate(left, gradient(80, 83, 72, 207, "#032867", "#086bd9", "#17adff"));
+plate(right, gradient(183, 48, 176, 176, "#69d9ff", "#1399ff", "#044199"));
+g.restore();
+g.save();
+g.shadowBlur = 11;
+g.shadowColor = "#07285531";
+g.shadowOffsetY = 8;
 plate(
-  "M81 46 Q94 39 103 52 L189 174 Q198 186 208 183 Q191 196 174 178 L95 65 Q84 51 66 55Z",
-  gradient(60, 45, 179, 192, "#ffffffbd", "#ffffff11", "#ffffff5c"),
+  fold,
+  gradient(72, 48, 183, 208, "#41c7ff", "#0884ef", "#0455c7"),
+  gradient(68, 46, 167, 209, "#c6edff", "#ffffff33", "#080e6c50"),
+  1.45,
 );
+g.restore();
 const png = canvas.toBuffer("image/png");
 writeFileSync("public/nexus.png", png);
 writeFileSync("public/nexus.ico", await ico(png));

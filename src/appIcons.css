@@ -1,0 +1,43 @@
+.icon.appTile {
+  background: none;
+  box-shadow: none;
+  border-radius: 25%;
+  overflow: visible;
+}
+.icon.appTile > .art {
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 0.026em 0.033em rgb(25 28 35 / 0.2))
+    drop-shadow(0 0.007em 0.008em rgb(21 26 38 / 0.11));
+}
+.appGlass,
+.appEtched {
+  display: none;
+}
+.clear :is(.dock, .launchPanel, .desktopFiles, .shortcuts) .appTile {
+  --etched-ink: #232c3c;
+  --etched-plate: #fff;
+  .appBase,
+  .appPaint {
+    display: none;
+  }
+  .appGlass {
+    display: inline;
+    color: var(--etched-plate);
+  }
+  .appEtched {
+    display: inline;
+    color: var(--etched-ink);
+  }
+  &.tasks text {
+    fill: var(--etched-ink);
+  }
+  &:is(.bin, .favorites) .appMark {
+    filter: grayscale(1);
+  }
+}
+.clear.dark :is(.dock, .launchPanel, .desktopFiles, .shortcuts) .appTile {
+  --etched-ink: #f9fcff;
+  --etched-plate: #1a1e27;
+}

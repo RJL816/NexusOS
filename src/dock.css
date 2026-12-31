@@ -1,0 +1,524 @@
+/* The Dock owns its material, rather than stacking the generic dialog glass,
+   a displacement filter, a second highlight and a tinted overlay. */
+.dock.glass {
+  position: absolute;
+  isolation: isolate;
+  z-index: 35;
+  display: flex;
+  box-sizing: border-box;
+  align-items: stretch;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 7px;
+  height: calc(var(--dock) + var(--dock-top) + var(--dock-bottom));
+  padding-inline: 6px;
+  gap: 0;
+  max-width: calc(100vw - 24px);
+  overflow: visible;
+  border-radius: calc(var(--dock) * 0.45 + 2px);
+  --running-color: rgb(27 30 36/0.82);
+  --dock-frost: rgb(245 246 250 / calc(0.13 + var(--opacity) * 0.51));
+  --dock-rim: rgb(255 255 255 / 0.57);
+  --rule: rgb(25 28 39 / 0.23);
+  --label-fill: rgb(249 249 251 / 0.89);
+  --label-edge: #fff9;
+  --label-color: #202124;
+}
+.dark .dock.glass {
+  --dock-frost: rgb(24 26 32 / calc(0.22 + var(--opacity) * 0.55));
+  --dock-rim: rgb(255 255 255/0.275);
+  --running-color: rgb(255 255 255/0.9);
+  --rule: rgb(255 255 255/0.29);
+  --label-fill: rgb(42 42 45/0.91);
+  --label-edge: #fff2;
+  --label-color: #f9f9fa;
+}
+.dock.glass:before,
+.dock.glass:after {
+  content: none;
+}
+.dockPlate {
+  inset: 0;
+  position: absolute;
+  pointer-events: none;
+  border-radius: inherit;
+  z-index: -1;
+  background:
+    linear-gradient(
+      to bottom,
+      #ffffff13,
+      transparent 30%,
+      transparent 74%,
+      #ffffff0b
+    ),
+    var(--dock-frost);
+  backdrop-filter: blur(23px) saturate(1.03);
+  box-shadow:
+    0 1px 3px #11131b15,
+    0 7px 28px #14172228,
+    0 0 0 0.5px #1c1e270d,
+    inset 0 0 0 0.75px var(--dock-rim),
+    inset 0 0.6px 0.4px #fff5,
+    inset 0 -1px 1.5px #ffffff18;
+}
+@supports (corner-shape: squircle) {
+  .dock.glass {
+    border-radius: calc(var(--dock) * 0.68);
+    corner-shape: squircle;
+  }
+  .dockPlate {
+    corner-shape: squircle;
+  }
+}
+.dock.glass > button,
+.dockRule {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: var(--dock-top) 0 var(--dock-bottom);
+  width: var(--pitch);
+  height: 100%;
+  flex: none;
+  touch-action: none;
+  transform-origin: 50% calc(100% - 6px);
+  cursor: default;
+  -webkit-app-region: no-drag;
+  transition: none;
+}
+.dock.glass > button:focus-visible {
+  outline: none;
+}
+.dock.glass[data-keyboard] > button:focus .icon,
+.dock.glass[data-keyboard] .dockSizer:focus,
+.dock.glass > button:focus-visible .icon,
+.dockSizer:focus-visible {
+  outline: 2.5px solid #1687ff;
+  outline-offset: 2px;
+}
+.dock.glass > button > * {
+  pointer-events: none;
+}
+.dock.glass > button > .icon {
+  transition:
+    filter 85ms linear,
+    transform 115ms ease-out;
+}
+.dock.glass:not([data-gesture]) > button:active .icon,
+.dock.glass > button[aria-expanded="true"] .icon {
+  filter: brightness(0.8);
+}
+.dockFeedback {
+  position: absolute;
+  inset: 0;
+}
+.dock.glass > button.running .dockFeedback:after {
+  content: "";
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  bottom: 4px;
+  left: calc(50% - 2px);
+  border-radius: 50%;
+  background: var(--running-color);
+  transform: scale(var(--unscale, 1));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dock.glass:not([data-gesture]) button.running .dockFeedback:after {
+    animation: lampIn 0.2s ease-out;
+  }
+  @keyframes lampIn {
+    from {
+      opacity: 0;
+      translate: 0 2px;
+    }
+  }
+}
+.dockRule {
+  width: var(--dock-divider);
+  align-items: center;
+}
+.dockRule:before {
+  content: "";
+  width: 1px;
+  height: 77%;
+  border-radius: 2px;
+  flex: none;
+  background: var(--rule);
+  box-shadow: 0.6px 0 0 #ffffff2e;
+  transition:
+    background-color 0.14s,
+    width 0.14s;
+}
+.dockSizer {
+  cursor: ns-resize;
+}
+.dockSizer:where(:hover, :focus-visible):before,
+.dock[data-gesture="resize"] .dockSizer:before {
+  background: var(--running-color);
+  width: 2px;
+}
+.dock.glass .dockTip,
+.dock [data-lifted]:before {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 1px);
+  transform: translateX(-50%) scale(var(--unscale, 1));
+  transform-origin: center bottom;
+  display: block;
+  opacity: 0;
+  border-radius: 9px;
+  padding: 4px 11px 4.5px;
+  background: var(--label-fill);
+  color: var(--label-color);
+  border: 0.75px solid var(--label-edge);
+  box-shadow:
+    0 2px 10px #0002,
+    0 0 0 0.5px #14162018;
+  white-space: nowrap;
+  font:
+    500 13px/1.45 "Segoe UI Variable",
+    "Microsoft YaHei UI",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  transition: opacity 75ms ease-out;
+  pointer-events: none;
+}
+.dock.glass[data-tips]:not([data-gesture], [data-menu])
+  > button:hover:not([data-dropping])
+  .dockName,
+.dock.glass:not([data-gesture], [data-menu]):not(:hover)
+  > button:focus-visible
+  .dockName,
+.dock.glass[data-keyboard]:not([data-gesture], [data-menu]):not(:hover)
+  > button:focus
+  .dockName,
+.dock.glass > button[data-dropping] .dockDropHint,
+.dock.glass .dockRule output,
+.dock.glass [data-lifted]:not([data-drag-label=""]):before {
+  opacity: 1;
+}
+.dock.glass .dockName:after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 5px);
+  bottom: -5.3px;
+  width: 10px;
+  height: 6px;
+  background: var(--label-fill);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.dock.glass [data-lifted]:before {
+  content: attr(data-drag-label);
+}
+.dock.glass [data-dropping] .dockDropHint {
+  bottom: calc(100% + 12px);
+}
+.dock.glass button[data-dropping] .icon {
+  transform: translateY(-6px) scale(1.09);
+  outline: 2.5px solid #fff;
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 6px #248bff,
+    0 7px 20px #003b984d;
+}
+.dock.glass[data-gesture="sort"] > button:not([data-lifted]) {
+  transition: transform 0.18s cubic-bezier(0.22, 0.73, 0.24, 1);
+}
+.dock.glass > button[data-lifted] {
+  z-index: 5;
+  cursor: grabbing;
+}
+.dock.glass > button[data-lifted] .icon {
+  filter: drop-shadow(0 8px 8px #1114);
+}
+.dock.glass[data-scroll] {
+  overflow: auto hidden;
+  scrollbar-width: none;
+  background: var(--dock-frost);
+  backdrop-filter: blur(20px);
+}
+.dock.glass[data-scroll] > button {
+  touch-action: pan-x;
+}
+.dock.glass[data-scroll] .dockPlate,
+.dock.glass[data-scroll] .dockTip {
+  display: none;
+}
+.dockPreferences {
+  margin-block: 16px 18px;
+}
+.dockPreferences .pref {
+  padding-block: 10px;
+}
+.dockPreferences .pref small {
+  margin-left: 9px;
+  font-variant-numeric: tabular-nums;
+}
+.win .content .dockPreferences input[type="range"] {
+  border: none;
+  box-shadow: none;
+  border-radius: 4px;
+  width: clamp(90px, 30%, 200px);
+  max-width: 45%;
+  appearance: none;
+  height: 22px;
+  padding: 0;
+  background: transparent;
+  cursor: default;
+}
+.dockPreferences input::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 4px;
+  background: linear-gradient(
+    to right,
+    var(--blue) var(--dock-fill),
+    color-mix(in srgb, var(--ink) 15%, transparent) var(--dock-fill)
+  );
+}
+.dockPreferences input::-webkit-slider-thumb {
+  appearance: none;
+  margin-top: -6.5px;
+  width: 18px;
+  height: 18px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow:
+    0 1px 3px #0003,
+    0 0 0 0.65px #14192026;
+}
+.dockPreferences input:focus-visible {
+  outline: none;
+}
+.dockPreferences input:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.dockPreferences .dockPrefHead {
+  margin: 0 3px 5px;
+  font-size: 13px;
+}
+.dockPreferences .dockPrefHead b {
+  font-weight: 600;
+}
+.dockPreferences .dockAutomatic {
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 15px;
+  padding: 4px 12px;
+  box-shadow: var(--raised);
+  background: var(--bg);
+}
+.dockPreferences .dockAutomatic[aria-pressed="true"] {
+  background: var(--blue);
+  color: #fff;
+  box-shadow: none;
+}
+.dockPreferences .dockLink {
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 4px 2px;
+}
+.dockPreferences .dockHelp {
+  padding: 5px 0;
+}
+.dockPreferences .dockHelp small {
+  color: var(--muted);
+  opacity: 1;
+  line-height: 1.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock.glass > button,
+  .dock.glass > button .icon,
+  .dock.glass[data-gesture="sort"] > button:not([data-lifted]),
+  .dock.glass .dockTip,
+  .dockRule:before {
+    transition: none;
+  }
+}
+/* The shortcut menu grows above the resting shelf, with room for recents. */
+.shield .menu.dockActions {
+  width: min(230px, 96vw);
+  border-radius: 17px;
+  padding: 5px;
+  background: color-mix(in srgb, var(--frost) 85%, var(--bg));
+  backdrop-filter: blur(34px) saturate(123%);
+  transform-origin: center bottom;
+  box-shadow:
+    0 0 0 0.55px #0002,
+    0 12px 36px #0002,
+    0 1px 5px #0002;
+}
+.dockActions button {
+  justify-content: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  border-radius: 9px;
+  height: 30px;
+  padding-inline: 10px;
+}
+.dockActions button > svg {
+  opacity: 0.85;
+}
+.dockActions button > span.flex {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dockActions .appMenuTitle {
+  height: 49px;
+  font-weight: 600;
+  gap: 10px;
+  padding: 4px 9px;
+  margin-bottom: 3px;
+}
+.dockActions .appMenuTitle small {
+  display: block;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 400;
+  font-family: inherit;
+  opacity: 0.7;
+}
+.dockMenuLine {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 9px;
+}
+.dockActions .recentHead {
+  padding: 6px 10px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.dockActions .recentMenu {
+  font-size: 12px;
+}
+
+.dockStack.surface {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  border-radius: 23px;
+  padding: 6px;
+  background: color-mix(in srgb, var(--sheet) 89%, transparent);
+  backdrop-filter: blur(38px) saturate(137%);
+  box-shadow:
+    0 0 0 0.65px #1417202b,
+    0 14px 40px #10162636,
+    0 2px 7px #050b1317;
+  animation: stackOpen 0.18s cubic-bezier(0.17, 0.76, 0.3, 1);
+}
+@keyframes stackOpen {
+  from {
+    opacity: 0;
+    transform: scale(0.93) translateY(4px);
+  }
+}
+.stackHeading {
+  padding: 6px 11px 9px;
+  margin: 0 2px 4px;
+  border-bottom: 1px solid var(--border);
+}
+.stackHeading b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.stackHeading b small {
+  color: var(--muted);
+  font-weight: 400;
+  margin-left: 3px;
+}
+.stackHeading button {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--blue);
+  padding: 4px;
+}
+.stackFiles {
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: 369px;
+  scrollbar-width: thin;
+}
+.stackRow {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 8px 0 0;
+  border-radius: 13px;
+}
+.stackOpen {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+  padding: 9px 3px 9px 9px;
+  border-radius: 13px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.stackOpen small {
+  display: block;
+  color: var(--muted);
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+}
+.stackRow:hover {
+  background: var(--milk);
+}
+.stackTool {
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  width: 27px;
+  height: 27px;
+  border-radius: 9px;
+  color: var(--muted);
+}
+.stackRow:is(:hover, :focus-within) .stackTool {
+  opacity: 1;
+}
+.stackTool:last-child {
+  color: #eb9d14;
+}
+.stackTool:hover {
+  background: var(--border);
+}
+.stackRow:has(.stackOpen:focus-visible) {
+  background: var(--blue);
+  color: white;
+}
+.stackOpen:focus-visible {
+  outline: 0;
+}
+.stackRow:has(.stackOpen:focus-visible) :is(small, .stackTool) {
+  color: #fffe;
+}
+.stackEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  padding: 24px 10px 31px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dockStack.surface {
+    animation: none;
+  }
+}
+@media (hover: none) {
+  .stackTool {
+    opacity: 1;
+  }
+}

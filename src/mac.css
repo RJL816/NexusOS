@@ -1,8 +1,4 @@
 /* Floating surfaces share edge lighting and tactile controls. */
-.shield.blur {
-  background: #0c172d19;
-  backdrop-filter: blur(7px);
-}
 .shield.dim {
   background: #05091024;
 }
@@ -220,49 +216,6 @@
 .controls .host .btn:last-child:hover {
   background: #f04335;
   color: #fff;
-}
-.shield .launchPanel {
-  padding: 20px 24px;
-  width: min(710px, 92vw);
-  max-height: 85vh;
-  overflow: auto;
-  border-radius: 30px;
-}
-.launchPanel .line {
-  background: var(--milk);
-  padding: 0 15px;
-  height: 40px;
-  border-radius: 23px;
-  box-shadow: var(--raised);
-  width: 62%;
-  margin: auto;
-  color: var(--muted);
-}
-.launchPanel .line input {
-  text-align: left;
-  color: var(--ink);
-  background: none;
-  padding: 0 3px;
-  font-size: 15px;
-}
-.launchPanel .line input::placeholder {
-  color: var(--muted);
-}
-.launchPanel section {
-  grid-template-columns: repeat(6, 1fr);
-  gap: 10px 6px;
-  margin: 20px 0 0;
-  width: auto;
-}
-.launchPanel section button {
-  color: var(--ink);
-  text-shadow: none;
-  gap: 10px;
-  padding: 12px 5px;
-  border-radius: 18px;
-}
-.launchPanel section button:is(.highlight, :hover) {
-  background: var(--milk);
 }
 .shield .search {
   margin-top: min(17vh, 155px);
@@ -552,7 +505,7 @@
   position: absolute;
   z-index: 29;
   top: 35px;
-  bottom: 96px;
+  bottom: var(--desk-lower, 96px);
   width: calc(50% - 4px);
   pointer-events: none;
   border-radius: 24px;
@@ -590,7 +543,6 @@
   --stroke: #fff9;
   --border: #0002;
   --raised: inset 0 1px 1px #fffb, 0 0 0 0.6px #17172116, 0 2px 5px #21212a0c;
-  --dock: clamp(40px, 3.78vw, 59px);
   font:
     13px/1.46 "Segoe UI Variable Text",
     "Microsoft YaHei UI",
@@ -719,64 +671,6 @@ header .status b {
 }
 .fileFace {
   scale: 0.93;
-}
-.dock.glass {
-  bottom: 7px;
-  padding: 8px 11px 11px;
-  border-radius: calc(0.47 * var(--dock));
-  gap: clamp(7px, 0.78vw, 13px);
-}
-.dock.glass:before {
-  background:
-    linear-gradient(120deg, #ffffff42, #ffffff28),
-    rgb(29 37 48 / calc(var(--opacity) * 0.46));
-  backdrop-filter: blur(22px) saturate(160%);
-}
-.dock .icon,
-.launchPanel .icon {
-  border-radius: 24%;
-  box-shadow:
-    0 2px 3px #1113,
-    0 4px 10px #1111,
-    inset 0 1px 1px #fff9,
-    inset 0 -1px 1px #0001;
-}
-.dock .icon:after,
-.launchPanel .icon:after {
-  box-shadow: inset 0 0 0 0.6px #fff5;
-}
-.dock button:active .icon {
-  filter: brightness(0.76);
-}
-.dock .tip {
-  background: var(--frost);
-  border: 1px solid var(--stroke);
-  font-size: 13px;
-  color: var(--ink);
-  box-shadow: 0 4px 14px #0002;
-  bottom: calc(100% + 41px);
-  padding: 5px 12px;
-  border-radius: 12px;
-  transition: opacity 0.12s;
-}
-.dock .icon.launch {
-  background: linear-gradient(#f4f6fc, #a6b1c1);
-}
-.dock .minigrid {
-  width: 70%;
-  height: 70%;
-  gap: 9%;
-}
-.dock button.running:after {
-  box-shadow: 0 1px 2px #0004;
-}
-@media (max-width: 1050px) {
-  .desktop {
-    --dock: 40px;
-  }
-  .dock.glass {
-    gap: 7px;
-  }
 }
 /* One unified window with an inset sidebar and an edge-to-edge document. */
 .win.surface {

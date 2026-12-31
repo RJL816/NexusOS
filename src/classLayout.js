@@ -1,3 +1,4 @@
+import { workspaceHeight as deskHeight } from "./dockState";
 import { S, config, ui, currentSpace, item } from "./model";
 
 export const paneNames = { lecture: "视频", notes: "笔记", notebook: "代码" };
@@ -36,7 +37,6 @@ export function settings(p = S.classPreview || S.cfg.classLayout || {}) {
 // The frame's border takes two CSS pixels, the player title another 54.
 const cap = 54,
   border = 2;
-const deskHeight = () => innerHeight - (S.shellFull ? 38 : 131);
 export function videoRatio(video) {
   const r = video?.videoAspect;
   return Number.isFinite(r) && r >= 0.2 && r <= 5 ? r : 16 / 9;

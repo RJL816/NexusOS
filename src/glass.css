@@ -116,99 +116,9 @@ header button {
 .spot kbd {
   font-weight: 500;
 }
-.dock {
-  border-radius: 28px;
-  padding: 11px 14px 13px;
-  isolation: isolate;
-}
-.dock:before {
-  background:
-    linear-gradient(118deg, #fff5, #eff8ff36),
-    rgb(16 35 63 / calc(var(--opacity) * 0.51));
-  backdrop-filter: blur(20px) saturate(170%);
-  box-shadow: 0 9px 34px #0016324d;
-}
-.dock:after,
-.dock:before {
-  left: calc(0px - var(--spread, 0px));
-  right: calc(0px - var(--spread, 0px));
-  transition:
-    left 0.14s,
-    right 0.14s;
-}
-.dock .icon,
-.dock button:hover .icon {
-  transform: translate(var(--dx, 0px), calc(-12px * var(--rise, 0)))
-    scale(calc(1 + var(--rise, 0) * 0.39));
-  transition: transform 0.14s ease-out;
-}
-.dock button {
-  height: var(--dock);
-}
-.dock .tip {
-  bottom: calc(100% + 39px);
-  border-radius: 10px;
-  backdrop-filter: blur(22px);
-  translate: var(--dx, 0);
-}
-.dock button.running:after {
-  translate: var(--dx, 0);
-}
-.dock .icon,
-.launchPanel .icon,
-.shortcuts .icon:not(.folder, .violet) {
-  border-radius: 26%;
-  box-shadow:
-    inset 0 1px 1px #fffe,
-    inset 1px 0 1px #fffa,
-    inset -1px -1px 1px #ffffff4d,
-    0 1px 2px #0423533d,
-    0 5px 10px #03214536;
-}
-.dock .icon:after,
-.launchPanel .icon:after,
-.clear .shortcuts .icon:after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(145deg, #fff4, transparent 41%, #fff0 73%, #fff2);
-  box-shadow: inset 0 -2px 2px #ffffff2b;
-}
-.clear :is(.dock, .shortcuts, .launchPanel) .icon:not(.folder, .violet) {
-  background: linear-gradient(155deg, #ffffff55, #ffffff18);
-  backdrop-filter: blur(10px);
-}
-.clear :is(.dock, .shortcuts, .launchPanel) .icon > * {
-  filter: grayscale(1) brightness(1.35);
-}
-.shapes {
-  position: absolute;
-  inset: 0;
-}
-.clear .shapes i {
-  background: #ffffff9e;
-}
-.clear .shapes b {
-  background: #ffffffce;
-}
-.clear .shapes em {
-  background: #fff;
-}
 .widgets .line .flex small {
   margin-left: 9px;
   font-weight: 500;
-}
-.clear .icon.tasks strong {
-  color: white;
-  margin: 0;
-}
-.clear .paperlines {
-  margin: 0;
-  filter: brightness(2);
-}
-.dock .bin {
-  background: linear-gradient(120deg, #dce6f6a6, #a8bdd976);
 }
 .win,
 .menu,
@@ -386,15 +296,4 @@ header button {
   border-top: 1px solid var(--line);
   padding-top: 7px;
   margin-top: 6px;
-}
-@media (max-width: 810px) {
-  .dock {
-    background: #5373999c;
-  }
-  .dock .icon {
-    transform: none !important;
-  }
-  .dock .rim {
-    display: none;
-  }
 }

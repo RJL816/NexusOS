@@ -47,6 +47,50 @@ require("./launch.cjs")(async (p, shot, resize, app) => {
   await divider.waitFor();
   await note.fill("随堂笔记 · 恢复");
   const id = await guest();
+  const tray = q(".dock"),
+    handle = q(".dockSizer");
+  const classBottom = async () =>
+    q(".win[data-class-pane]").evaluateAll((panes) =>
+      Math.max(...panes.map((pane) => pane.getBoundingClientRect().bottom)),
+    );
+  const checkDesk = async () => {
+    await wait();
+    assert.equal(
+      await guest(),
+      id,
+      "resizing the Dock must preserve the guest",
+    );
+    assert.equal(await note.inputValue(), "随堂笔记 · 恢复");
+    const bottom = await classBottom(),
+      y = (await tray.boundingBox()).y;
+    assert.ok(
+      bottom <= y && y - bottom < 24,
+      "space reserved for Dock: " + JSON.stringify({ bottom, y }),
+    );
+    return bottom;
+  };
+  const normal = await checkDesk();
+  await handle.press("End");
+  const large = await checkDesk();
+  await handle.press("Home");
+  const small = await checkDesk();
+  assert.ok(large < normal && small > normal);
+  await handle.press("Enter");
+  assert.equal(await checkDesk(), normal);
+  await note.focus();
+  await p.mouse.move(400, 190);
+  await key("Control+Alt+d");
+  await p.waitForFunction(
+    () =>
+      document.querySelector(".dock").getBoundingClientRect().top >=
+      innerHeight,
+  );
+  assert.ok((await classBottom()) >= (await p.evaluate(() => innerHeight - 6)));
+  await key("Control+Alt+d");
+  assert.equal(await checkDesk(), normal);
+  console.log(
+    "PASS three-pane classroom fits large, small, auto-sized and auto-hidden Dock",
+  );
   await menu(".classFree");
   await divider.waitFor({ state: "detached" });
   const before = await notebook.boundingBox();

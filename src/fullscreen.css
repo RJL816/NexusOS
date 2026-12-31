@@ -19,8 +19,8 @@
 }
 /* F11 expands the whole workspace. Let the dock float back over the active
    window on deliberate bottom-edge hover or keyboard focus. */
-.desktop[data-shell-full] .spaceGrip,
-.desktop[data-shell-full] .snapPreview {
+.desktop:is([data-shell-full], [data-dock-hide]) .spaceGrip,
+.desktop:is([data-shell-full], [data-dock-hide]) .snapPreview {
   bottom: 3px;
 }
 .desktop[data-shell-full] .win[data-layout="max"] {
@@ -39,18 +39,27 @@
 .dockEdge {
   position: absolute;
   bottom: 0;
-  left: 12%;
-  right: 12%;
+  left: 2%;
+  right: 2%;
   height: 3px;
   z-index: 34;
 }
-.desktop[data-shell-full] > .dock.glass {
+.desktop:is([data-shell-full], [data-dock-hide]) > .dock.glass {
   transition:
     translate 160ms ease-out,
     opacity 120ms ease-out;
 }
-.desktop[data-shell-full]:not([data-dock-menu]):not(:has(> .dockEdge:hover))
-  > .dock.glass:not(:hover, :has(:focus-visible)) {
+.desktop:is([data-shell-full], [data-dock-hide]):not([data-dock-menu]):not(
+    :has(> .dockEdge:hover)
+  )
+  > .dock.glass:not(
+    :hover,
+    :has(:focus-visible),
+    [data-gesture],
+    [data-keyboard],
+    [data-size-preview],
+    [data-receiving]
+  ) {
   translate: 0 calc(100% + 40px);
   opacity: 0;
   transition-delay: 260ms;
@@ -62,7 +71,7 @@
   display: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .desktop[data-shell-full] > .dock.glass {
+  .desktop:is([data-shell-full], [data-dock-hide]) > .dock.glass {
     transition-duration: 0ms;
   }
 }

@@ -117,6 +117,24 @@ function quickActions(word) {
       "数据与应用",
       () => show("settings", "", { page: 2 }),
     ],
+    [
+      "程序坞设置",
+      "settings",
+      "Dock · 大小、自动隐藏与收藏",
+      () => show("settings", "", { page: 0, dockPanel: true }),
+    ],
+    [
+      S.cfg.dockAutoHide ? "关闭程序坞自动隐藏" : "开启程序坞自动隐藏",
+      "launch",
+      "Dock · Ctrl Alt D",
+      () => toggle("dockAutoHide"),
+    ],
+    [
+      S.cfg.dockFavorites ? "在程序坞隐藏收藏" : "在程序坞显示收藏",
+      "files",
+      "Dock · 星标文件",
+      () => toggle("dockFavorites"),
+    ],
     ["应用启动台", "launch", "所有应用", () => overlay("launch")],
     ...(project
       ? Object.entries(projectSections).map(([tab, name]) => [

@@ -5,7 +5,7 @@ Nexus OS 通过 [GitHub Releases](https://github.com/RJL816/NexusOS/releases) �
 ## 发布前
 
 1. 在 Windows x64 用 Node.js 24 执行 `npm ci`。配置本机 Python 3。
-2. 用 `npm version patch --no-git-tag-version`（或 minor）同步更新 package.json 和锁文件。执行 `npm run test:updates`、`npm test` 和 `npm run test:triple`。
+2. 用 `npm version patch --no-git-tag-version`（或 minor）同步更新 package.json 和锁文件。执行 `npm run test:updates`、`npm run test:dock`、`npm test` 和 `npm run test:triple`。
 3. 用 `node tests/adaptive.cjs`、`node tests/course-memory.cjs`、`node tests/display-mode.cjs`、`node tests/research-flow.cjs` 回归课堂与科研流程。前三项可以加 `--online`，用匿名公开课验证真实播放。
 4. 在 Windows x64 运行 `npm run pack`、`npm run verify:release`。再执行 `node tests/release.cjs` 和 `node tests/release-lecture.cjs`。上述课堂和科研用例追加 `--packaged` 可针对免安装目录运行。
 5. 提交修改并推送 main。确认准备发布同一个提交后再推送版本标签。

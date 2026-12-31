@@ -78,7 +78,20 @@ async function verify() {
     await shot("Control");
     await q(".controls").getByText("透明图标").click();
     await q(".desktop.clear").waitFor();
-    assert.ok((await q(".dock .shapes i").boundingBox()).width > 15);
+    const mark = q(".dock .icon.board .appMark");
+    assert.ok((await mark.boundingBox()).width > 15);
+    assert.equal(
+      await mark
+        .locator(".appEtched")
+        .evaluate((el) => getComputedStyle(el).display),
+      "inline",
+    );
+    assert.equal(
+      await mark
+        .locator(".appPaint")
+        .evaluate((el) => getComputedStyle(el).display),
+      "none",
+    );
     await shot("Clear");
     await p.keyboard.press("Escape");
     await p.keyboard.press("Control+k");
