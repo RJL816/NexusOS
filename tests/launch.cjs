@@ -11,8 +11,12 @@ module.exports = async function start(test) {
       : {}),
     args: [
       production ? "--user-data-dir=" + profile : ".",
-      "--force-device-scale-factor=" +
-        (process.argv.includes("--hidpi") ? "1.5" : "1"),
+      ...(process.argv.includes("--native-dpi")
+        ? []
+        : [
+            "--force-device-scale-factor=" +
+              (process.argv.includes("--hidpi") ? "1.5" : "1"),
+          ]),
       "--disable-background-timer-throttling",
       "--disable-renderer-backgrounding",
       "--disable-backgrounding-occluded-windows",
@@ -84,4 +88,27 @@ module.exports = async function start(test) {
   } finally {
     await app.close();
   }
+};
+
+// Runs in Electron's main process. On Windows an explicit scale override is
+// applied a second time to Display.bounds, but not to BrowserWindow bounds.
+// Undo only that extra conversion. Native DPI and 100% need no adjustment.
+module.exports.displayMetrics = ({ app, BrowserWindow, screen }) => {
+  const win = BrowserWindow.getAllWindows()[0];
+  const bounds = win.getBounds();
+  const display = screen.getDisplayMatching(bounds);
+  const forced = Number(
+    app.commandLine.getSwitchValue("force-device-scale-factor"),
+  );
+  return {
+    display:
+      process.platform === "win32" && forced > 1
+        ? screen.dipToScreenRect(win, display.bounds)
+        : display.bounds,
+    scale: display.scaleFactor,
+    bounds,
+    content: win.getContentBounds(),
+    full: win.isFullScreen(),
+    events: win.testEvents,
+  };
 };

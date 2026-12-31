@@ -3,8 +3,7 @@
 // cannot detect clipping introduced by the screenshot backend.
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const scale = process.argv.includes("--hidpi") ? 1.5 : 1;
-const prefix = "bounds-" + (scale === 1 ? "100" : "150") + "-";
+const { displayMetrics } = require("./launch.cjs");
 const colors = [
   [255, 0, 0],
   [0, 255, 0],
@@ -13,6 +12,12 @@ const colors = [
 ];
 
 require("./launch.cjs")(async (p, shot, resize, app) => {
+  const scale = process.argv.includes("--native-dpi")
+    ? (await app.evaluate(displayMetrics)).scale
+    : process.argv.includes("--hidpi")
+      ? 1.5
+      : 1;
+  const prefix = "bounds-" + Math.round(scale * 100) + "-";
   const q = (s) => p.locator(s),
     web = q(".lecMedia webview");
   const guest = (fn, arg) =>

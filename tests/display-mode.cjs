@@ -1,6 +1,7 @@
 // Run in an isolated profile. --online checks real Bilibili, including guest
 // focus, full screen from a three-pane session and a second entry after Esc.
 const assert = require("node:assert/strict");
+const { displayMetrics } = require("./launch.cjs");
 const online = process.argv.includes("--online");
 const original = process.argv.includes("--original");
 require("./launch.cjs")(async (p, shot, resize, app) => {
@@ -17,15 +18,7 @@ require("./launch.cjs")(async (p, shot, resize, app) => {
   const green = q(".win.front .lights button:last-child");
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
-  const host = async () =>
-    app.evaluate(({ BrowserWindow, screen }) => {
-      const win = BrowserWindow.getAllWindows()[0];
-      return {
-        full: win.isFullScreen(),
-        bounds: win.getBounds(),
-        display: screen.getDisplayMatching(win.getBounds()).bounds,
-      };
-    });
+  const host = () => app.evaluate(displayMetrics);
   const shell = async () => {
     await key("F11");
     await q(".desktop[data-shell-full]").waitFor({ timeout: 4000 });

@@ -1,6 +1,7 @@
 // Real Bilibili controls, disposable profile, no sign-in.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const { displayMetrics } = require("./launch.cjs");
 const original = process.argv.includes("--original");
 const fill = process.argv.includes("--fill");
 const fit = process.argv.includes("--fit");
@@ -20,18 +21,7 @@ require("./launch.cjs")(async (p, shot, resize, app) => {
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
   async function measure(name) {
-    const main = await app.evaluate(({ BrowserWindow, screen }) => {
-      const win = BrowserWindow.getAllWindows()[0];
-      const display = screen.getDisplayMatching(win.getBounds());
-      return {
-        display: display.bounds,
-        scale: display.scaleFactor,
-        bounds: win.getBounds(),
-        content: win.getContentBounds(),
-        full: win.isFullScreen(),
-        events: win.testEvents,
-      };
-    });
+    const main = await app.evaluate(displayMetrics);
     const host = await p.evaluate(() => {
       const el = document.querySelector(".lecSurface webview");
       const rect = el.getBoundingClientRect();
